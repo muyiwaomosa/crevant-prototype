@@ -90,7 +90,16 @@ begin
                             -- SP-PRODUCT-004 2.7 (20270128200000), once applied: creator styling of text posts
                             'post_styles',
                             -- SP-PRODUCT-004 D1 to D4 (20270128300000), once applied: the clips of a sequenced take
-                            'take_segments')
+                            'take_segments',
+                            -- SP-PRODUCT-005 (20270129000000), once applied: Activity read state
+                            'activity_read', 'activity_item_reads',
+                            -- SP-PRODUCT-005C (20270129580000), once applied: reaction permanence (the creator's opt-in, the
+                            -- author's acceptance, retained originals and permanent reactions)
+                            'reaction_persistence_settings', 'reaction_permanence_acceptances', 'retained_originals', 'reaction_permanence',
+                            -- Splitpost v8.1 (20270131600000), once applied: a post's colour skin and story, and their history
+                            'post_extras', 'post_extra_edits',
+                            -- Splitpost v8.3 (20270131980000), once applied: the photo of a comment
+                            'comment_media')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -293,6 +302,49 @@ declare
   sp004_sequence text[] := array['app_create_sequenced_reaction', 'app_take_segment_videos', 'app_take_segments'];
   -- SP-PRODUCT-004 (20270128400000, held from member Production): moderators read a reported take's pieces (checked in 118 and 970).
   sp004_evidence text[] := array['app_mod_report_segments'];
+  -- SP-PRODUCT-004 (20270128700000, held from member Production): the My Clique limit, for "n of 25" (checked in 121 and 991).
+  sp004_clique text[] := array['app_clique_limit'];
+  -- SP-PRODUCT-005 (20270129000000, held from member Production): a profile's originals and reactions, and the unified
+  -- Activity feed with its read state (checked in 124 and 994).
+  sp005_interface text[] := array['app_activity_feed', 'app_mark_activity_read', 'app_mark_all_activity_read', 'app_member_post_counts', 'app_member_posts_kind_page'];
+  -- SP-PRODUCT-005D (20270129400000, held from member Production): the Champions periods, and the member's own points by
+  -- source and achievements on the split journey (checked in 128 and 999).
+  sp005_split_journey text[] := array['app_champions_period', 'app_my_achievements', 'app_my_points_by_source'];
+  -- SP-PRODUCT-005C (20270129580000, held from member Production): the creator's opt-in and the author's acceptance of
+  -- reaction permanence (checked in 131 and 9992).
+  sp005_permanence text[] := array['app_accept_reaction_permanence', 'app_reaction_persistence', 'app_set_reaction_persistence'];
+  -- SP-PRODUCT-005H (20270129600000, held from member Production): the founder dashboard (founder only, aggregates; checked
+  -- in 132 and 9993).
+  sp005_founder_intelligence text[] := array['app_founder_intelligence'];
+  -- SP-PRODUCT-005H dashboard glance (20270130300000, held from member Production): the founder dashboard's verdicts and
+  -- overview figures (founder only, aggregates; checked in 138 and 99990).
+  sp005_dashboard_glance text[] := array['app_founder_glance'];
+  -- SP-PRODUCT-007 video poster backfill (20270130600000, held from member Production): the member's own video posts without a
+  -- poster (owner only, read only; checked in 140 and 99991).
+  sp007_poster_backfill text[] := array['app_my_videos_without_poster'];
+  -- Premium redesign v8 (20270131200000, held from member Production): Home's Reactions rail and Top reactions (members
+  -- only, read only; checked in 145 and 99995).
+  v8_reactions text[] := array['app_reactions_feed', 'app_top_reactions'];
+  -- Premium redesign v8 small reads (20270131300000, held from member Production): Member since, Insights totals,
+  -- Activity's new posts and the first takes of several posts (members only, read only; checked in 146 and 99996).
+  v8_small_reads text[] := array['app_activity_new_posts', 'app_insights_totals', 'app_member_since', 'app_posts_takes'];
+  -- Premium redesign v8 Champions photos (20270131400000, held from member Production): the opt-in that records its
+  -- wording (a second app_champions_set_show) and the member's own wording read (checked in 147 and 99997).
+  v8_champions text[] := array['app_champions_opt_in', 'app_champions_set_show'];
+  -- Splitpost v8.1 (20270131600000): a post's colour skin and story (the author's own live original post; members only;
+  -- checked in 148 and 99998).
+  v81_post_extras text[] := array['app_post_extras', 'app_set_post_extras'];
+  -- Splitpost v8.3 photos in comments (20270131980000): add a comment or reply with a photo, the pre-upload check and
+  -- the photo paths of visible comments (members only; checked in 157 and 99999).
+  v83_comment_photos text[] := array['app_add_comment_photo', 'app_comment_photo_ready', 'app_comment_photos'];
+  -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
+  sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
+  -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
+  -- qualification progress on the split journey (checked in 135 and 9996).
+  sp005_revised_engine text[] := array['app_my_connections', 'app_my_qualification'];
+  -- SP-PRODUCT-005D leaderboard categories (20270130100000, held from member Production): Overall, Top Creators and Top
+  -- Supporters (checked in 130 and 9991).
+  sp005_leaderboard_categories text[] := array['app_champions_category'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -490,6 +542,51 @@ begin
   if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_evidence) x);
   end if;
+  if to_regprocedure('public.app_clique_limit()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_clique) x);
+  end if;
+  if to_regclass('social.activity_read') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_interface) x);
+  end if;
+  if to_regprocedure('public.app_champions_period(text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_split_journey) x);
+  end if;
+  if to_regclass('social.retained_originals') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_permanence) x);
+  end if;
+  if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_founder_intelligence) x);
+  end if;
+  if to_regprocedure('public.app_founder_glance(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_dashboard_glance) x);
+  end if;
+  if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp007_poster_backfill) x);
+  end if;
+  if to_regprocedure('public.app_top_reactions(text, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_reactions) x);
+  end if;
+  if to_regprocedure('public.app_posts_takes(uuid[], integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_small_reads) x);
+  end if;
+  if to_regprocedure('public.app_champions_opt_in()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_champions) x);
+  end if;
+  if to_regprocedure('public.app_post_extras(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v81_post_extras) x);
+  end if;
+  if to_regprocedure('public.app_comment_photos(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v83_comment_photos) x);
+  end if;
+  if to_regclass('ops.waitlist_waves') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
+  end if;
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_revised_engine) x);
+  end if;
+  if to_regprocedure('public.app_champions_category(text, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_leaderboard_categories) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -618,12 +715,66 @@ begin
                            where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'bell_unread_after') then 1 else 0 end) then
     raise exception 'FAIL: the 20270127500000 social helper must exist exactly when that migration is applied';
   end if;
+  -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests (caller's
+  -- privileges, like the rest). Released to member Production ahead of the held official account migrations, so it is
+  -- checked here on its own, whichever held migrations are applied.
+  if (to_regprocedure('social.member_interests_copy_legacy(bigint)') is null) <> (to_regclass('sim.recognition_awards') is null) then
+    raise exception 'FAIL: social.member_interests_copy_legacy() must exist exactly when 20270126000000 is applied';
+  end if;
+  -- SP-PRODUCT-004 (20270128700000) adds the My Clique limit (pure, not callable by members), with app_clique_limit.
+  if (to_regprocedure('social.clique_limit()') is null) <> (to_regprocedure('public.app_clique_limit()') is null) then
+    raise exception 'FAIL: social.clique_limit() must exist exactly when 20270128700000 is applied';
+  end if;
+  -- SP-PRODUCT-005 (20270129000000) adds the Activity item key (pure, not callable by members).
+  if (to_regprocedure('social.activity_item_key(text, timestamptz, uuid, uuid, uuid)') is null) <> (to_regclass('social.activity_read') is null) then
+    raise exception 'FAIL: social.activity_item_key() must exist exactly when 20270129000000 is applied';
+  end if;
+  -- SP-PRODUCT-005C (20270129580000) adds the reaction permanence helpers and triggers (not callable by members).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('reaction_original_state', 'reaction_permanence_offered', 'reaction_retention_sweep', 'retained_original_visible',
+                        'reaction_permanence_on_create', 'reactions_creator_removed', 'reaction_permanence_post_changed', 'reaction_permanence_removed'))
+     <> (case when to_regclass('social.retained_originals') is null then 0 else 8 end) then
+    raise exception 'FAIL: the 20270129580000 social helpers must exist exactly when that migration is applied';
+  end if;
   -- SP-PRODUCT-004 2.7 (20270128200000) adds the text post style validator (pure, not callable by members).
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-PRODUCT-007H (20270130400000) adds the unread conversation comments as rows (caller's privileges, like the rest).
+  if (to_regprocedure('social.conversation_unread_comments(uuid, uuid)') is null)
+     <> (not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                     where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'conversations_beyond')) then
+    raise exception 'FAIL: the 20270130400000 social helper must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-007 (20270130500000) adds which posts member surfaces list (caller's privileges, like the rest).
+  if (to_regprocedure('social.post_listable(uuid)') is null)
+     <> (to_regclass('ops.feature_switches') is null
+         or not exists (select 1 from pg_catalog.pg_constraint c where c.conrelid = to_regclass('ops.feature_switches')
+                        and pg_catalog.pg_get_constraintdef(c.oid) ~ '''visual_first''')) then
+    raise exception 'FAIL: the 20270130500000 social helper must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-007 (20270130900000) adds the stored visual first rule and the triggers that keep it (caller's privileges).
+  if exists (select 1 from unnest(array['social.post_listable_rule(uuid)', 'social.posts_listable_set()', 'social.reactions_listable_set()',
+                                        'social.official_listable_set()']) fn(name) where (to_regprocedure(fn.name) is null) <> (to_regclass('social.posts') is null
+             or not exists (select 1 from pg_attribute a where a.attrelid = to_regclass('social.posts') and a.attname = 'listable' and not a.attisdropped))) then
+    raise exception 'FAIL: the 20270130900000 social helper and triggers must exist exactly when that migration is applied';
+  end if;
+  -- Premium redesign v8 (20270131200000) adds the reactions eligibility, ranking and media helpers (caller's privileges).
+  if exists (select 1 from unnest(array['social.reaction_visible_to(uuid, uuid)', 'social.reaction_rank_counted(uuid)', 'social.reaction_media_json(uuid)']) fn(name)
+             where (to_regprocedure(fn.name) is null) <> (to_regprocedure('public.app_top_reactions(text, integer)') is null)) then
+    raise exception 'FAIL: the 20270131200000 social helpers must exist exactly when that migration is applied';
+  end if;
+  -- Splitpost v8.3 photos in comments (20270131980000) adds the comment photo helpers (caller's privileges).
+  if exists (select 1 from unnest(array['social.comment_media_json(uuid)', 'social.comment_photos_today(uuid)', 'social.comment_photo_gate(uuid)']) fn(name)
+             where (to_regprocedure(fn.name) is null) <> (to_regprocedure('public.app_comment_photos(uuid[])') is null)) then
+    raise exception 'FAIL: the 20270131980000 social helpers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style')
+             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
+             'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
+             'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed'),
+             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set'), 'reaction_visible_to'), 'reaction_rank_counted'), 'reaction_media_json'),
+             'comment_media_json'), 'comment_photos_today'), 'comment_photo_gate')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -652,10 +803,7 @@ begin
           when to_regprocedure('social.set_official_bio_and_link(uuid)') is null
           then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'shares_are_append_only']
           -- The official account's acceptance refinements (20261227000000) add the official bio and link.
-          when to_regprocedure('social.member_interests_copy_legacy(bigint)') is null
-          then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
-          -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests.
-          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'member_interests_copy_legacy', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
+          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
         end) then
     raise exception 'FAIL: the social helper and trigger functions are not the approved set (found %)', n;
   end if;
@@ -802,10 +950,20 @@ begin
                -- points figures, through ops.shadow_integrity_report (aggregates, founder only; checks 092 and 104).
                -- And (20270128400000, SP-PRODUCT-004) ops.snapshot_holds_path, a pure check of whether the report snapshot
                -- passed in names a file (it reads no table), used by the drain and the moderators' storage panel (check 118).
+               -- And (20270129700000, SP-PRODUCT-005A) the founder's invitation waves, only through ops.waitlist_waves_report and
+               -- ops.waitlist_wave_act, which only app_founder_waitlist_waves and app_founder_waitlist_wave may call (check 133).
+               -- And (20270131200000, premium redesign v8, each pinned to one helper): Top reactions' ranking exclusion is
+               -- exactly the Champions exclusion, ops.champions_excluded, read only by social.reaction_rank_counted; and
+               -- the reactions eligibility reads creator topic labels only through Home suggestions' own reader,
+               -- ops.home_topic_labels (gated by ux13_home_suggestions), read only by social.reaction_visible_to (check 145).
                and regexp_replace(case when n.nspname = 'public' and p.proname = 'app_champions'
                                        then regexp_replace(p.prosrc, '\m(ops\.champions_excluded|sim\.champions_(totals|settings|week_of|month_of))\M', '', 'g')
+                                       when n.nspname = 'social' and p.proname = 'reaction_rank_counted'
+                                       then regexp_replace(p.prosrc, '\mops\.champions_excluded\M', '', 'g')
+                                       when n.nspname = 'social' and p.proname = 'reaction_visible_to'
+                                       then regexp_replace(p.prosrc, '\mops\.home_topic_labels\M', '', 'g')
                                        else p.prosrc end,
-                                  'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report|topic_page_record|home_suggest|home_coverage_check|home_recommendations_report|home_mix_record|name_looks_like_password|support_interest_record|membership_interest_report|repost_mute_record|shadow_integrity_report|snapshot_holds_path)\M', '', 'g')
+                                  'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report|topic_page_record|home_suggest|home_coverage_check|home_recommendations_report|home_mix_record|name_looks_like_password|support_interest_record|membership_interest_report|repost_mute_record|shadow_integrity_report|snapshot_holds_path|waitlist_waves_report|waitlist_wave_act)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
@@ -827,6 +985,18 @@ begin
                   ~* ('\m(ops|waitlist_api|analytics)\.|\mintent\.(?!(support_intents|support_amount)\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|video_attention_policy|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns|referral_points|shadow_[a-z_]+'
                      -- SP-UX-002 v1.3 S6 (20270126400000): feedback recognition through its own sim functions only (check 810).
                      || case when to_regprocedure('sim.feedback_recognition_points(uuid)') is not null then '|feedback_recognition_(award|reverse|points)' else '' end
+                     -- SP-PRODUCT-005D (20270129400000, check 128): the Champions period board and the member's own points by
+                     -- source and achievements, each through its own owner-only sim function.
+                     || case when to_regprocedure('sim.champions_period_board(uuid, text)') is not null then '|champions_period_board|split_journey_(sources|achievements)' else '' end
+                     -- SP-PRODUCT-005D leaderboard decisions (20270129550000, check 129): app_champions reads its board through
+                     -- its own owner-only sim function, which applies the approved privacy version and the rounding.
+                     || case when to_regprocedure('sim.champions_board(uuid, text)') is not null then '|champions_board' else '' end
+                     -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): app_champions_category reads its board
+                     -- through its own owner-only sim function, with every safeguard of the Overall board.
+                     || case when to_regprocedure('sim.champions_category_board(uuid, text, text)') is not null then '|champions_category_board' else '' end
+                     -- Premium redesign v8 Champions photos (20270131400000, check 147): the opt-in calls read the current
+                     -- wording version through its own constant function (no table, no member data).
+                     || case when to_regprocedure('sim.champions_opt_in_wording()') is not null then '|champions_opt_in_wording' else '' end
                      || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;

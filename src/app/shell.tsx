@@ -29,11 +29,29 @@ export const RAIL_STICKY =
 
 export const DESK_GRID = 'desk:grid desk:grid-cols-[232px_minmax(0,1fr)_300px]'
 
+/**
+ * SP-PRODUCT-004 (design_v2 tablet concept, 700 to 899px): the narrow rail's destination, icon over label; Create is a
+ * round cobalt button. The column stays 600px beside it.
+ */
+export const TAB_RAIL =
+  'hidden tab:sticky tab:top-[calc(4rem_+_env(safe-area-inset-top))] tab:grid tab:h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))] tab:content-start tab:justify-items-center tab:gap-4 tab:self-start tab:border-r tab:border-hairline tab:bg-card tab:py-5 desk:hidden'
+export function tabRailItemClass(active: boolean, create = false) {
+  if (create)
+    return clsx(
+      'grid size-[52px] place-items-center rounded-full border border-accent-edge bg-accent text-on-accent transition-colors duration-150 ease-out hover:bg-brand-700 [&_svg]:size-6 [&_span]:sr-only',
+      active && 'ring-4 ring-nav-active-bg',
+    )
+  return clsx(
+    'grid w-[76px] justify-items-center gap-1 rounded-xl py-1.5 text-micro leading-[1.3] transition-colors duration-150 ease-out [&_svg]:size-6',
+    active ? 'font-bold text-nav-active-fg' : 'font-medium text-text-secondary hover:text-text-primary',
+  )
+}
+
 /** A left-rail destination (.rail button): the seafoam tint, cobalt and bold when current. */
 export function railItemClass(active: boolean) {
   return clsx(
     'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-body leading-[1.5] transition-colors duration-150 ease-out [&_svg]:size-5.5 [&_svg]:shrink-0',
-    active ? 'bg-sp-secondary-tint font-bold text-brand-600' : 'font-[550] text-ink-900 hover:bg-ink-50',
+    active ? 'bg-sp-secondary-tint font-bold text-nav-active-fg' : 'font-[550] text-text-primary hover:bg-ink-50',
   )
 }
 
@@ -41,7 +59,7 @@ export function railItemClass(active: boolean) {
 export function barItemClass(active: boolean) {
   return clsx(
     'relative grid min-h-12 content-center justify-items-center gap-[3px] rounded-[14px] px-0.5 py-1.5 text-micro font-semibold leading-[1.5] transition-colors duration-150 ease-out [&_svg]:size-5.5',
-    active ? 'bg-brand-50 text-brand-600' : 'text-muted hover:text-ink-900',
+    active ? 'bg-nav-active-bg text-nav-active-fg' : 'text-text-secondary hover:text-text-primary',
   )
 }
 
@@ -129,10 +147,11 @@ export function SideCard({ title, children, testId }: { title: string; children:
 const sideText = 'm-0 text-meta leading-[1.5] text-muted'
 
 /** children: the shell's own cards after the page's (SP-UX-002 v1.3: Creators to Discover, while ux13_layout is on). */
-export function ContextRail({ slotRef, children }: { slotRef: (el: HTMLDivElement | null) => void; children?: ReactNode }) {
+export function ContextRail({ slotRef, hidden, children }: { slotRef: (el: HTMLDivElement | null) => void; hidden?: boolean; children?: ReactNode }) {
   return (
     <aside
       aria-label="Context"
+      hidden={hidden}
       data-testid="context-rail"
       className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-3.5 desk:self-start desk:overflow-y-auto desk:border-l desk:border-hairline desk:p-4`}
     >

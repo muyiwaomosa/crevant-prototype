@@ -29,6 +29,7 @@ const { execFileSync } = require('node:child_process')
 const { readFileSync, existsSync, mkdtempSync, statSync } = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { attachPhoto } = require('./lib/visual-post.cjs')
 
 const env = (k) => {
   const v = process.env[k]
@@ -177,7 +178,8 @@ const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: 
       await signIn(page, M.email)
       const at = `at ${width}px`
 
-      // 1. Text: live only once the server has stored it.
+      // 1. A post (SP-PRODUCT-007 visual first: a small photo with its caption; text alone no longer posts): live only
+      //    once the server has stored it.
       {
         const body = `Text post ${label} ${RUN}`
         let release
@@ -190,6 +192,7 @@ const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: 
         })
         await page.goto(`${APP}/app/new`)
         await page.getByRole('textbox', { name: 'Write a post' }).fill(body)
+        await attachPhoto(page, 'caption.jpg')
         await postButton(page).click()
         const status = page.getByTestId('publishing-status')
         await status.waitFor()
@@ -315,6 +318,7 @@ const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: 
         await page.getByRole('link', { name: 'Create' }).first().click()
         await page.waitForURL(/\/app\/new/)
         await page.getByRole('textbox', { name: 'Write a post' }).fill(second)
+        await attachPhoto(page, 'second.jpg')
         const firstStill = await active()
         if (firstStill) {
           check(`${at}, second post: drafting works and Post waits with "Your other post is still publishing"`,
@@ -453,11 +457,13 @@ const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: 
         await page.route('**/rest/v1/rpc/app_create_post*', async (route) => (await gate, route.continue()))
         await page.goto(`${APP}/app/new`)
         await page.getByRole('textbox', { name: 'Write a post' }).fill(`Motion ${motion} ${RUN}`)
+        await attachPhoto(page, 'motion.jpg')
         await postButton(page).click()
         const bar = page.getByTestId('publishing-status').getByRole('progressbar')
         await bar.waitFor()
-        const anim = await bar.locator('div').first().evaluate((el) => getComputedStyle(el).animationName)
-        check(motion === 'reduce' ? 'reduced motion: the indeterminate line does not move' : 'with motion: the indeterminate line travels softly', motion === 'reduce' ? anim === 'none' : anim !== 'none', anim)
+        // The part that moves while there is no measured progress (the Splitpost badge's turning arc since Dec 17).
+        const anim = await bar.locator('[data-motion]').first().evaluate((el) => getComputedStyle(el).animationName)
+        check(motion === 'reduce' ? 'reduced motion: the indeterminate indicator does not move' : 'with motion: the indeterminate indicator moves softly', motion === 'reduce' ? anim === 'none' : anim !== 'none', anim)
         release()
         await liveToast(page).waitFor({ timeout: 15_000 })
         await ctx.close()

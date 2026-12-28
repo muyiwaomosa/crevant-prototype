@@ -227,7 +227,7 @@ function AdVideo({ url, label, onPlayed, onEnded }: { url: string; label: string
       playsInline
       preload="metadata"
       aria-label={label}
-      className="mt-3 aspect-video w-full rounded-2xl bg-ink-900"
+      className="mt-3 aspect-video w-full rounded-2xl bg-surface-media"
       onTimeUpdate={(e) => {
         if (!played.current && e.currentTarget.currentTime >= 3) {
           played.current = true

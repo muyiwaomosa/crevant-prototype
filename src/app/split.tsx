@@ -3,8 +3,8 @@ import { Check, ChevronDown, ChevronRight, Copy, Share2 } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, messageFor, type Audience, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
-import { Link, useLocation } from 'react-router-dom'
+import { AppApiError, messageFor, type Audience, type Features, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { MyFeedbackEntry, RecognitionNote, useFeedbackSwitches, useMyFeedbackRecognition } from './quickFeedback'
 import { useAppApi } from './AppApiContext'
@@ -13,14 +13,19 @@ import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, RE
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
-import { ChampionsEntry } from './champions'
+import { ChampionsEntry, ChampionsStandalone, useChampionsOn } from './champions'
 import { PilotSplitEntry } from './pilotSplit'
 import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 import { HowToEarn, useEarningRules } from './earningRules'
-import { useFeatures } from './onboarding'
+import { useFeatures, useFeaturesState } from './onboarding'
+import { SplitJourneyPage } from './splitJourney'
+import { CreatorBreakdownPanel } from './splitByCreator'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { ClassicSplitSnapshot } from './splitSnapshot'
+import { GuideEntry, SplitFirstUseTip } from './guideV2'
 
 /**
  * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
@@ -40,6 +45,128 @@ import { useFeatures } from './onboarding'
  * Every value is the server's; no value per point and no conversion rate.
  */
 export function MySplitPage() {
+  // SP-PRODUCT-005 005D: the journey while split_journey is on. Until the switches are known, and whenever it is off,
+  // exactly today's My Split.
+  const features = useFeaturesState()
+  const v3 = useDesignV3On()
+  const page = features?.splitJourney === true ? <JourneySplitPage features={features} /> : <ClassicSplitPage />
+  // v8.2 (design_v3; founder, Dec 25): Community Champions as a view of My Split of its own, "Your points" | "Champions"
+  // at the top, only while community_champions is on and the board read exists. Off, or without the read: no tabs.
+  const champions = useChampionsOn() === true
+  // Premium redesign (design_v3), PR B follow-up: every section below the ring takes the redesign's tokens
+  // (designV3.css, .sp3-split-page: display contents, so nothing moves). Off: exactly today's page. The Champions board
+  // sits outside .sp3-split-page (whose restyling is for My Split's own sections).
+  return v3 ? (
+    <SplitViews champions={champions}>
+      <div className="sp3-split-page" data-testid="split-v3">
+        {page}
+      </div>
+    </SplitViews>
+  ) : (
+    page
+  )
+}
+
+type SplitView = 'points' | 'champions'
+const SPLIT_VIEWS: Array<[SplitView, string]> = [
+  ['points', 'Your points'],
+  ['champions', 'Champions'],
+]
+
+/**
+ * v8.2: My Split's two views as the v8 segmented control (WAI-ARIA tabs: arrow keys move between them). The view lives
+ * in the address (?view=champions), so Back, a reload and a shared link keep it. The points view stays mounted while
+ * hidden, so coming back to it loses nothing, and the tree is the same with or without the views (only the tablist and
+ * the board come and go), so the page never remounts when the switches arrive.
+ */
+function SplitViews({ champions, children }: { champions: boolean; children: ReactNode }) {
+  const [params, setParams] = useSearchParams()
+  const view: SplitView = champions && params.get('view') === 'champions' ? 'champions' : 'points'
+  const choose = (v: SplitView) => {
+    if (v === view) return
+    const next = new URLSearchParams(params)
+    if (v === 'champions') next.set('view', 'champions')
+    else next.delete('view')
+    setParams(next)
+  }
+  return (
+    <>
+      {champions && (
+        <div role="tablist" aria-label="My Split" className="v8-seg sp3-split-views" data-testid="split-views">
+          {SPLIT_VIEWS.map(([id, label], i) => (
+            <button
+              key={id}
+              id={`split-view-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              aria-controls={`split-view-${id}`}
+              tabIndex={view === id ? 0 : -1}
+              onClick={() => choose(id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+                e.preventDefault()
+                const other = SPLIT_VIEWS[(i + 1) % SPLIT_VIEWS.length][0]
+                choose(other)
+                document.getElementById(`split-view-tab-${other}`)?.focus()
+              }}
+              data-testid={`split-view-tab-${id}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        id="split-view-points"
+        role={champions ? 'tabpanel' : undefined}
+        aria-labelledby={champions ? 'split-view-tab-points' : undefined}
+        hidden={view !== 'points'}
+        className="sp3-split-view"
+        data-testid="split-view-points"
+      >
+        {children}
+      </div>
+      {view === 'champions' && (
+        <div id="split-view-champions" role="tabpanel" aria-labelledby="split-view-tab-champions" className="sp3-split-view" data-testid="split-view-champions">
+          <ChampionsStandalone />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** SP-PRODUCT-005 005D: the My Split journey (splitJourney.tsx), with today's referral and footer pieces. */
+function JourneySplitPage({ features }: { features: Features }) {
+  const points = useMyPoints()
+  const history = usePointsHistory()
+  return (
+    <SplitJourneyPage
+      features={features}
+      points={points}
+      history={history}
+      referrals={
+        <div className="space-y-3" data-testid="split-referrals-section">
+          <ReferralStages />
+          <ReferralVisibilityCard />
+          <div id="invite" className="scroll-mt-20">
+            <Opportunities />
+          </div>
+        </div>
+      }
+      footer={
+        <>
+          <MyFeedbackEntry />
+          <PilotSplitEntry />
+          <Disclosure />
+          <FounderReviewLink />
+        </>
+      }
+    />
+  )
+}
+
+function ClassicSplitPage() {
   const points = useMyPoints()
   const progress = useSharedProgress()
   const connection = useConnection()
@@ -73,6 +200,8 @@ export function MySplitPage() {
   const creatorCents = creator && creator.length > 0 ? creator.reduce((n, m) => n + m.creatorCents, 0) : null
   // SP-PRODUCT-003 v3.1 Package A: the three tabs while my_split_tabs is on; otherwise exactly as before.
   const tabsOn = useFeatures().mySplitTabs === true
+  // SP-PRODUCT-004 (Dec 15): the per creator breakdown, design_v2 only.
+  const v2 = useDesignV2On()
   const earningRules = useEarningRules(tabsOn)
   // One source for the referral value on screen: the connection schedule, which every referral display already
   // reads (the award's 10 once rewards are consolidated, the legacy rule's value before the handover). How to Earn
@@ -95,6 +224,11 @@ export function MySplitPage() {
             Your Connection Points, how to earn them, and where they came from.
           </p>
         </div>
+        {/* SP-PRODUCT-005E (guide_v2): the guide's entry with the next step, and My Split explained once. Nothing while off. */}
+        <SplitFirstUseTip />
+        <GuideEntry />
+        {/* SP-PRODUCT-007G (Porcelain, design_v2): the snapshot at the top; the header shows the balance. */}
+        {v2 && ready && <ClassicSplitSnapshot historyRows={history.rows} historyHref="#history" />}
         {!ready ? (
           <HeroSkeleton />
         ) : (
@@ -167,6 +301,11 @@ export function MySplitPage() {
                 <section id="sources" aria-labelledby="sources-title" className="scroll-mt-20" data-testid="split-sources-section">
                   <SectionTitle id="sources-title">Where your points came from</SectionTitle>
                   <SourcesPanel rows={history.rows} />
+                  {v2 && (
+                    <div className="mt-3">
+                      <CreatorBreakdownPanel rows={history.rows} />
+                    </div>
+                  )}
                 </section>
               </div>
             }
@@ -190,6 +329,11 @@ export function MySplitPage() {
             : "Your points, how close you are to qualifying, and what you've earned."}
         </p>
       </div>
+      {/* SP-PRODUCT-005E (guide_v2): as above. */}
+      <SplitFirstUseTip />
+      <GuideEntry />
+      {/* SP-PRODUCT-007G (Porcelain, design_v2): the snapshot at the top; the header shows the balance. */}
+      {v2 && ready && <ClassicSplitSnapshot historyRows={history.rows} historyHref="#activity" />}
       {!ready ? (
         <HeroSkeleton />
       ) : (
@@ -255,6 +399,11 @@ export function MySplitPage() {
             <div className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-card">
               <More id="sources" title="Where your points came from" testId="split-more-sources">
                 <SourcesPanel rows={history.rows} />
+                {v2 && (
+                  <div className="mt-3">
+                    <CreatorBreakdownPanel rows={history.rows} />
+                  </div>
+                )}
               </More>
               {connection?.boost ? (
                 <More id="journey-more" title="Boost status" testId="split-more-boost">
@@ -949,7 +1098,7 @@ function CreatorShare({ months }: { months: CreatorMonths | null | undefined }) 
         </h2>
         <div className="mt-2 grid h-9 grid-cols-3 overflow-hidden rounded-xl text-meta font-semibold" aria-label="Shared between you, the fan rewards pool and Splitpost">
           <span className="grid place-items-center bg-brand-700 text-white">You</span>
-          <span className="grid place-items-center bg-sp-secondary text-ink-900">Fans</span>
+          <span className="grid place-items-center bg-sp-secondary text-on-accent-2">Fans</span>
           <span className="grid place-items-center bg-ink-100 text-ink-800">Splitpost</span>
         </div>
         <p className="mt-2 text-meta text-ink-600">

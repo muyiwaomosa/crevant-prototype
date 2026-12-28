@@ -8,6 +8,7 @@ const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 
 const env = (k) => {
   const v = process.env[k]
@@ -283,8 +284,15 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar', { name: 'Profile setup' }).count()) === 0)
   // Home opens on content; posting is one tap away in Create (approved design, V1).
   check('Home has no composer', (await pageA.getByLabel('Write a post').count()) === 0)
+  // SP-PRODUCT-007 (visual first): a new post has a photo or video; the caption is A's text. Photos open to members for
+  // these posts (as Production has them) and close again after, as the later journeys expect.
+  openPhotos(sql)
+  // The app reads photo availability when it loads: load it again now that photos are open.
+  await pageA.reload()
+  await pageA.getByRole('heading', { name: 'Home' }).waitFor()
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
   await pageA.getByLabel('Write a post').fill(postText)
+  await attachPhoto(pageA)
   const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).click())
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
   // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
@@ -297,6 +305,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post: Home after publishing, then View post opens it on its own page', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
+  closePhotos(sql)
   await pageA.goto(`${APP}/app/profile`)
   await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post is on their own Profile, once', (await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).count()) === 1)
@@ -474,7 +483,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('the server accepted B\'s comment', commentStatus === 200, String(commentStatus))
     await inline.getByTestId('inline-comment').filter({ hasText: 'This finally made it click for my class.' }).waitFor()
     check('commenting inline stays on Home', new URL(pageB.url()).pathname === '/app')
-    await card.getByRole('button', { name: '1 comment' }).waitFor()
+    await card.getByRole('button', { name: '1 comment', exact: true }).waitFor()
     check('the card\'s comment count updates', true)
     // Points feedback only after the server confirms an award, and only then.
     await pageB.waitForTimeout(2500)
@@ -496,15 +505,20 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   {
     const shown = await pageB.getByRole('button', { name: /^\d+ comments?$/ }).evaluateAll((els) => els.map((e) => e.textContent))
     const stored = rowsReport('social.comments', `author_id = '${idB}' and deleted_at is null`, 'id, created_at, post_id, left(body, 40) as body')
-    check('after a reload, the comment count is still 1', await pageB.getByRole('button', { name: '1 comment' }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
+    check('after a reload, the comment count is still 1', await pageB.getByRole('button', { name: '1 comment', exact: true }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
   }
   // Only the sign-in session and interface preferences (welcome seen, tips and first steps dismissed,
   // milestones already acknowledged; SP-UX-002; the tour stop to resume at, kept when B left the tour
   // started from Help above, SP-ACT-001 R1.10; which education moments were shown and the first day on this
   // device, SP-ACT-001 R2.8); never posts, likes, comments or follows.
   const appStorage = await pageB.evaluate(() =>
-    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|welcome-screens|first-run|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
+    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && k !== 'splitpost.design-v3-seen' && !/^splitpost\.(welcome|welcome-screens|first-run|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
   )
+  {
+    // The device's last-seen look (so signed-out screens match it) is a display setting: only 'on' or 'off', never who or what.
+    const look = await pageB.evaluate(() => localStorage.getItem('splitpost.design-v3-seen'))
+    check('the remembered look holds only on or off', look === null || look === 'on' || look === 'off', String(look))
+  }
   {
     // The education record holds only its version, the first day and when each moment was shown: never who was followed.
     const records = await pageB.evaluate(() =>
@@ -611,8 +625,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('an old ?feed=clique address opens the same default feed', (await pageB.getByRole('radiogroup').count()) === 0 && JSON.stringify([...again].sort()) === JSON.stringify([...all].sort()), `${again.length} vs ${all.length}`)
   }
 
-  // 5. Following and the Clique are both unlimited (20261201000000). The
-  //    replace function stays for older pages and still needs a member.
+  // 5. Following is unlimited; My Clique holds 25 (SP-PRODUCT-004, 20270128700000). When it is full, joining
+  //    someone new replaces someone, who stays in Following.
   {
     const others = []
     for (let i = 1; i <= 26; i++) {
@@ -625,20 +639,35 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('B follows 27 creators (follows are unlimited)', sql(`select count(*) from social.follows where follower_id = '${idB}'`) === '27')
     for (const id of others.slice(0, 24)) await rpc(tokenB, 'app_clique_add', { p_creator: id })
     const extra = await rpc(tokenB, 'app_clique_add', { p_creator: others[24] })
-    check('a 26th Clique creator is accepted (the Clique has no limit)', extra.status === 204 || extra.status === 200, `${extra.status} ${JSON.stringify(extra.body).slice(0, 80)}`)
+    check('a 26th Clique creator is refused (clique_full) and nothing changes', extra.status >= 400 && JSON.stringify(extra.body).includes('clique_full')
+      && sql(`select count(*) from social.clique_members where fan_id = '${idB}' and removed_at is null`) === '25', `${extra.status} ${JSON.stringify(extra.body).slice(0, 80)}`)
     const anon = await rpc(null, 'app_clique_replace', { p_remove: others[0], p_add: others[24] })
     check('signed-out visitors cannot replace Clique creators', anon.status === 401 || anon.status === 403 || anon.status === 404, String(anon.status))
 
     await pageB.goto(`${APP}/app/clique`)
-    await pageB.getByText('26 in your Clique').waitFor()
+    await pageB.getByText('25 of 25 in your Clique').waitFor()
     check('the Clique page lists all 27 followed creators in Following', (await pageB.getByRole('region', { name: 'Following' }).getByRole('listitem').count()) === 27)
-    await pageB.getByRole('button', { name: 'Join Clique (Maker 26)' }).click()
-    await pageB.getByText('27 in your Clique').waitFor()
-    check('a 27th joins from the page, with no replacement step', (await pageB.getByRole('dialog').count()) === 0)
+    check('the page explains that Clique membership and earning are separate', (await pageB.getByTestId('clique-earning-note').textContent()).includes('earning Connection Points are separate'))
+    await pageB.getByRole('button', { name: /^Join Clique \(Maker 26; your Clique is full/ }).click()
+    const sheet = pageB.getByTestId('clique-replace')
+    await sheet.waitFor()
+    await sheet.getByRole('radio', { name: 'Maker 1', exact: true }).check()
+    await sheet.getByTestId('clique-replace-next').click()
+    await pageB.getByRole('heading', { name: 'Replace this creator?' }).waitFor()
+    const disclosure = await pageB.getByTestId('clique-replace-disclosure').textContent()
+    check('the confirmation names both creators and discloses earning eligibility before anything changes',
+      disclosure.startsWith("You'll continue following Maker 1, but they'll leave your Clique. Maker 26 may")
+        && disclosure.includes('eligible for Connection Points')
+        && sql(`select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[0]}' and removed_at is null`) === '1', disclosure)
+    await pageB.getByRole('button', { name: 'Confirm replacement' }).click()
+    await sheet.waitFor({ state: 'detached' })
+    await pageB.getByText('25 of 25 in your Clique').waitFor()
+    check('replacing keeps 25, adds Maker 26 and keeps following Maker 1',
+      sql(`select (select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[25]}' and removed_at is null) || '|' || (select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[0]}' and removal_reason = 'replaced') || '|' || (select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${others[0]}')`) === '1|1|1')
     await pageB.getByRole('region', { name: 'My Clique' }).getByRole('button', { name: 'Remove from Clique (Maker 2, you keep following them)' }).click()
     // SP-PRODUCT-004: removing asks first, in view.
     await pageB.getByTestId('remove-clique-confirm').click()
-    await pageB.getByText('26 in your Clique').waitFor()
+    await pageB.getByText('24 of 25 in your Clique').waitFor()
     check('removing from the Clique keeps the follow', sql(`select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${others[1]}'`) === '1')
     const self = await rpc(tokenB, 'app_follow', { p_creator: idB })
     check('members cannot follow themselves', self.status >= 400 && JSON.stringify(self.body).includes('cannot_follow_self'))
@@ -677,11 +706,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   {
     const errorsBefore = consoleErrors.length
     const countWhere = (table, where) => rowsReport(table, where)
+    openPhotos(sql)
     await pageA.goto(`${APP}/app/new`)
     await pageA.getByLabel('Write a post').waitFor()
 
     const twice = `Pressed twice (${RUN})`
     await pageA.getByLabel('Write a post').fill(twice)
+    await attachPhoto(pageA, 'twice.jpg')
     await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).dblclick())
     // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
     await pageA.waitForURL(`${APP}/app`)
@@ -703,6 +734,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     })
     await pageA.goto(`${APP}/app/new`)
     await pageA.getByLabel('Write a post').fill(lost)
+    await attachPhoto(pageA, 'lost.jpg')
     await pageA.getByRole('button', { name: 'Publish', exact: true }).click()
     await pageA.getByText("We couldn't reach Splitpost. Check your connection and try again.").waitFor()
     check('when the answer is lost, the server has already stored the post', countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`).n === 1)
@@ -715,6 +747,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     const once = countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`)
     check('a retry after a lost answer is accepted and the post is stored once', retried === 200 && once.n === 1, `status ${retried}; ${once.detail}; page sent app_create_post: ${writesTo('app_create_post')}`)
     await pageA.unroute('**/rest/v1/rpc/app_create_post')
+    closePhotos(sql)
 
     // The same for a comment, on that post.
     const said = `Said once (${RUN})`

@@ -40,8 +40,25 @@ const laterHeld = (root) => [
   ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sp-act-001-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
-    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp004a-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp005a-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-design-v3-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-v81-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-champions-release/members-held-migrations.txt',
+    'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
+    // The v8.1 Champions and reactions migrations (20270131700000, 20270131800000) were released without ever being held:
+    // older copies keep them held.
+    .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
+      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)',
+      // v8.3 video-only reactions (20270131970000), never held either.
+      '20270131970000 released later without ever being held (v8.3 video-only reactions; older test copies only)',
+      // Splitpost v8.3 photos in comments (20270131980000), independent from the start: older copies keep it held.
+      '20270131980000 independent from the start (v8.3 photos in comments; older test copies only)'])
+    .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
 function copy() {
@@ -97,8 +114,9 @@ test('the plan at the release commit: no refusal, and it names what it needs, cr
     ['public.app_founder_activation', 'function', '20261219000000', 0],
     ['public.app_set_profile_details', 'function', '20261123000000', 0],
   ])
-  // 20270116000000 (O2) redefines it again after the member preferences, both held.
-  assert.deepEqual(plan.replaces.find((r) => r.object === 'public.app_set_profile_details').laterHeld, ['20270108000000', '20270116000000'])
+  // 20270116000000 (O2) redefines it again after the member preferences, and 20270131000000 (first-run interests reach
+  // My Interests) after that: all three held.
+  assert.deepEqual(plan.replaces.find((r) => r.object === 'public.app_set_profile_details').laterHeld, ['20270108000000', '20270116000000', '20270131000000'])
   assert.ok(plan.touches.length > 0 && plan.touches.every((t) => t.reviewed && t.sameSignature))
   assert.deepEqual(plan.activates.map((a) => a.migration), ['20261231400000', '20261231500000', '20261231700000'])
   assert.deepEqual(plan.releasedProblems, [])

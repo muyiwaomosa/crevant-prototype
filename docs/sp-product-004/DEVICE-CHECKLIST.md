@@ -9,7 +9,7 @@ Mark each step Pass, Fail (with what you saw) or Not tested. A step not tested i
 
 1. In Control, Operational switches, turn on: `design_v2`, `composer_v2`, `reactions`, `video_posts`,
    `video_playback`, then `take_v2`, `take_capture`, `take_sequencing` and `creator_styling`. Give a reason each time.
-   `live_camera` is already on once its migration is on Staging (it is created on); leave it on.
+   `live_camera` is on on Staging (its migration was applied there while it was created on); leave it on. Since the 004A split it is created off anywhere it is applied fresh, member Production included.
 2. Make sure photo posts are open and the video storage cap is set (Control shows both).
 3. Use two accounts: **A** (the creator, with a few posts including one video) and **B** (who reacts). B must be
    allowed to add takes to A's posts.
@@ -35,37 +35,46 @@ Mark each step Pass, Fail (with what you saw) or Not tested. A step not tested i
 6. Cancel and Discard leave the post unchanged and turn the camera light off.
 7. Library opens your photos and videos, never the camera.
 
-## 3. When the camera can't be used
+## 3. Camera permission: first time, denial and retry
 
-1. Deny camera permission (phone settings for the browser or site), then tap Camera. A clear message explains what
-   happened and points to Library. Camera never opens the library by itself.
-2. Allow the camera but deny the microphone, then choose video. The message says the microphone is needed.
-3. Open the camera in another app (for example a video call), then try. The message says the camera is in use.
-4. Restore permissions; **Try again** works without leaving the screen.
+Do this on both phones. Start with camera and microphone permission reset for the Staging site (section 0, step 4).
+
+1. Create, then **Capture**. The phone's own permission prompt appears straight away, in the same tap. Behind it you
+   see a light "Allow camera access" screen, never a large empty black box.
+2. **Allow**. The live camera opens at once, without a second prompt.
+3. Switch to video. The phone asks for the microphone (only for video; photos never ask for it). **Allow**.
+4. Reset permission again, tap Capture and choose **Don't Allow** (iPhone) or **Block** (Android). The screen says
+   "Camera access is off" and shows steps for your phone: on iPhone the **aA** button, then Website Settings; on
+   Android the settings icon next to the web address, then Permissions. Library still works.
+5. Follow those steps to allow the camera, come back and tap **Try again**. The camera opens without leaving the screen.
+6. Allow the camera but deny the microphone, then choose video. The message says the microphone is needed.
+7. Open the camera in another app (for example a video call), then try. The message says the camera is in use.
+8. Repeat steps 1, 2 and 4 from Add Your Take (front camera first). It behaves the same way.
 
 Optional, once `live_camera` is on Staging: turn `live_camera` off in Control (with a reason) and reload. There is no
-Camera button on Create Post and no recording on the take screen; Library still adds a photo or video. Turn it back on.
+Camera button on Create Post and no recording on the reaction screen; Library still adds a photo or video. Turn it back on.
 
-## 4. Add Your Take
+## 4. React to this
 
-1. As B, open A's video post and choose Add your take. The original is at the top, playable and credited to A, with
-   "Your take" below and a **Publish take** button.
+1. As B, open A's video post and choose **React to this** (a full-width button below Like, Comment, Repost and
+   Share). The original is at the top, playable and credited to A, with "Your reaction" below and a **Share reaction**
+   button.
 2. Camera opens with the **front** camera this time. Switching works both ways.
-3. Record a short video take while the original plays in a small window. Preview, retake once, use it, publish.
-4. The take appears in Home once, credited to A, and plays.
+3. Record a short video reaction while the original plays in a small window. Preview, retake once, use it, publish.
+4. The reaction appears in Home once, credited to A, and plays.
 
-## 5. Sequenced takes
+## 5. Sequenced reactions
 
-1. Add your take on A's video, choose the sequence option.
-2. Build one take with: a clip **before**, a line of text **after**, a clip **alongside** (picture in picture) and a
+1. Choose React to this on A's video, then **Sequenced reaction**.
+2. Build one reaction with: a clip **before**, a line of text **after**, a clip **alongside** (picture in picture) and a
    **pause** with a comment at a moment in the original. Record at least one clip with the camera and pick one from
    the library.
-3. Preview the whole take: it plays as one video; the original pauses at your moment, your comment plays, then the
+3. Preview the whole reaction: it plays as one video; the original pauses at your moment, your comment plays, then the
    original carries on from the same moment.
 4. Retake one clip, edit the text, move a piece, delete a piece. Preview again.
-5. Publish. In Home and on the post page the take plays smoothly from start to end, with sound on both clips and the
+5. Share it. In Home and on the post page the reaction plays smoothly from start to end, with sound on both clips and the
    original.
-6. As A, open the take: it plays the same way.
+6. As A, open the reaction: it plays the same way.
 
 ## 6. Creator styling (Aa)
 
@@ -78,6 +87,48 @@ Camera button on Create Post and no recording on the take screen; Library still 
 
 1. Add the Staging site to the Home Screen and open it from there. In landscape, the left navigation and the right
    panel start right below the blue header, never under it.
+
+## 8. Reactions 004B (only once the 004B PR is on Staging)
+
+With `take_v2`, `take_capture`, `live_camera` and `take_sequencing` on. See [REACTIONS-004B.md](REACTIONS-004B.md).
+
+1. As B, tap **React to this** on A's video. No sheet: the camera opens straight away, with Record selected in the
+   Record, Upload, Write row under the record button.
+2. **Record**: the permission prompt appears in that same tap; the camera fills the screen with only Close, the record
+   button, the Record, Upload, Write row and A's video (with its own play button) in a corner. Nothing is below the
+   fold, in portrait and landscape. Tap Upload or Write and back to Record: each opens at once. Refuse the camera:
+   Upload instead and Write instead are on the help screen.
+3. Tap the camera: Flip, Move and the headphones tip appear, then fade after a few seconds.
+4. Drag A's video to each corner; it settles there. Use its Move menu once.
+5. Play A's video, then **Record**. While recording, pause A's video for a few seconds and play it again: the recording
+   never stops (the pill keeps counting). Pause the recording, wait, **Resume**, then pause again.
+6. **Undo last segment** (on one line beside the segment bar, well above Resume): confirm. The last bit goes; the
+   time drops back. Move A's video to a bottom corner while paused: it sits above the controls, covering none.
+7. **Done**: the preview plays your reaction full screen with A's video in its corner, pausing exactly where you paused
+   it and jumping at the join. Scrub: both move together. Note any visible gap or drift between pieces.
+8. The preview fills the screen with no scrolling: Back, the player, Caption, Share reaction, Retake and Discard all
+   visible. Tap Caption: the keyboard opens and Caption and Share reaction stay above it (the player gets smaller).
+   Back returns to the paused camera; Retake starts over after "Start over?".
+9. Share (with a caption). You land back on the post with "Reaction shared"; View your reaction shows it in Home, where it
+   plays the same way, the original ringed in seafoam with "Watch A's original".
+10. Deny the camera and choose Record: a light "Camera access is off" screen with your phone's steps, Try again, Upload
+    instead, Write instead.
+11. **Upload a reaction**: the picker opens (note whether it needed another tap). Move "Where should A's video start?",
+    play to check, share.
+12. **Write a reaction**: type near 280 characters; the keyboard never covers Share reaction, and without the keyboard
+    Share reaction sits above the app's bar. Turn on "Show at": the slider scrolls into view above Share reaction. Pick
+    a moment and share; in Home, Play reaction plays A's video in the synced player with your words over it at that
+    moment for a few seconds (scrub back past it: they show again).
+13. Turn `take_v2` off: React to this goes straight to the 004A reaction screen.
+
+## Before Production (release checklist)
+
+- [x] **Camera permission header on Production.** app.splitpost.ca now sends `camera=(self), microphone=(self)` like
+  Staging and previews (founder approval for the combined 004A and 004B release, Dec 16, 2026); it reaches
+  Production only with the release merge. First party only: the Content Security Policy refuses every frame but
+  Cloudflare's check (no same-origin frame can load) and no page can be framed, so no frame can use the camera
+  (scripts/vercel-headers.test.mjs). The www.splitpost.ca rule stays blocked (the public site has no camera).
+- [ ] Section 3 passed on both an iPhone and an Android phone on Staging before that change is approved.
 
 ## What to send back
 

@@ -27,7 +27,7 @@ Function), not beside it.
 |---|---|---|
 | Choose a video | Home and Create show **Add video** only while video posts are on. Picker accepts MP4, MOV and other video files (iPhone Photos converts its own HEVC to H.264 on the way) | SP-VID-001 5.1 |
 | Check (no upload) | mediabunny reads the header in the browser: over five minutes, over 2 GB, or no picture is refused with a clear message | 5.2, section 8 |
-| Convert | Unless the file is already MP4 H.264 within 1280 x 720 (either way round), about 3 Mbps or less and 110 MB or less, the browser converts it (WebCodecs) to 720p30 H.264 at about 2.5 Mbps, AAC sound copied (or converted where the browser can). Progress, Cancel, keep this page open, the screen kept awake where allowed. HEVC the browser can't decode gets "record in Most Compatible / turn off HEVC". A video whose picture can't be kept is never published as sound only; if only the sound can't be kept, the member is told before posting | 5.3 |
+| Convert | Unless the file is already an ordinary (not fragmented) MP4 H.264 within 1280 x 720 (either way round), about 3 Mbps or less and 110 MB or less, the browser converts it (WebCodecs) to 720p30 H.264 at about 2.5 Mbps, AAC sound copied (or converted where the browser can). Progress, Cancel, keep this page open, the screen kept awake where allowed. HEVC the browser can't decode gets "record in Most Compatible / turn off HEVC". A video whose picture can't be kept is never published as sound only; if only the sound can't be kept, the member is told before posting. A camera recording made in the browser (Android Chrome's H.264 with AAC, Safari's MP4) is a fragmented MP4 whose header has no duration, which the server refuses as it is, so it is always rewritten as an ordinary MP4 first (Dec 17, 2026, found in real-device acceptance) | 5.3 |
 | Upload | The Edge Function asks the database (as the member) to authorise the upload: the switch, 5 video posts a day (15 attempts), 1 GB per member, the project cap; the database chooses the path. The function returns Storage's own signed upload token for exactly that path (2 hours). The browser uploads with the resumable (TUS) protocol in 6 MB chunks and resumes after a lost connection. **No member storage policy** | 5.4, section 8 |
 | Server check | `post-media/video-verify` reads the stored file's header from Storage in small ranges (box headers, then the moov box, at most 8 MB): ISO MP4 starting with `ftyp`, every video track `avc1`/`avc3`, at most 1280 x 720 either way round, at most 300 s, AAC sound or none, at most 110 MB. The database checks the same numbers again and that the size is exactly what was declared. A refused file is marked failed and queued for deletion | 5.5 |
 | Poster | One frame as a JPEG goes through the photo checks (header check, full decode under limits, a fresh 800 px encode) into the same private bucket. Optional: a video without one still plays | 5.5 |
@@ -128,3 +128,20 @@ day; 1 GB per member; project cap 50 GB, configurable.
   uses 50 MiB (`supabase/config.toml`), enough for the tests.
 * Egress alerts at 50% and 80% of the bandwidth allowance are read from the
   Supabase dashboard; the Control Center flags storage against the cap.
+
+## v8.3: why a video under five minutes said "too large", and the fix (Dec 26, 2026)
+
+* What the app made was within the limit: 720p at 2.5 Mbps with 128 kbps sound is about 94 MiB for 5:00, under the
+  110 MiB the bucket, `app_video_upload_begin` and the Edge Function allow. The refusal came from the resumable upload
+  (Storage answered 413, which the app showed as `video_too_large`). Storage applies its own project-wide upload limit on
+  top of the bucket's (Supabase's default is 50 MB). Staging's was raised to 110 MB on Nov 26 (docs/video/DEVICE-TEST.md);
+  nothing records member Production's being raised, and Production's video acceptance used an 11-second clip
+  (docs/ACCEPTANCE-CHECKLIST.md T4). So every video that prepares to more than 50 MB (about 2:40 and longer at 720p) is
+  refused on Production, while short ones work.
+* App fix (no database change, no cost change): `planVideoBitrate` picks the picture's bitrate from the length and the
+  limit (at most 2.5 Mbps at 720p, as before, so no file is larger than before; lower only where needed to fit 90% of the
+  limit less 1 MiB). A result that still overshoots is converted once more at a lower bitrate. A Storage 413 is now its
+  own code (`video_storage_limit`, "code VIDEO-SIZE-LIMIT"), and the video is prepared once more to fit under 50 MB and
+  sent again, so posting works before the dashboard setting is changed (5:00 then gets about 1.1 Mbps).
+* Founder dashboard step (free on Pro): member Production (`brfdqkondnnzsguailcc`), Storage, Settings, "Upload file size
+  limit" (global file size limit): set it to 110 MB, as Staging. After that the second preparation never happens.

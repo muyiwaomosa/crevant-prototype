@@ -1,63 +1,145 @@
 /*
- * SP-PRODUCT-004 Phase 2: the new visual system's tokens, applied only while the design_v2 switch is on
+ * SP-PRODUCT-007 "Porcelain" (founder approved, Dec 23) replaces the Signature palette in place: warm ivory #faf7f1
+ * ground, midnight #0b123f ink, cobalt #2447a6 identity, seafoam #a8d9cf connection, apricot for Connection Points,
+ * DM Serif Display headings and DM Sans text. Roles are unchanged from Signature (below), so every screen follows;
+ * the header is ivory with midnight text instead of a cobalt band.
+ *
+ * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
  * (useDesignV2 sets data-design="v2" on the root element; nothing here matches otherwise, so with the switch off
- * the app looks exactly as before).
+ * the app looks exactly as before: index.css keeps the earlier palette).
  *
  * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
- * once. Roles, from the founder's design v6 (docs/sp-product-004/VISUAL-BASELINE.md):
+ * once without touching a component.
  *
- *   ivory    #FAF7F1  the page ground, the header included, with white cards and warm hairlines
- *   navy     #101A36  text and icons, with #3E4766 and #545C77 for secondary text
- *   cobalt   #2447A6  links, the bell's dot, and half of the split Create button
- *   seafoam  #A8D9CF  the Clique count, the new-post dots, and the other half of Create
+ * Roles (SP-PRODUCT-006A Signature defined them; SP-PRODUCT-007 Porcelain keeps them with its own colours):
  *
- * Media brings the rest of the colour. Apricot stays as it is and appears in the badge only. Contrast pairs are
- * checked in src/app/designV2.test.tsx. Dark mode is not part of this file yet.
+ *   cobalt   #2447a6  identity: primary buttons, active navigation, links (pressed #1b3784)
+ *   seafoam  #a8d9cf  connection: progress, Clique rings, selected chips, the Original label, Support; always with
+ *                     midnight text, never white text
+ *   surfaces #ffffff  content, #f2ede3 soft chips and placeholders, #e7e0d2 fine lines, #faf7f1 the ivory ground
+ *   ink      #0b123f  midnight text, #4d5470 secondary text
+ *
+ * Apricot stays as it is: it marks Connection Points figures elsewhere. Contrast pairs are checked in
+ * src/app/designV2.test.tsx and designV2Dark.test.tsx; dark values are in designV2Dark.css.
  */
 :root[data-design='v2'] {
-  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-body: 'DM Sans Variable', 'DM Sans', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  --font-sp-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
 
   --color-paper: #faf7f1;
   --color-card: #ffffff;
 
-  --color-ink-50: #f7f3ea;
-  --color-ink-100: #f0ebe0;
-  --color-ink-200: #e5dfd2;
-  --color-ink-300: #cbc3b2;
-  --color-ink-400: #5f6780;
-  --color-ink-500: #545c77;
-  --color-ink-600: #3e4766;
-  --color-ink-700: #2f3857;
-  --color-ink-800: #1d2747;
-  --color-ink-900: #101a36;
+  --color-ink-50: #faf7f1;
+  --color-ink-100: #f2ede3;
+  --color-ink-200: #e7e0d2;
+  --color-ink-300: #cfc7b6;
+  --color-ink-400: #4d5470;
+  --color-ink-500: #424a66;
+  --color-ink-600: #343c5a;
+  --color-ink-700: #222a50;
+  --color-ink-800: #151d4a;
+  --color-ink-900: #0b123f;
 
-  --color-brand-50: #eef2fb;
-  --color-brand-200: #b8c8ec;
+  --color-brand-50: #eef2fa;
+  --color-brand-100: #dde5f5;
+  --color-brand-200: #bccaea;
+  --color-brand-300: #8aa2dc;
+  --color-brand-400: #5577cc;
+  --color-brand-500: #3459bb;
   --color-brand-600: #2447a6;
-  --color-brand-700: #1d3a8a;
-  --color-brand-900: #0c1631;
+  --color-brand-700: #1b3784;
+  --color-brand-800: #152b68;
+  --color-brand-900: #0b123f;
 
-  --color-hairline: #e5dfd2;
-  --color-card-edge: #e5dfd2;
-  --color-field-edge: #cbc3b2;
-  --color-muted: #545c77;
+  --color-hairline: #e7e0d2;
+  --color-card-edge: #e7e0d2;
+  --color-field-edge: #cfc7b6;
+  --color-muted: #4d5470;
 
   --color-sp-primary: #2447a6;
+  --color-sp-primary-raised: #3459bb;
   --color-sp-link: #2447a6;
   --color-sp-secondary: #a8d9cf;
-  --color-sp-secondary-tint: #dcefea;
-  --color-sp-secondary-text: #1f5c50;
-  --color-sp-identity-ink: #101a36;
-  --color-sp-identity-muted: #545c77;
-  --color-sp-topic-chip: #f0ebe0;
+  --color-sp-secondary-tint: #e7f4f0;
+  --color-sp-secondary-text: #1d6a5c;
+  --color-sp-secondary-on-dark: #a8d9cf;
+  --color-sp-identity-ink: #0b123f;
+  --color-sp-identity-muted: #4d5470;
+  --color-sp-topic-chip: #f2ede3;
   --color-sp-bg: #faf7f1;
-  --color-sp-ink: #101a36;
-  --color-sp-muted: #545c77;
-  --color-sp-muted-on-dark: #cdd1e0;
+  --color-sp-ink: #0b123f;
+  --color-sp-muted: #4d5470;
+  --color-sp-muted-on-dark: #dde5f5;
+  --color-sp-pagination: #8aa2dc;
 
-  /* Shape: large, calm radii; a hairline separates, not a shadow. */
-  --radius-card: 28px;
+  /* SP-PRODUCT-004A: the semantic tokens (index.css), light values. Dark values are in designV2Dark.css; the two modes
+     differ only in these values. */
+  --color-surface-page: #faf7f1;
+  --color-surface-card: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-surface-inset: #faf7f1;
+  --color-surface-tint: #e7f4f0;
+  /* Light toast: white with dark text and a deep mint icon and action (plain mint is 1.3:1 on white, so the mint
+     text shade carries the icon and the action). */
+  --color-surface-toast: #ffffff;
+  --color-toast-text: #0b123f;
+  --color-toast-accent: #1d6a5c;
+  --color-toast-warn: #7a3a12;
+  --color-toast-muted: #4d5470;
+  --color-surface-inverse: #0b123f;
+  --color-inverse-edge: #0b123f;
+  --color-surface-media: #0b123f;
+  /* SP-PRODUCT-007 Cobalt (founder amendment, Dec 23, final): the member header is Splitpost brand blue with white
+     type and icons (white 7.9:1), and no bottom line: the content opens below it on a rounded white sheet. */
+  --color-surface-header: #2448ab;
+  --color-header-edge: #2448ab;
+  --color-text-primary: #0b123f;
+  --color-text-secondary: #4d5470;
+  --color-on-header: #ffffff;
+  --color-border: #e7e0d2;
+  --color-accent: #2447a6;
+  --color-accent-edge: #2447a6;
+  /* Primary fills (React to this, the REACTION label): cobalt, the pressed shade on hover. */
+  --color-accent-fill: #2447a6;
+  --color-accent-fill-hover: #1b3784;
+  --color-on-accent: #ffffff;
+  --color-accent-2: #a8d9cf;
+  --color-accent-2-text: #1d6a5c;
+  --color-on-accent-2: #0b123f;
+  --color-chip-bg: #e7f4f0;
+  --color-nav-active-bg: #eef2fa;
+  --color-avatar-soft: #e4eafa;
+  --color-on-avatar-soft: #2448ab;
+  --color-nav-active-fg: #2447a6;
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  /* SP-PRODUCT-007 Floating reactions: the floating window's ivory edge and its label (on media, both themes). */
+  --color-floating-edge: #faf7f1;
+  --color-on-floating-edge: #0b123f;
+  --color-scrim: rgb(11 18 63 / 0.6);
+  /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
+  --overlay-gradient: linear-gradient(180deg, rgb(11 18 63 / 0) 0%, rgb(11 18 63 / 0) 20%, rgb(11 18 63 / 0.62) 45%, rgb(11 18 63 / 0.8) 58%, rgb(11 18 63 / 0.92) 80%, var(--color-surface-media) 100%);
+  --shadow-toast: inset 0 0 0 1px #e7e0d2, 0 10px 30px -10px rgb(11 18 63 / 0.35);
+  --shadow-cobalt: 0 6px 16px -4px rgb(36 71 166 / 0.5);
+
+  /* SP-PRODUCT-006A: the Signature Split Card in cobalt and mint. The ORIGINAL label is mint with ink text, the
+     REACTION label cobalt with white text (accent-fill); the tints stay soft so text keeps AA on both. */
+  --color-reaction-tint: #e4e9f5;
+  --color-original-tint: #e2f2ee;
+  --color-mint: #a8d9cf;
+  --color-original-badge: #a8d9cf;
+  --color-on-original-badge: #0b123f;
+  --color-reaction-pill: #e4e9f5;
+  --color-on-reaction-pill: #2447a6;
+
+  /* Shape and elevation: media 18px, softer borderless cards that lift slightly off the reading ground. */
+  --radius-media: 18px;
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(11 18 63 / 0.05), 0 6px 20px -8px rgb(11 18 63 / 0.12);
+  --shadow-nav: 0 12px 32px -14px rgb(11 18 63 / 0.35);
+  --sp2-shadow-raised: 0 8px 24px rgb(11 18 63 / 0.12);
 }
 
 :root[data-design='v2'] body {
@@ -65,122 +147,98 @@
   color: var(--color-ink-900);
 }
 
-/* Cards: one hairline, no lift. (Tailwind writes the shadow's value into its class, so the class is set, not a token.) */
-:root[data-design='v2'] .shadow-card {
-  box-shadow: 0 0 0 1px var(--color-hairline);
-}
-:root[data-design='v2'] .shadow-nav {
-  box-shadow: 0 0 0 1px rgb(16 26 54 / 0.06), 0 14px 34px -18px rgb(16 26 54 / 0.45);
-}
+/* ---------------------------------------------------------------------------
+ * 2.2 Screens: the shell, Home, Profile, My Split and My Clique. Selectors use the screens' own test ids and roles,
+ * so no component changes shape for members with the switch off.
+ */
+
+/* Cards: borderless; the soft shadow does the separating. */
 :root[data-design='v2'] .border-card-edge {
   border-color: transparent;
 }
 
-/* Bold, tight headings. */
-:root[data-design='v2'] main h1 {
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-
-/*
- * Header: no band. The badge and the wordmark on ivory, the page showing faintly through as it scrolls; its height is
- * unchanged (the desktop rails start right below it).
- */
-:root[data-design='v2'] [data-testid='member-header'] {
-  background: rgb(250 247 241 / 0.88);
-  color: var(--color-ink-900);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
+/* Editorial headings (SP-PRODUCT-007 Porcelain): DM Serif Display has one weight, so headings and display text are
+   set at 400 and never synthesised bold, whatever weight class a component carries. */
+:root[data-design='v2'] main h1,
+:root[data-design='v2'] .font-display,
+:root[data-design='v2'] .font-sp-display {
+  font-weight: 400;
+  font-synthesis-weight: none;
+  letter-spacing: -0.01em;
 }
 :root[data-design='v2'] [data-testid='member-brand'] span {
-  color: var(--color-ink-900);
-  font-family: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  font-size: 21px;
-  letter-spacing: -0.02em;
-}
-:root[data-design='v2'] [data-testid='header-end'] a,
-:root[data-design='v2'] [data-testid='header-end'] button {
-  color: var(--color-ink-900);
-  outline-color: var(--color-brand-600);
-}
-:root[data-design='v2'] [data-testid='header-end'] a:hover,
-:root[data-design='v2'] [data-testid='header-end'] button:hover,
-:root[data-design='v2'] [data-testid='header-end'] a[aria-current='page'] {
-  background: var(--color-ink-100);
-}
-:root[data-design='v2'] [data-testid='header-end'] svg {
-  stroke-width: 1.7;
-}
-/* The bell's count is a small dot here; the number is in the link's name. */
-:root[data-design='v2'] [data-testid='header-end'] [data-testid='activity-badge'] {
-  top: -2px;
-  right: -2px;
-  width: 11px;
-  min-width: 0;
-  height: 11px;
-  padding: 0;
-  border-color: var(--color-paper);
-  background: var(--color-brand-600);
-  font-size: 0;
-}
-/* Home on a phone keeps its header to the points and the bell; Insights and Settings are in it everywhere else. */
-@media (max-width: 899.98px) {
-  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-insights'],
-  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-feedback'],
-  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-settings'] {
-    display: none;
-  }
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-/* Photo posts: the picture is the card. While it loads the frame stays dark, so the white byline still reads. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] {
-  border-radius: var(--radius-card);
-  background: #1d2747;
-  color: #e5dfd2;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > .animate-pulse {
-  background: #2f3857;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > div > p {
-  color: #e5dfd2;
-}
-/* A liked heart over a picture: a lighter red, so it reads on the dark. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] [data-testid='like-action'][aria-pressed='true'] svg {
-  color: #ff6b6b;
-}
-/* A short post is set large, in two steps by its length (textPostFormat.ts). */
-:root[data-design='v2'] [data-statement='xl'] {
-  font-size: 1.75rem;
-  line-height: 1.18;
-}
-:root[data-design='v2'] [data-statement='lg'] {
-  font-size: 1.375rem;
-  line-height: 1.27;
-}
-/* The mark for a cropped photo goes to the free corner; the actions are at the right. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='photo-expand-hint'] {
-  top: 14px;
-  right: auto;
-  bottom: auto;
-  left: 14px;
-}
-:root[data-design='v2'] [data-testid='post-photo'],
-:root[data-design='v2'] [data-testid='post-video'] {
-  border-radius: 20px;
+/* SP-PRODUCT-007 Cobalt: the member header and the bands that continue it on a page (Discover, Saved, Activity) carry
+   pure white type and icons in both themes (white is 7.9:1 on the cobalt band). */
+:root[data-design='v2'] [data-testid='member-header'],
+:root[data-design='v2'] [data-sig-band] {
+  --color-on-header: var(--color-on-accent);
 }
 
-/* Profile: the generated cover in cobalt, with a seafoam split line. */
+/* Header (SP-PRODUCT-007 Porcelain): the official badge alone on the left, on the ivory ground; no wordmark (the link
+   keeps its accessible name); the Connection Points control and the Activity bell on the right (MemberArea.tsx,
+   ux13Layout.tsx). */
+:root[data-design='v2'] [data-testid='member-brand'] span {
+  display: none;
+}
+:root[data-design='v2'] [data-testid='member-brand'] img {
+  display: block;
+  width: 38px;
+  height: 38px;
+  /* The badge keeps its own artwork, ringed by a fine white circle on the cobalt band. */
+  box-shadow: 0 0 0 1.5px var(--color-on-header);
+}
+
+/* Home: Your Clique is the cobalt "My Clique" band (designV2Home.tsx); it sits flush under the header. */
+:root[data-design='v2'] section[data-testid='clique-row'][data-layout='v2'] [data-ring] {
+  box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
+}
+
+/* Minimalist feed (founder direction, Dec 16): photos and videos are presented as on Production (the post's own
+   column, the media radius, the caption below); posts in a list sit flat on the page ground between fine dividers
+   (components.tsx, PostFrame), so the soft card shadow is not used for them. */
+/* Inside a flat post the one container left is the embedded original of a reaction: it keeps its fine edge. */
+:root[data-design='v2'] [data-testid='post-flat'] .border-card-edge {
+  border-color: var(--color-border);
+}
+/* The eye under a text post is quiet text, not a filled pill (still a 26px button with its focus ring). */
+:root[data-design='v2'] [data-testid='post-flat'] [data-placement='panel'] {
+  background: transparent;
+  padding-left: 0;
+  color: var(--color-text-secondary);
+}
+
+/* The navigation bar: Create becomes the one round cobalt action in the middle. */
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  margin-top: -20px;
+  padding: 12px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent-edge), 0 0 0 4px var(--color-surface-card), var(--shadow-cobalt);
+}
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) {
+  background: transparent;
+}
+
+/* Profile: the generated cover in the Porcelain cobalts, with a seafoam split line. */
 :root[data-design='v2'] [data-testid='profile-cover'] {
   background: var(--color-brand-600) !important;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
-  stop-color: #3156b5;
+  stop-color: #3459bb;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
   stop-color: #2447a6;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
-  stop-color: #172f70;
+  stop-color: #1b3784;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
   stroke: var(--color-sp-secondary);
@@ -192,26 +250,37 @@
   --sp-emphasis: var(--color-brand-600);
 }
 :root[data-design='v2'] [data-surface='midnight'] {
-  --sp-emphasis: var(--color-brand-200);
+  /* SP-PRODUCT-004A: the on-dark values of the shared tokens (no lavender): soft white, muted silver, mint. */
+  --sp-emphasis: var(--color-accent-2);
   --color-sp-ink: #faf7f1;
-  --color-sp-muted: #cdd1e0;
-  --color-brand-600: #b8c8ec;
-  --color-brand-700: #b8c8ec;
-  --color-ink-900: #faf7f1;
-  --color-sp-link: #b8c8ec;
+  --color-sp-muted: #aebbd0;
+  --color-text-primary: #faf7f1;
+  --color-text-secondary: #aebbd0;
+  --color-brand-600: var(--color-accent-2);
+  --color-sp-link: var(--color-accent-2);
 }
-/* Comments opened under a midnight post sit on their own white panel, in the usual colours. */
-:root[data-design='v2'] [data-surface='midnight'] [data-testid='inline-comments'] {
-  --color-sp-ink: #101a36;
-  --color-sp-muted: #545c77;
-  --color-brand-600: #2447a6;
-  --color-brand-700: #1d3a8a;
-  --color-ink-900: #101a36;
-  --color-sp-link: #2447a6;
-  margin-top: 12px;
-  padding: 12px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--color-card);
-  color: var(--color-ink-900);
+
+/* SP-PRODUCT-004A: on phones the toasts sit 16px above the floating navigation (its top is about 88px above the safe area)
+   and never reach the header: the oldest is clipped first. */
+@media (max-width: 699.98px) {
+  :root[data-design='v2'] [data-testid='toast-region'] {
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 104px - 88px);
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+}
+
+/*
+ * SP-PRODUCT-004 tablet concept: from 700px to the desktop layout (900px) a narrow icon rail replaces the floating
+ * bar (MemberArea), so what sat above the bar (toasts, the first-use cards, the media toolbar, the tour's card) comes
+ * down to the bottom edge instead of leaving a gap where the bar was.
+ */
+@media (min-width: 700px) and (max-width: 899.98px) {
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+92px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+104px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
 }

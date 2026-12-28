@@ -7,6 +7,16 @@ import { dirname, join } from 'node:path'
 import { ALLOWLIST, ROOT, accepts, appliedSet, callsInSource, check, definedFunctions, objectKeys, run } from './check-rpc-compat.mjs'
 
 const realAllowlist = JSON.parse(readFileSync(join(ROOT, ALLOWLIST), 'utf8')).rpcs
+// The allowlist as it stood before the SP-PRODUCT-007, v8 and v8.1 member Production applies were recorded (release runs
+// 51474235758, 51806574312 and 51841397146; appliedThrough 20270129200000 to 20270131800000):
+// scripts/fixtures/members-before-v81-ledger. The scenarios below that replay earlier releases read the entries written
+// after the SP-PRODUCT-005A fixture from it, since the repository's allowlist no longer carries the applied ones.
+const BEFORE_V81_LEDGER_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-v81-ledger/rpc-ahead-of-production.json'), 'utf8')).rpcs
+// The allowlist as it stood before the v8.3 member Production apply was recorded (release run 52185436939 at 5779c237,
+// Dec 27, 2026: 20270131970000 and 20270131980000; appliedThrough 20270131800000 to 20270131980000):
+// scripts/fixtures/members-before-v83-ledger. The scenarios below that replay earlier releases read the entries written
+// after the v8.1 applies from it, since the repository's allowlist no longer carries the applied ones.
+const BEFORE_V83_LEDGER_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-v83-ledger/rpc-ahead-of-production.json'), 'utf8')).rpcs
 // Migrations written after the member Production release (newer than 20270116000000) were held in the repository's
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
 // the newest). Read from the hold as it stood before the Wave 2 member Production release (20270117000000), kept in
@@ -22,8 +32,26 @@ const laterHeld = (root) => [
   ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sp-act-001-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
-    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp004a-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp005a-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-design-v3-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-v81-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-champions-release/members-held-migrations.txt',
+    'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
+    // The v8.1 Champions and reactions migrations (20270131700000, 20270131800000) were released without ever being held:
+    // older copies keep them held.
+    .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
+      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)'])
+    // Migrations written after the v8.1 applies and listed as independent for their own release (Splitpost v8.3 video-only
+    // reactions, 20270131970000, and photos in comments, 20270131980000, onwards): older copies keep them held too.
+    .concat(readFileSync(join(root, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n')
+      .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270131800000')
+      .map((l) => `${l.slice(0, 14)} written after the v8.1 applies, awaiting its own release (older test copies only)`))
+    .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
 const without = (key) => Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => k !== key))
@@ -48,11 +76,41 @@ const AFTER_WAVE2 = Object.fromEntries(Object.entries(BEFORE_SP_UX_003_ALLOWLIST
 // allowlist without them, which is what the release history below arrives at.
 const BEFORE_SP_ACT_001_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp-act-001-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const AFTER_SP_UX_003 = Object.fromEntries(Object.entries(BEFORE_SP_ACT_001_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270118100000'))
-// Entries for migrations still held, newer than member Production's appliedThrough (SP-UX-002 v1.3, 20270126000000
-// onwards, until their own release): written after every release below, so ahead of member Production in every scenario
-// too, and not part of the release history the scenarios replay.
-const APPLIED_THROUGH = JSON.parse(readFileSync(join(ROOT, 'config/member-production-schema.json'), 'utf8')).appliedThrough
-const STILL_HELD = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > APPLIED_THROUGH))
+// Entries for SP-UX-002 v1.3 (20270126000000 onwards): written after every release below, so ahead of member Production
+// in every scenario too, and not part of the release history the scenarios replay. Read from the allowlist as it stood
+// before the v1.3 Groups A and B apply was recorded (scripts/fixtures/members-before-ux13-release): the four released
+// migrations' entries and the two held Group D migrations' entries (20270126400000, 20270126500000), which stay in the
+// repository's allowlist although they are older than appliedThrough (held, released out of order like 20261225000000).
+const BEFORE_UX13_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-ux13-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+// Entries for SP-PRODUCT-003 (IR-1, Packages A to F and their fixes, 20270126700000 onwards, with PTS-2's 20270126800000):
+// written after every release below too. Read from the allowlist as it stood before that release was recorded
+// (scripts/fixtures/members-before-product003-release).
+const BEFORE_PRODUCT003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-product003-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const UX13_AHEAD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
+const PRODUCT003_AHEAD = Object.fromEntries(Object.entries(BEFORE_PRODUCT003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270126600000'))
+// Entries for migrations written after the SP-PRODUCT-003 release (SP-PRODUCT-004, 20270127700000 onwards, held until
+// their own release): ahead of member Production in every scenario below too. Read from the allowlist as it stood
+// before the SP-PRODUCT-004A/004B apply was recorded (scripts/fixtures/members-before-sp004a-release).
+const PRODUCT003_APPLIED_THROUGH = '20270127600000'
+const BEFORE_SP004A_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp004a-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const AFTER_PRODUCT003 = Object.fromEntries(Object.entries(BEFORE_SP004A_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > PRODUCT003_APPLIED_THROUGH))
+// Entries for migrations written after the SP-PRODUCT-004A/004B release (SP-PRODUCT-005, 20270129000000 onwards): ahead of
+// member Production in every scenario below too. Read from the allowlist as it stood before the SP-PRODUCT-005A release
+// (scripts/fixtures/members-before-sp005a-release); the release leaves them in the allowlist until its apply is recorded.
+const SP004A_APPLIED_THROUGH = '20270128900000'
+const BEFORE_SP005A_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp005a-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const AFTER_SP004A = Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > SP004A_APPLIED_THROUGH))
+// Entries for migrations written after the SP-PRODUCT-005A fixture (SP-PRODUCT-007's poster backfill, 20270130600000,
+// onwards; held until their own release): read from the allowlist as it stood before the SP-PRODUCT-007, v8 and v8.1
+// applies were recorded (scripts/fixtures/members-before-v81-ledger), so ahead of member Production in every scenario
+// below too.
+const AFTER_SP005A = Object.fromEntries(Object.entries(BEFORE_V81_LEDGER_ALLOWLIST).filter(([k]) => !(k in BEFORE_SP005A_ALLOWLIST)))
+// Entries for migrations written after the v8.1 applies (Splitpost v8.3 photos in comments, 20270131980000, onwards;
+// ahead of member Production until their own release): read from the allowlist as it stood before the v8.3 apply was
+// recorded (scripts/fixtures/members-before-v83-ledger), so ahead of member Production in every scenario below too.
+const AFTER_V81 = Object.fromEntries(Object.entries(BEFORE_V83_LEDGER_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270131800000'))
+const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A, ...AFTER_V81 }
+const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
 const preApplyAllowlist = {
@@ -108,6 +166,50 @@ const PRE_G3_ENTRIES = {
 const preG3Allowlist = { ...preApplyAllowlist, ...PRE_G3_ENTRIES }
 const preG3Without = (key) => Object.fromEntries(Object.entries(preG3Allowlist).filter(([k]) => k !== key))
 
+test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODUCT-007 ones, held until the visual first release', () => {
+  // As the hold stood before the SP-PRODUCT-007 visual first release (scripts/fixtures/members-before-sp007-release); the
+  // release leaves the entries in the allowlist until its apply is recorded.
+  const held = readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  // Entries of migrations written after the premium redesign PR A (20270131100000) are their own, each held as the hold
+  // stood before the premium redesign (design_v3, v8) release (scripts/fixtures/members-before-design-v3-release): the v8
+  // reactions reads (20270131200000), small reads (20270131300000) and Champions photos (20270131400000). That release
+  // takes the small reads out of the hold and leaves their entries until its apply is recorded; the other two stay held.
+  // Read as the allowlist stood then (scripts/fixtures/members-before-champions-release): the v8.1 Champions release
+  // later points app_champions, app_champions_set_show and app_champions_opt_in at 20270131700000, and app_reactions_feed
+  // and app_top_reactions at 20270131800000 (both never held; checked below).
+  const atChampions = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-champions-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+  const afterSp005aThen = Object.fromEntries(Object.entries(atChampions).filter(([k]) => !(k in BEFORE_SP005A_ALLOWLIST)))
+  assert.deepEqual(Object.keys(afterSp005aThen).sort(), Object.keys(AFTER_SP005A).sort())
+  // (As the allowlist stood before the SP-PRODUCT-007, v8 and v8.1 applies were recorded: those entries are removed now.)
+  for (const [k, e] of Object.entries(BEFORE_V81_LEDGER_ALLOWLIST)) {
+    if (['app_champions', 'app_champions_set_show', 'app_champions_opt_in'].includes(k)) assert.equal(e.migration, '20270131700000_v81_champions_member.sql', k)
+    else if (['app_reactions_feed', 'app_top_reactions'].includes(k)) assert.equal(e.migration, '20270131800000_v81_reactions_member.sql', k)
+    else assert.deepEqual(e, atChampions[k], k)
+  }
+  // Splitpost v8.1 (20270131600000, post skins and stories) has its own two entries, held until its own release, then
+  // released (supabase/members-independent-migrations.txt) and kept until its apply is recorded.
+  const v81 = Object.fromEntries(Object.entries(afterSp005aThen).filter(([, e]) => e.migration.slice(0, 14) > '20270131400000'))
+  assert.deepEqual(Object.keys(v81).sort(), ['app_post_extras', 'app_set_post_extras'])
+  const listed = (f) => readFileSync(join(ROOT, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(v81)) {
+    assert.equal(e.migration, '20270131600000_v81_post_extras.sql')
+    assert.ok(listed('supabase/members-held-migrations.txt').includes('20270131600000') !== listed('supabase/members-independent-migrations.txt').includes('20270131600000'), 'held or released, never both')
+  }
+  const afterV3 = Object.fromEntries(Object.entries(afterSp005aThen).filter(([, e]) => e.migration.slice(0, 14) > '20270131100000' && !(e.migration.slice(0, 14) > '20270131400000')))
+  assert.deepEqual(Object.keys(afterV3).sort(), ['app_activity_new_posts', 'app_champions_opt_in', 'app_insights_totals', 'app_member_since', 'app_posts_takes', 'app_reactions_feed', 'app_top_reactions'])
+  const heldList = (f) => readFileSync(join(ROOT, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  const heldBeforeV3 = heldList('scripts/fixtures/members-before-design-v3-release/members-held-migrations.txt')
+  const heldNow = heldList('supabase/members-held-migrations.txt')
+  for (const e of Object.values(afterV3)) assert.ok(heldBeforeV3.includes(e.migration.slice(0, 14)), `${e.migration} was held before the design_v3 release`)
+  for (const e of Object.values(afterV3)) assert.equal(heldNow.includes(e.migration.slice(0, 14)), e.migration.slice(0, 14) !== '20270131300000', `${e.migration}: only the small reads leave the hold`)
+  const sp007 = Object.fromEntries(Object.entries(afterSp005aThen).filter(([k]) => !(k in afterV3) && !(k in v81)))
+  assert.deepEqual(Object.keys(sp007).sort(), ['app_my_videos_without_poster'])
+  for (const e of Object.values(sp007)) {
+    assert.ok(e.migration.slice(0, 14) > '20270130300000', `${e.migration} is newer than the fixture`)
+    assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held`)
+  }
+})
+
 test('the current repository passes: every call member Production lacks is allowlisted, and no entry is stale', () => {
   const r = run()
   assert.deepEqual(r.problems, [])
@@ -131,7 +233,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270125000000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270131980000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -349,4 +451,142 @@ test('recording the SP-ACT-001 apply makes exactly its entries stale', () => {
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
   assert.deepEqual([...new Set(Object.values(RELEASED).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+})
+
+// The SP-UX-002 v1.3 Groups A and B member Production apply (20270126000000, 20270126100000, 20270126300000 and
+// 20270126600000, Dec 11, 2026; apply run 48776429275 at aae3a0a7): recording it makes exactly the released entries
+// stale. The held Group D entries (20270126400000, 20270126500000) stay ahead with the held waitlist calls.
+test('recording the v1.3 Groups A and B apply makes exactly its entries stale; Group D stays ahead', () => {
+  const released = Object.keys(UX13_AHEAD).filter((k) => !UX13_HELD.includes(UX13_AHEAD[k].migration.slice(0, 14))).sort()
+  const held = Object.keys(UX13_AHEAD).filter((k) => UX13_HELD.includes(UX13_AHEAD[k].migration.slice(0, 14))).sort()
+  assert.equal(released.length, 14)
+  assert.deepEqual(held, ['app_champions', 'app_champions_set_show', 'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse', 'app_my_feedback_recognition'])
+  assert.deepEqual(Object.keys(BEFORE_UX13_ALLOWLIST).sort(), [...Object.keys(RELEASED), ...Object.keys(UX13_AHEAD)].sort())
+  // Group D stayed ahead until the v8.1 Champions apply was recorded (its two Champions entries had moved to
+  // 20270131700000, applied by release run 51841397146); the feedback recognition entries stay ahead, held.
+  for (const k of held) assert.ok(k in BEFORE_V81_LEDGER_ALLOWLIST, `${k} stayed ahead of member Production`)
+  for (const k of held) assert.equal(k in realAllowlist, !['app_champions', 'app_champions_set_show'].includes(k), `${k}: only the Champions entries are recorded as applied`)
+  for (const k of released) assert.ok(!(k in realAllowlist), `${k} is no longer listed`)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...Object.fromEntries(released.map((k) => [k, UX13_AHEAD[k]])) } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(RELEASED).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+})
+
+// The SP-PRODUCT-003 member Production apply (IR-1 and Packages A to F: 20270126700000, 20270126900000, 20270127000000
+// to 20270127600000, Dec 13, 2026; apply run 49115501072 at d90f8946): recording it makes exactly its 27 entries stale.
+// Group D (20270126400000, 20270126500000) and the waitlist stay ahead; PTS-2 (20270126800000, held) adds no app call.
+test('recording the SP-PRODUCT-003 apply makes exactly its entries stale; Group D and the waitlist stay ahead', () => {
+  const released = Object.keys(PRODUCT003_AHEAD).sort()
+  assert.equal(released.length, 27)
+  assert.deepEqual([...new Set(Object.values(PRODUCT003_AHEAD).map((e) => e.migration.slice(0, 14)))].sort(),
+    ['20270126900000', '20270127000000', '20270127100000', '20270127200000', '20270127300000', '20270127400000'])
+  assert.deepEqual(Object.keys(BEFORE_V81_LEDGER_ALLOWLIST).filter((k) => !(k in AFTER_PRODUCT003) && !(k in AFTER_SP004A) && !(k in AFTER_SP005A)).sort(), Object.keys(BEFORE_PRODUCT003_ALLOWLIST).filter((k) => !(k in PRODUCT003_AHEAD)).sort())
+  for (const k of released) assert.ok(!(k in realAllowlist), `${k} is no longer listed`)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...PRODUCT003_AHEAD } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= PRODUCT003_APPLIED_THROUGH).sort(), ['20261224000000', '20270126400000'])  // 20270126500000's entries moved to 20270131700000 (v8.1 Champions)
+})
+
+// The SP-PRODUCT-004A/004B member Production apply (the 13 migrations 20270127700000 to 20270128900000, Dec 17, 2026;
+// apply run 50148628215 at 1d3a1f9b, check run 50160292777): recording it makes exactly its 6 entries stale.
+// Group D (20270126400000, 20270126500000) and the waitlist stay ahead, held.
+test('recording the SP-PRODUCT-004A/004B apply makes exactly its entries stale; Group D and the waitlist stay ahead', () => {
+  const released = Object.keys(AFTER_PRODUCT003).sort()
+  assert.deepEqual(released, ['app_clique_limit', 'app_create_sequenced_reaction', 'app_mention_suggestions', 'app_post_styles', 'app_set_post_style', 'app_take_segments'])
+  assert.deepEqual([...new Set(Object.values(AFTER_PRODUCT003).map((e) => e.migration.slice(0, 14)))].sort(),
+    ['20270127900000', '20270128200000', '20270128300000', '20270128700000'])
+  assert.deepEqual(Object.keys(BEFORE_V81_LEDGER_ALLOWLIST).filter((k) => !(k in AFTER_SP004A) && !(k in AFTER_SP005A)).sort(), Object.keys(BEFORE_SP004A_ALLOWLIST).filter((k) => !(k in AFTER_PRODUCT003)).sort())
+  // What that filter leaves out is exactly the SP-PRODUCT-005 entries, every one for a migration after the applied set
+  // (20270129000000 was released by SP-PRODUCT-005A, its entries removed when its apply was recorded; the others are
+  // held). The allowlist is the one before SP-PRODUCT-005A without exactly those entries.
+  assert.deepEqual([...new Set(Object.values(AFTER_SP004A).map((e) => e.migration.slice(0, 14)))].sort(),
+    ['20270129000000', '20270129400000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130300000'])
+  // (As the allowlist stood before the v8.1 Champions release, which only points three Champions entries at its own
+  // migration, 20270131700000: scripts/fixtures/members-before-champions-release.)
+  const atChampions = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-champions-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+  assert.deepEqual(Object.fromEntries(Object.entries(atChampions).filter(([k]) => !(k in AFTER_SP005A))), Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20270129000000'))))
+  for (const k of Object.keys(AFTER_SP004A)) assert.ok(!(k in BEFORE_SP004A_ALLOWLIST) && !(k in AFTER_PRODUCT003), `${k} is an SP-PRODUCT-005 entry`)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_PRODUCT003 } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= SP004A_APPLIED_THROUGH).sort(), ['20261224000000', '20270126400000'])  // 20270126500000's entries moved to 20270131700000 (v8.1 Champions)
+})
+
+// The SP-PRODUCT-005A member Production apply (20270129000000 and 20270129200000, Dec 20, 2026; release run
+// 50672434432 at d0cd2aad): recording it makes exactly the 5 entries of 20270129000000 stale (20270129200000 adds
+// only switches, no function the app calls). Group D, the waitlist and every other SP-PRODUCT-005 entry stay ahead, held.
+test('recording the SP-PRODUCT-005A apply makes exactly its entries stale; everything held stays ahead', () => {
+  const SP005A = Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) === '20270129000000'))
+  const released = Object.keys(SP005A).sort()
+  assert.deepEqual(released, ['app_activity_feed', 'app_mark_activity_read', 'app_mark_all_activity_read', 'app_member_post_counts', 'app_member_posts_kind_page'])
+  assert.ok(!Object.values(BEFORE_SP005A_ALLOWLIST).some((e) => e.migration.startsWith('20270129200000')), '20270129200000 had no allowlist entry')
+  assert.deepEqual(Object.keys(BEFORE_V81_LEDGER_ALLOWLIST).filter((k) => !(k in AFTER_SP005A)).sort(), Object.keys(BEFORE_SP005A_ALLOWLIST).filter((k) => !(k in SP005A)).sort())
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...SP005A } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  // Nothing left in the allowlist is for an applied migration other than the long-held ones below appliedThrough.
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= '20270129200000').sort(), ['20261224000000', '20270126400000'])  // 20270126500000's entries moved to 20270131700000 (v8.1 Champions)
+})
+
+// The SP-PRODUCT-007, premium redesign (design_v3, v8) and v8.1 member Production applies (release runs 51474235758 at
+// 6b6e589c, Dec 24, 2026: 20270129800000, 20270130500000, 20270130600000, 20270130700000, 20270130900000; 51806574312
+// at 242925fd, Dec 25: 20270131000000, 20270131100000, 20270131300000; 51841397146 at f1c86a95, Dec 25: 20270131600000,
+// 20270131700000, 20270131800000), recorded together (appliedThrough 20270131800000): exactly the 12 entries of those
+// migrations become stale. Every entry left is for a migration still held from member Production.
+test('recording the SP-PRODUCT-007, v8 and v8.1 applies makes exactly their entries stale; everything held stays ahead', () => {
+  const recorded = Object.fromEntries(Object.entries(BEFORE_V81_LEDGER_ALLOWLIST).filter(([k]) => !(k in realAllowlist)))
+  assert.deepEqual(Object.keys(recorded).sort(), ['app_activity_new_posts', 'app_champions', 'app_champions_opt_in', 'app_champions_set_show', 'app_insights_totals',
+    'app_member_since', 'app_my_videos_without_poster', 'app_post_extras', 'app_posts_takes', 'app_reactions_feed', 'app_set_post_extras', 'app_top_reactions'])
+  assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(),
+    ['20270130600000', '20270131300000', '20270131600000', '20270131700000', '20270131800000'])
+  // Nothing else changed: every entry left is as it was (entries written after the v8.1 applies aside, AFTER_V81).
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V81)) assert.deepEqual(e, BEFORE_V81_LEDGER_ALLOWLIST[k], k)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(recorded).sort())
+  assert.equal(r.problems.length, stale.length)
+  // Before the record (appliedThrough 20270129200000) the same entries were all ahead and none stale.
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270129200000', allowlist: { ...BEFORE_V81_LEDGER_ALLOWLIST, ...AFTER_V81 } }).problems, [])
+  assert.deepEqual(run(ROOT).problems, [])
+  const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  // Every entry is for a held migration, or for one written after the v8.1 applies that awaits its own release (listed
+  // as independent: Splitpost v8.3 photos in comments, 20270131980000).
+  const independent = readFileSync(join(ROOT, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(realAllowlist)) {
+    const v = e.migration.slice(0, 14)
+    assert.ok(held.includes(v) || (v > '20270131800000' && independent.includes(v)), `${e.migration} is held from member Production, or awaits its own release`)
+  }
+  assert.deepEqual(Object.keys(AFTER_V81).sort(), ['app_add_comment_photo'])
+})
+
+// The v8.3 member Production apply (release run 52185436939 at 5779c237, Dec 27, 2026: 20270131970000, reactions are
+// videos, and 20270131980000, photos in comments; plan run 52183131888, check run 52187669907), recorded with
+// appliedThrough 20270131980000: exactly the one entry of those migrations becomes stale (20270131970000 added no
+// function the app calls). Every entry left is for a migration still held from member Production.
+test('recording the v8.3 apply makes exactly its entries stale; everything held stays ahead', () => {
+  const recorded = Object.fromEntries(Object.entries(BEFORE_V83_LEDGER_ALLOWLIST).filter(([k]) => !(k in realAllowlist)))
+  assert.deepEqual(Object.keys(recorded).sort(), ['app_add_comment_photo'])
+  assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(), ['20270131980000'])
+  assert.ok(!Object.values(BEFORE_V83_LEDGER_ALLOWLIST).some((e) => e.migration.startsWith('20270131970000')), '20270131970000 had no allowlist entry')
+  // Nothing else changed: every entry left is as it was, and none was added.
+  for (const [k, e] of Object.entries(realAllowlist)) assert.deepEqual(e, BEFORE_V83_LEDGER_ALLOWLIST[k], k)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(recorded).sort())
+  assert.equal(r.problems.length, stale.length)
+  // Before the record (appliedThrough 20270131800000) the same entries were all ahead and none stale.
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270131800000', allowlist: BEFORE_V83_LEDGER_ALLOWLIST }).problems, [])
+  assert.deepEqual(run(ROOT).problems, [])
+  const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(realAllowlist)) assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
 })

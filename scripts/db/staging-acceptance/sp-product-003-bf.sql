@@ -98,6 +98,25 @@ create function pg_temp.sa_u(p_k text) returns text language sql stable as $$ se
 create temporary table sa_ids (k text primary key, id uuid) on commit drop;
 create function pg_temp.sa_i(p_k text) returns uuid language sql stable as $$ select id from sa_ids where k = p_k $$;
 create function pg_temp.sa_err(r jsonb) returns text language sql immutable as $$ select case when jsonb_typeof(r) = 'object' then r ->> 'error' end $$;
+-- v8.3 (20270131970000): reactions are videos. A take through the member's own function; where that function refuses a
+-- written take (reaction_video_required), the take is written as a stored written take would be (test data, this
+-- transaction only), and sa.v83_refused records that the refusal was seen.
+create function pg_temp.sa_take(p_member uuid, p_original uuid, p_body text, p_rq uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
+declare r jsonb; v uuid;
+begin
+  r := pg_temp.sa_try(p_member, pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, %L::uuid)', p_original, p_body, p_rq));
+  if jsonb_typeof(r) is distinct from 'object' or r ->> 'error' is distinct from 'reaction_video_required' then
+    return r;
+  end if;
+  perform set_config('sa.v83_refused', 'yes', true);
+  insert into social.posts (author_id, body, client_request_id) values (p_member, p_body, p_rq) returning id into v;
+  insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+  select v, p_member, s.id, s.author_id from social.posts s where s.id = p_original;
+  return to_jsonb(v);
+end $$;
+-- Whether 20270131970000 (reactions are videos) is applied here.
+create function pg_temp.sa_v83() returns boolean language sql stable as $$
+  select position('reaction_video_required' in (select prosrc from pg_proc where oid = 'public.app_create_reaction(uuid, text, uuid, uuid, text)'::regprocedure)) > 0 $$;
 -- The five switches, inside this transaction only.
 create function pg_temp.sa_switch(p_on boolean, p_features text[]) returns void language sql as $$
   update ops.feature_switches set enabled = p_on where feature = any (p_features) $$;
@@ -136,8 +155,8 @@ begin
   end if;
   -- Ana's two posts, through her own function.
   insert into sa_ids values
-    ('a1', (pg_temp.sa_get(pg_temp.sa_p('ana'), 'select public.app_create_post(''Ana''''s first post for the B to F acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid),
-    ('a2', (pg_temp.sa_get(pg_temp.sa_p('ana'), 'select public.app_create_post(''Ana''''s second post for the B to F acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid);
+    ('a1', pg_temp.sa_post(pg_temp.sa_p('ana'), 'Ana''s first post for the B to F acceptance (test data).')),
+    ('a2', pg_temp.sa_post(pg_temp.sa_p('ana'), 'Ana''s second post for the B to F acceptance (test data).'));
   -- Ben and Cy follow Ana.
   perform pg_temp.sa_get(pg_temp.sa_p(k), pg_catalog.format('select public.app_follow(%L, %L)', pg_temp.sa_p('ana'), 'search')) from unnest(array['ben', 'cy']) k;
 end $$;
@@ -188,7 +207,9 @@ declare
   rq uuid := gen_random_uuid();
   r jsonb; t1 uuid; card jsonb;
 begin
-  r := pg_temp.sa_try(ben, pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, %L::uuid)', a1, 'Ben''s take on Ana''s post (test data).', rq));
+  r := pg_temp.sa_take(ben, a1, 'Ben''s take on Ana''s post (test data).', rq);
+  perform pg_temp.sa_row('C', 'since 20270131970000 a new written take is refused with reaction_video_required (Ben''s take is then a stored written take); before it, it publishes',
+    (current_setting('sa.v83_refused', true) = 'yes') = pg_temp.sa_v83(), coalesce(current_setting('sa.v83_refused', true), 'no'));
   t1 := case when pg_temp.sa_err(r) is null then (r #>> '{}')::uuid end;
   insert into sa_ids values ('t1', t1);
   card := pg_temp.sa_try(cy, pg_catalog.format('select public.app_post_reactions(array[%L::uuid, %L::uuid])', a1, t1));
@@ -377,7 +398,7 @@ declare
   feats jsonb := pg_temp.sa_get(cy, 'select public.app_features()');
   r jsonb; t2 uuid;
 begin
-  r := pg_temp.sa_try(cy, pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, gen_random_uuid())', pg_temp.sa_i('a2'), 'Cy''s take with everything on (test data).'));
+  r := pg_temp.sa_take(cy, pg_temp.sa_i('a2'), 'Cy''s take with everything on (test data).');
   t2 := case when pg_temp.sa_err(r) is null then (r #>> '{}')::uuid end;
   perform pg_temp.sa_row('together', 'with all five on: app_features says so; a take, a reply on it and the bell work together',
     feats ->> 'reactions' = 'true' and feats ->> 'conversations' = 'true' and feats ->> 'activity_centre' = 'true' and feats ->> 'pilot_split' = 'true'

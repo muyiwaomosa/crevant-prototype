@@ -7,6 +7,7 @@ Your authorization of December 9 covers SP-UX-002 v1.3 on Staging only (project 
 | `01-staging-v13-activate.sql` | Load and activate taxonomy tx-0.3, schedule the three nightly jobs, turn the ten v1.3 switches on | You (SQL editor) |
 | `02-staging-v13-review-seed.sql` | Review content on test accounts only | You (SQL editor) |
 | `03-staging-v13-review-seed-remove.sql` | Removes what 02 made | You, when you are done |
+| `07-staging-baseline-check.sql` | Read only: confirms Staging is back to its baseline after acceptance (media settings, switches, jobs, no review or fixture data left) | You, last |
 | `tx-0.3-load.sql` | The tx-0.3 load statement on its own (the exact output of `node scripts/taxonomy/load.mjs --sql`). Already inside 01: you don't run it. | Reference |
 
 Each file is one transaction: it does everything it lists or nothing. Each one refuses, changing nothing, anywhere but Staging. Running one a second time is harmless. Every step was rehearsed on a throwaway database shaped like Staging by `scripts/db/staging-v13-founder-test.sh`, with the real fixture script and genuine members whose points, eligibility and policy acceptances are checked byte for byte before and after.
@@ -22,6 +23,7 @@ Each file is one transaction: it does everything it lists or nothing. Each one r
 | 5 | **You** | Set the passwords of the two review accounts (below) with **Forgot password** on the Staging site | Staging app |
 | 6 | Claude, then you | Visual comparison and browser journeys, then your acceptance session (10-STAGING-READINESS.md §4) | Staging app |
 | 7 | **You** | When you are done: `03-staging-v13-review-seed-remove.sql`; Claude then runs the fixture with mode **remove** | Staging SQL editor, GitHub |
+| 8 | **You** | `07-staging-baseline-check.sql` (read only) and send Claude the one-line result. Expected: `video_posts_on` false, `photos_enabled` false, `v13_switches_on` 10, `scheduled_jobs_active` 5, and 0 for every review, fixture and test-account count | Staging SQL editor |
 
 To run a file: Supabase dashboard, the **crevant-staging** project, SQL Editor, New query. Open the file from the repository (branch `staging`), copy all of it, paste, Run. The editor shows the result of the last statement: the summary below. File 01 is large (about 400 KB, nearly all of it the tx-0.3 seed). If the editor will not take it, run it with psql instead: `psql "<Staging connection string>" -X -v ON_ERROR_STOP=1 -f 01-staging-v13-activate.sql`.
 

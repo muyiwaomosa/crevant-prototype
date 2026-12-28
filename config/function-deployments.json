@@ -121,6 +121,50 @@
       "approvedBy": "founder",
       "approvedAt": "2026-12-09",
       "verifyRunId": 48328038988
+    },
+    {
+      "target": "staging",
+      "ref": "kpudeppgokpjhvaqrprn",
+      "function": "post-media",
+      "commit": "7f2ec9baf23b146ad7990586e7cc1e8593a7af71",
+      "version": 16,
+      "build": "7f2ec9baf23b146ad7990586e7cc1e8593a7af71.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-17",
+      "verifyRunId": 50053621766
+    },
+    {
+      "target": "member-production",
+      "ref": "brfdqkondnnzsguailcc",
+      "function": "post-media",
+      "commit": "1d3a1f9b79067eedb9c815140cf414d17b053c97",
+      "version": 9,
+      "build": "1d3a1f9b79067eedb9c815140cf414d17b053c97.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-17",
+      "verifyRunId": 50180251688
+    },
+    {
+      "target": "staging",
+      "ref": "kpudeppgokpjhvaqrprn",
+      "function": "post-media",
+      "commit": "f441649e531807307f91aedfd47e045dab47122c",
+      "version": 17,
+      "build": "f441649e531807307f91aedfd47e045dab47122c.df86929a687a72caab14b485476e6bc69b41d1abfd2c15c0e565d16a7a038f38",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-23",
+      "verifyRunId": 51441914459
+    },
+    {
+      "target": "member-production",
+      "ref": "brfdqkondnnzsguailcc",
+      "function": "post-media",
+      "commit": "5779c2372550e72a69e8de27d6afb8daa7350e7b",
+      "version": 13,
+      "build": "5779c2372550e72a69e8de27d6afb8daa7350e7b.c4a41234f4c169cbc6bd07542888916ba2b10ca7e5e67fd5f2d2bd833fb1e48e",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-27",
+      "verifyRunId": 52189699009
     }
   ]
 }

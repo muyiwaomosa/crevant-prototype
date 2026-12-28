@@ -1,0 +1,66 @@
+/*
+ * v8 redesign (design_v3 only): the app's shared Sheet (ui.tsx) in the V8Sheet look, so every sheet in the app
+ * inherits it: the v8 scrim, the sheet colour with 34px top corners and the deep shadow, the v8 grab handle, the
+ * uppercase Archivo title, the v8 ink for the line under it, and a round Close on the v8 surface. CSS only: the
+ * markup, names, focus, swipe and Escape are the Sheet's own. With design_v3 off nothing here matches.
+ */
+:root[data-design-v3] [data-sheet-part='scrim'] {
+  background: var(--v8-scrim);
+}
+:root[data-design-v3] [data-sheet-layer][data-side] [data-sheet-part='scrim'] {
+  background: rgb(16 26 54 / 0.12);
+}
+:root[data-design-v3] [data-sheet-part='panel'] {
+  border-radius: var(--v8-r-xl) var(--v8-r-xl) 0 0;
+  background: var(--v8-sheet);
+  color: var(--v8-ink);
+  box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.4);
+  font-family: var(--v8-font-body);
+}
+@media (min-width: 900px) {
+  :root[data-design-v3] [data-sheet-layer]:not([data-side]) [data-sheet-part='panel'] {
+    border-radius: var(--v8-r-xl);
+  }
+  :root[data-design-v3] [data-sheet-layer][data-side] [data-sheet-part='panel'] {
+    border-radius: 0;
+    border-color: var(--v8-line);
+  }
+}
+:root[data-design-v3] [data-sheet-part='grabber'] {
+  background: var(--v8-line);
+}
+:root[data-design-v3] [data-sheet-part='title'] {
+  font: 900 26px/1.02 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  color: var(--v8-ink);
+  overflow-wrap: anywhere;
+}
+:root[data-design-v3] [data-sheet-part='description'] {
+  margin-top: 8px;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] [data-sheet-part='close'] {
+  border-radius: 999px;
+  background: var(--v8-surf);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] [data-sheet-part='close']:hover {
+  background: var(--v8-btn-hover, var(--v8-surf));
+}
+:root[data-design-v3] [data-sheet-part='close']:focus-visible {
+  outline: 3px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-design-v3] [data-sheet-part='panel'] {
+    animation: v8-sheet-in var(--v8-dur-xl) var(--v8-spring) both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
+  :root[data-design-v3] [data-sheet-layer]:not([data-side]) [data-sheet-part='panel'] {
+    animation: none;
+  }
+}

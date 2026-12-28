@@ -1,4 +1,4 @@
-import { MEMBER_POLICY_DOCUMENTS, hasPlaceholders, policyHeader, type PolicyDocument } from './registry'
+import { MEMBER_POLICY_DOCUMENTS, hasPlaceholders, isReviewVersion, policyHeader, type PolicyDocument } from './registry'
 import { POLICIES_PUBLISHED } from './published'
 
 /**
@@ -15,12 +15,15 @@ const TEXTS: Record<string, string> = POLICIES_PUBLISHED
 
 export type ApprovedPolicy = PolicyDocument & { version: string; effectiveDate: string; text: string }
 
-/** A document whose text is present and publishable (see registry.ts); otherwise null. */
+/**
+ * A document whose text is present and publishable (see registry.ts); otherwise null. A Staging review version
+ * (1.5-review) is never a document's current, public text: such a file is refused, so nothing is shown.
+ */
 export function approvedPolicy(doc: PolicyDocument, texts: Record<string, string> = TEXTS): ApprovedPolicy | null {
   const text = texts[`/${doc.file}`]
   if (typeof text !== 'string' || !text.trim() || hasPlaceholders(text)) return null
   const header = policyHeader(text)
-  return header ? { ...doc, ...header, text } : null
+  return header && !isReviewVersion(header.version) ? { ...doc, ...header, text } : null
 }
 
 /** Every publishable document, in order. Empty while unpublished. */

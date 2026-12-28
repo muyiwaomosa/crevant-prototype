@@ -26,6 +26,29 @@ name: Staging acceptance
 #            -v purpose=pkgbf, which adds a comment by Grace on each member's post, after it has checked that the five
 #            migrations are applied and reactions, conversations, activity_centre and pilot_split are on) and always removed
 #            at its end with the others. The shadow engine (Package B) is founder only: the sql suite runs it.
+#   sp005    SP-PRODUCT-005, for the founder's single consolidated acceptance review: e2e/hosted/sp-product-005.hosted.cjs,
+#            screenshots at 360x800 and 390x844 (device scale factor 2), light and dark, of Home with a reaction, the
+#            reaction card, the action row, a profile, Activity, My Split, the guide and Champions, each named
+#            <area>-<width>-<theme>-<before|after>.png by its switch as the app reads it (before while off, after while
+#            on), so the same run gives the before set now and the after set once the founder turns the switches on. It
+#            records which SP-PRODUCT-005 switches are on (results and run summary) and never changes one. Light checks
+#            that hold in both states: no horizontal overflow at 360 px, no app console error, no 50/50 split or
+#            earning claim while live_points is off, and (only while activity_feed is on) the "Comments and replies"
+#            filter. Also, each before while off and after while on: My Split's qualification progress and connections
+#            (after only while live_points and split_journey are both on; while live_points is off no multiplier or
+#            revised wording shows), Champions' Overall / Top Creators / Top Supporters control and each board or its
+#            empty state (never referral points), "Keep reactions if you delete a post" and a reaction card's
+#            original-state label (reaction_permanence); the founder dashboard and sequenced mentions are reported not
+#            covered (the run's member accounts cannot reach or make them). The readiness check also reads, without
+#            changing it, whether the founder has recorded a notice version covering the leaderboard; while none is,
+#            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
+#            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
+#            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
+#            run writes one thing of its own: a real video reaction, made through the app by the run's new members (a
+#            3 second test clip posted through the app's upload path, and a reaction recorded with Chromium's fake
+#            camera), only while every switch it needs is on, then played on Home at 320, 360, 390 and 430 px, light
+#            and dark (real playback, the floating window's lock, handle drag and scroll, the 58vh media cap, and no
+#            points from scrolling past); removed with the accounts.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -47,7 +70,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots; pkga = the SP-PRODUCT-003 Package A checks and screenshots; pkgbf = the SP-PRODUCT-003 Packages B to F checks and screenshots"
+        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots; pkga = the SP-PRODUCT-003 Package A checks and screenshots; pkgbf = the SP-PRODUCT-003 Packages B to F checks and screenshots; sp005 = the SP-PRODUCT-005 before and after screenshots and light checks"
         type: choice
         options:
           - all
@@ -56,6 +79,7 @@ on:
           - ux13
           - pkga
           - pkgbf
+          - sp005
         default: all
         required: true
       confirm_project_ref:
@@ -172,6 +196,25 @@ jobs:
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
 
+      # SP-PRODUCT-007 (visual first): J7 makes a two second H.264 test video at run time when photos are not open to
+      # members (nothing is committed). The same bounded install as CI's.
+      - name: Install ffmpeg (J7's run-time test video)
+        if: inputs.suite == 'ux13'
+        timeout-minutes: 13
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+
       - name: Make this run's test account password (masked, never printed)
         if: inputs.suite != 'sql'
         run: |
@@ -193,8 +236,9 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
-      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on) or the Packages B to F acceptance (the five migrations applied, the member switches on)
-        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf'
+      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on) or the Packages B to F acceptance (the five migrations applied, the member switches on) or the SP-PRODUCT-005 screenshots (its migrations applied; no SP-PRODUCT-005 switch required)
+        id: ready
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf' || inputs.suite == 'sp005'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
@@ -209,10 +253,15 @@ jobs:
             exit 1
           fi
           echo "$out"
+          if [ "$SUITE" = sp005 ]; then
+            # Read only: whether the founder has recorded a notice version covering the leaderboard (never the versions).
+            notice="$(grep -oE '^SP005 CHAMPIONS NOTICE: (awaiting|recorded|not-applied)$' <<<"$out" | head -1 | cut -d' ' -f4 || true)"
+            echo "champions_notice=$notice" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
         id: seed_ux13
-        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf'
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf' || inputs.suite == 'sp005'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
@@ -237,12 +286,21 @@ jobs:
                                      where u.email = 'acceptance-creator@staging-acceptance.invalid' and l.revoked_at is null
                                      order by l.created_at desc limit 1")"
             echo "required_policies=$(q "select coalesce(ops.required_policies()::text, 'null')")"
-            echo "sample=$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
-                              join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
-                                            order by s.created_at desc limit 1) x on true
-                              where m.kind = 'sample_creator' and m.retired_at is null
-                              order by p.username = 'acceptance_sample' desc, m.topic limit 1")"
+            # Row 19: an active sample creator, the seeded one first, then one with a live photo or video post (SP-PRODUCT-007
+            # visual first), then one with any live post; the creator's newest such post, or none (the profile badge, the
+            # About link and Help are still checked; the post badge only with a post). Read only.
+            echo "sample=$(q "select trim(p.username || ' ' || coalesce(x.id::text, '')) from ops.managed_accounts m join public.profiles p on p.id = m.user_id
+                              left join lateral (select s.id, s.media_kind from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
+                                            order by (s.media_kind is not null) desc, s.created_at desc limit 1) x on true
+                              where m.kind = 'sample_creator' and m.retired_at is null and p.username is not null
+                              order by p.username = 'acceptance_sample' desc, (x.media_kind is not null) desc, (x.id is not null) desc, m.topic limit 1")"
           } >> "$GITHUB_OUTPUT"
+          # What staging's sample creators have, counted only (read only): so a row 19 without a post is explained by data.
+          echo "::notice::sample creators: $(q "select count(*) || ' active, ' || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null)) || ' with a live post, '
+                                                || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null and s.media_kind is not null)) || ' with a live photo or video post; their posts: '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null) || ' in all, '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null where s.deleted_at is not null or s.hidden_at is not null) || ' removed or hidden'
+                                              from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null")"
 
       - name: Run the hosted browser acceptance
         if: inputs.suite != 'sql'
@@ -251,6 +309,7 @@ jobs:
           REGISTER_CODE: ${{ steps.inputs.outputs.register_code }}
           REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
           SAMPLE: ${{ steps.inputs.outputs.sample }}
+          SP005_CHAMPIONS_NOTICE: ${{ steps.ready.outputs.champions_notice }}
           SUITE: ${{ inputs.suite }}
         run: |
           if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
@@ -264,9 +323,12 @@ jobs:
             node e2e/hosted/sp-product-003-pkga.hosted.cjs
           elif [ "$SUITE" = pkgbf ]; then
             node e2e/hosted/sp-product-003-bf.hosted.cjs
+          elif [ "$SUITE" = sp005 ]; then
+            node e2e/hosted/sp-product-005.hosted.cjs
           else
             export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
-            [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
+            # "username post-id", or the username alone when the sample creator has no live post.
+            case "$SAMPLE" in *' '*) SAMPLE_POST_ID="${SAMPLE#* }" ;; esac
             node e2e/hosted/sp-act-001.hosted.cjs
           fi
 
@@ -299,6 +361,7 @@ jobs:
             if [ "$SUITE" = ux13 ]; then echo "### SP-UX-002 v1.3 hosted acceptance (journeys and baseline screenshots)"
             elif [ "$SUITE" = pkga ]; then echo "### SP-PRODUCT-003 Package A hosted acceptance (checks and step screenshots)"
             elif [ "$SUITE" = pkgbf ]; then echo "### SP-PRODUCT-003 Packages B to F hosted acceptance (checks and step screenshots)"
+            elif [ "$SUITE" = sp005 ]; then echo "### SP-PRODUCT-005 hosted screenshots (before and after, light and dark) and light checks"
             else echo "### Hosted browser acceptance"; fi
             echo
             if [ -f "$RESULTS_DIR/results.md" ]; then cat "$RESULTS_DIR/results.md"; else echo "No results (the browser acceptance did not run)."; fi

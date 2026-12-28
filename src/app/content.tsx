@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, PenLine, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
-import { Card, Sheet, buttonClass, isInSheet, useToast } from '../components/ui'
+import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
+import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { ConfirmSheet } from './confirm'
+import { useMentionField } from './mentionSuggest'
 import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -25,13 +26,15 @@ import { useAppApi } from './AppApiContext'
 import { peekFeatures, useFeatures, useFeaturesState } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
-import { useConnection } from './connection'
+import { fmt, useConnection } from './connection'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { rememberPostExtras, usePostExtras, usePostExtrasAvailable } from './postExtras'
+import { isPostSkinId, type PostSkinChoice } from './postSkins'
+import { usePostReaction } from './reactions'
+import { V8SkinPicker, V8StoryField } from './v8/createV8'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
-import { takePath, usePostReaction, useReactionsOn } from './reactions'
-
-const menuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -168,7 +171,7 @@ export function SaveButton({ post }: { post: Post }) {
           aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
           title={saved ? 'Saved' : 'Save'}
           onClick={() => void toggle()}
-          className={clsx(actionClass, 'relative', saved && 'text-brand-600!')}
+          className={clsx(actionClass, 'relative', saved && 'text-brand-600')}
           data-testid="save-button"
         >
           {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
@@ -694,6 +697,17 @@ export function EditPost({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const textId = useId()
+  // SP-PRODUCT-005 B3: @ offers people here too, as when the post was written.
+  const mentionsOn = useFeaturesState()?.mentions === true
+  const mention = useMentionField(body, setBody, mentionsOn && !busy)
+  // Splitpost v8.1 (design_v3, 20270131600000): an original post's colour skin and story are edited here too.
+  const extras = usePostExtras(post.id)
+  const isTake = !!usePostReaction(post.id)?.reaction
+  const extrasReady = usePostExtrasAvailable()
+  const v3 = useDesignV3On()
+  const extrasOn = extrasReady && v3 && !isTake
+  const [postSkin, setPostSkin] = useState<PostSkinChoice>(null)
+  const [story, setStory] = useState('')
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
     if (controlled && meta) start()
@@ -701,6 +715,8 @@ export function EditPost({
   }, [controlled])
   function start() {
     setBody(post.body)
+    setPostSkin(isPostSkinId(extras?.skin) ? extras.skin : null)
+    setStory(extras?.story ?? '')
     setCategory({ topic: meta?.topic ?? '', labels: NO_LABELS })
     setBefore(NO_LABELS)
     setError(null)
@@ -716,7 +732,8 @@ export function EditPost({
   }
   if (!available || !meta || !post.isMine) return null
   const length = [...body.trim()].length
-  const over = length > LIMITS.post
+  const storyOver = [...story.trim()].length > 20_000
+  const over = length > LIMITS.post || storyOver
   if (!open && controlled !== undefined) return null
   if (!open)
     return (
@@ -738,6 +755,12 @@ export function EditPost({
     try {
       const nextTopic = topic || null
       await api.editPost(post.id, body, nextTopic)
+      const nextStory = story.trim() || null
+      const wasSkin = isPostSkinId(extras?.skin) ? extras.skin : null
+      if (extrasOn && api.setPostExtras && (postSkin !== wasSkin || nextStory !== (extras?.story ?? null))) {
+        await api.setPostExtras(post.id, postSkin, nextStory)
+        rememberPostExtras(api, post.id, { skin: postSkin, story: nextStory })
+      }
       if (JSON.stringify(category.labels) !== JSON.stringify(before)) {
         try {
           await api.setPostLabels(post.id, category.labels, threeTopicLimit(api))
@@ -763,17 +786,29 @@ export function EditPost({
       </label>
       <textarea
         id={textId}
+        ref={mention.ref}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => {
+          setBody(e.target.value)
+          mention.track(e.target)
+        }}
+        onSelect={(e) => mention.track(e.currentTarget)}
         rows={3}
         className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
+      {mention.suggestions}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')}>
           {length}/{LIMITS.post}
         </span>
       </div>
       {topics && <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />}
+      {extrasOn && (
+        <div className="space-y-3" data-v8-compose="" data-testid="post-editor-extras">
+          <V8SkinPicker value={postSkin} onChange={setPostSkin} caption={body} disabled={busy} />
+          <V8StoryField value={story} onChange={setStory} disabled={busy} />
+        </div>
+      )}
       <p className="text-meta text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
       {error !== null && <ErrorNote error={error} />}
       <div className="flex gap-2">
@@ -851,9 +886,8 @@ type Busy = null | 'outside' | 'copy'
  * a second award. Not on your own posts (the server refuses them): the action
  * stays in its place, unavailable, so the row never shifts. Hidden before the
  * content migration, as Share is.
- * takeInMenu: false where the card already has its own Add your take beside it (design_v2), so Repost stays one tap.
  */
-export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMenu?: boolean }) {
+export function RepostButton({ post }: { post: Post }) {
   const api = useAppApi()
   const recognize = useRecognize()
   const toast = useToast()
@@ -862,6 +896,9 @@ export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMe
   const [error, setError] = useState<unknown>(null)
   const reposted = meta?.repostedByMe === true
   const count = meta?.repostCount ?? 0
+  const v2 = useDesignV2On()
+  // SP-PRODUCT-006A: grouped as the reference ("1,148"), as the like and comment counts with design_v2 on; as before with it off.
+  const shown = v2 ? fmt(count) : String(count)
   const latest = useRef({ reposted, count })
   latest.current = { reposted, count }
   const toggle = useCallback(
@@ -898,11 +935,7 @@ export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMe
   )
   const toggleRef = useRef(toggle)
   toggleRef.current = toggle
-  // SP-PRODUCT-003 Package C: while adding takes is on and allowed here, the button opens Repost and Add your take.
-  const reactionsOn = useReactionsOn()
-  const reaction = usePostReaction(post.id)
-  const [menu, setMenu] = useState(false)
-  const menuRef = useRef<HTMLSpanElement>(null)
+  // React to this is its own button beneath the action row (founder decision, Dec 17): Repost is always one tap.
   // SP-PRODUCT-004: removing a repost is confirmed in view; reposting (and Undo in its toast) stays one tap.
   const [confirmUnrepost, setConfirmUnrepost] = useState(false)
   const request = (to: boolean) => (to ? void toggle(true) : setConfirmUnrepost(true))
@@ -918,79 +951,13 @@ export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMe
       testId="remove-repost"
     />
   )
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      // A sheet opened from the menu is drawn in its own layer: a tap or Escape there is the sheet's, not an outside one.
-      if (isInSheet(e.target)) return
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [menu])
   if (!available) return null
   if (post.isMine)
     return (
       <span className={clsx(actionClass, 'cursor-default opacity-50 hover:bg-transparent')} title="You can't repost your own post" data-testid="repost-action" data-state="own">
-        <Repeat2 className="size-5" aria-hidden="true" />
-        {count > 0 && <span className="tabular-nums" aria-hidden="true">{count}</span>}
-        <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
-      </span>
-    )
-  const withTake = takeInMenu && reactionsOn && reaction?.takeAllowed === true
-  if (withTake)
-    return (
-      <span ref={menuRef} className="relative">
-        <button
-          type="button"
-          disabled={busy || !meta}
-          aria-haspopup="menu"
-          aria-expanded={menu}
-          onClick={() => setMenu((m) => !m)}
-          title="Repost or add your take"
-          className={clsx(actionClass, 'relative', reposted && 'text-brand-600!')}
-          data-testid="repost-action"
-          data-state={reposted ? 'reposted' : 'not-reposted'}
-        >
-          <PointsFloat target={{ postId: post.id, action: 'repost' }} />
-          <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
-          <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
-          {count > 0 && (
-            <>
-              <span className="tabular-nums">{count}</span>
-              <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
-            </>
-          )}
-        </button>
-        {menu && (
-          <span role="menu" className="absolute bottom-full left-0 z-20 mb-1 flex min-w-48 flex-col rounded-media bg-card p-1.5 shadow-sheet ring-1 ring-hairline" data-testid="repost-menu">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(false)
-                request(!reposted)
-              }}
-              className={menuItemClass}
-              data-testid="repost-menu-repost"
-            >
-              <Repeat2 className="size-4" aria-hidden="true" /> {reposted ? 'Undo repost' : 'Repost'}
-            </button>
-            <Link to={takePath(post.id)} role="menuitem" onClick={() => setMenu(false)} className={menuItemClass} data-testid="repost-menu-take">
-              <PenLine className="size-4" aria-hidden="true" /> Add your take
-            </Link>
-          </span>
-        )}
-        {unrepostSheet}
-        {error !== null && (
-          <span className="sr-only" role="alert">
-            {messageFor(error)}
-          </span>
-        )}
+        <Repeat2 className="size-5 shrink-0" aria-hidden="true" />
+        {count > 0 && <span className="tabular-nums" aria-hidden="true">{shown}</span>}
+        <span className="sr-only">{count > 0 ? `${shown} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
       </span>
     )
   return (
@@ -1001,17 +968,17 @@ export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMe
         aria-pressed={reposted}
         onClick={() => request(!reposted)}
         title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
-        className={clsx(actionClass, 'relative', reposted && 'text-brand-600!')}
+        className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
         data-testid="repost-action"
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >
         <PointsFloat target={{ postId: post.id, action: 'repost' }} />
-        <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
+        <Repeat2 className={clsx('size-5 shrink-0', reposted && 'stroke-[2.6]')} aria-hidden="true" />
         {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
         <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
         {count > 0 && (
           <>
-            <span className="tabular-nums">{count}</span>
+            <span className="tabular-nums">{shown}</span>
             <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
           </>
         )}

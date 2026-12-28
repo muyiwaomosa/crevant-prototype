@@ -50,14 +50,14 @@ const VIEWPORTS = {
 const CHECKS = {
   A1: 'My Split: three tabs, Overview, How to Earn and History, each opening its own panel; arrow keys move between them',
   A2: 'How to Earn: the rules in force, each value the engine\'s own (a qualified referral as the app reads it), what does not earn, "no cash value", and no money figure',
-  A3: 'Membership interest: Support on a creator\'s profile offers $5, $10, $15, $25, another amount or not sure, says nothing is charged, records only after Confirm, and can be withdrawn',
+  A3: 'Membership interest removed (SP-PRODUCT-007, founder Dec 23): with membership_interest on, a creator\'s profile offers no paid Support: no Support item in its menu, no amount, plan or payment anywhere on the profile, and Support (where shown) opens the free sheet only',
   A4: 'Repost muting: Mute reposts on a member\'s profile removes their reposts from Home and keeps their own posts; Unmute brings the repost back',
 }
 // Screenshots, by check, in steps/ as <viewport>-<name>.png.
 const STEPS = {
   A1: ['split-overview', 'split-earn', 'split-history'],
   A2: ['split-earn-rules'],
-  A3: ['membership-options', 'membership-confirm', 'membership-recorded', 'membership-withdrawn'],
+  A3: ['membership-removed-menu', 'membership-removed-support'],
   A4: ['home-before-mute', 'profile-muted', 'home-after-mute', 'home-after-unmute'],
 }
 const PKGA_SWITCHES = ['my_split_tabs', 'membership_interest', 'repost_mutes']
@@ -304,38 +304,44 @@ async function member(browser, vp) {
       return rows.length > 0 && referralOk && notEarn && noCash && !money
     })
 
-    // A3: membership interest on the Clique creator's profile, recorded then withdrawn.
+    // A3: the paid Support option is gone (SP-PRODUCT-007): nothing to record, so the run writes nothing here.
     await check('A3', vp, page, async (notes) => {
+      const MONEY = /\$\s?\d|a month|per month|willing to pay|membership|subscri|donat|coming later|card number|billing|checkout/i
       await openProfileMenu(page, CREATOR)
-      await page.getByTestId('profile-more').getByTestId('support-button').click()
-      const sheet = page.getByTestId('membership-interest-sheet')
-      await sheet.waitFor()
-      const options = []
-      for (const v of ['usd_5', 'usd_10', 'usd_15', 'usd_25', 'custom', 'not_sure']) options.push(`${v} ${await sheet.getByTestId(`membership-option-${v}`).isVisible()}`)
-      const disclosure = /Nothing is charged/i.test(flat(await sheet.getByTestId('membership-disclosure').innerText()))
-      await sheet.getByTestId('membership-option-usd_15').click()
-      await step(page, vp, 'membership-options')
-      await sheet.getByTestId('membership-continue').click()
-      const confirm = flat(await sheet.getByTestId('membership-confirm').innerText())
-      // Nothing is recorded before Confirm: no success message yet.
-      const notYet = !(await sheet.getByText(/^Recorded: /).count())
-      await step(page, vp, 'membership-confirm')
-      await sheet.getByTestId('membership-confirm-button').click()
-      const recorded = await sheet.getByText(/Recorded: interested in \$15 a month/).first().waitFor().then(() => true, () => false)
-      await step(page, vp, 'membership-recorded')
-      // Closed and opened again: the recorded choice holds, and it can be withdrawn.
-      await sheet.getByRole('button', { name: 'Done' }).click()
-      await sheet.waitFor({ state: 'detached' }).catch(() => {})
-      await openProfileMenu(page, CREATOR)
-      const remembered = /you said \$15 a month/.test(flat(await page.getByTestId('profile-more').getByTestId('support-button').innerText()))
-      await page.getByTestId('profile-more').getByTestId('support-button').click()
-      await sheet.waitFor()
-      await sheet.getByRole('button', { name: 'Withdraw my interest' }).click()
-      const withdrawn = await sheet.getByText('Your membership interest was withdrawn.').first().waitFor().then(() => true, () => false)
-      await step(page, vp, 'membership-withdrawn')
-      await sheet.getByRole('button', { name: 'Done' }).click().catch(() => {})
-      notes.push(`options: ${options.join(', ')}; "nothing is charged" ${disclosure}; confirm step "${confirm.slice(0, 90)}"; nothing recorded before Confirm ${notYet}; recorded ${recorded}; kept after reopening ${remembered}; withdrawn ${withdrawn}`)
-      return options.every((o) => o.endsWith('true')) && disclosure && /\$15 a month/.test(confirm) && notYet && recorded && remembered && withdrawn
+      const menu = page.getByTestId('profile-more')
+      await sleep(800)
+      const menuSupport = await menu.getByTestId('support-button').count()
+      const menuText = flat(await menu.innerText())
+      const menuMoney = menuText.match(MONEY) || (/\bSupport\b/.test(menuText) ? ['Support'] : null)
+      await step(page, vp, 'membership-removed-menu')
+      await page.keyboard.press('Escape')
+      // The profile's own header and actions (posts below are members' words, not the app's).
+      const profileMoney = flat(await page.getByTestId('profile-header').innerText()).match(MONEY)
+      // With design_v2 the profile's own Support opens the nonfinancial sheet (the Staging-only prototype link at its
+      // foot is labelled as such and left out of this reading).
+      const support = page.getByTestId('support-creator-button')
+      let sheetMoney = null
+      let sheetChecked = false
+      if (await support.count()) {
+        await support.click()
+        const sheet = page.getByTestId('support-creator-sheet')
+        await sheet.waitFor()
+        sheetChecked = true
+        sheetMoney = flat(
+          await sheet.evaluate((el) => {
+            const c = el.cloneNode(true)
+            c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+            return c.textContent || ''
+          }),
+        ).match(MONEY)
+        await step(page, vp, 'membership-removed-support')
+        await page.keyboard.press('Escape')
+      } else await step(page, vp, 'membership-removed-support')
+      const noDialog = (await page.getByTestId('membership-interest-sheet').count()) === 0 && (await page.getByTestId('support-sheet').count()) === 0
+      const noMenuSupport = menuSupport === 0 && !menuMoney
+      const noAmounts = !profileMoney && !sheetMoney && noDialog
+      notes.push(`menu: Support item ${menuSupport}, money or Support wording ${menuMoney ? `"${menuMoney[0]}"` : 'none'}; profile header money wording ${profileMoney ? `"${profileMoney[0]}"` : 'none'}; Support sheet ${sheetChecked ? `money wording ${sheetMoney ? `"${sheetMoney[0]}"` : 'none'}` : 'not on this profile (design_v2 off)'}; no paid Support dialog ${noDialog}`)
+      return noMenuSupport && noAmounts
     })
 
     // A4: Maya's repost of a Home cooking post leaves Home when her reposts are muted, and comes back when unmuted.

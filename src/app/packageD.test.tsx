@@ -95,6 +95,26 @@ describe('Package D: a conversation on the post page', () => {
     expect(screen.queryByTestId('comment-hide')).toBeNull()
   })
 
+  it('SP-PRODUCT-007H: once the conversation is marked read, the bell is told to read its count again', async () => {
+    const heard = vi.fn()
+    window.addEventListener('splitpost:conversation-read', heard)
+    try {
+      const api = { features: on, conversation: vi.fn(async () => conv()), markConversationRead: vi.fn(async () => undefined) }
+      show(api, <ConversationSection post={post()} onChanged={async () => undefined} />)
+      await waitFor(() => expect(heard).toHaveBeenCalledTimes(1))
+      // A failed mark tells nobody.
+      cleanup()
+      heard.mockClear()
+      const failing = { features: on, conversation: vi.fn(async () => conv()), markConversationRead: vi.fn(async () => Promise.reject(new Error('offline'))) }
+      show(failing, <ConversationSection post={post()} onChanged={async () => undefined} />)
+      await waitFor(() => expect(failing.markConversationRead).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 20))
+      expect(heard).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('splitpost:conversation-read', heard)
+    }
+  })
+
   it('follows and mutes, and replies to a comment directly', async () => {
     let state = conv({ unread: 0 })
     const api = {
@@ -150,7 +170,7 @@ describe('Package D: a conversation on the post page', () => {
     await waitFor(() => expect(document.getElementById(`comment-${R1}`)?.getAttribute('data-highlighted')).toBe('true'))
   })
 
-  it('offers sharing a comment as a take only while reactions are on and a take is allowed', async () => {
+  it('never offers sharing a comment as a reaction (founder decision, Dec 27: a reaction is a video), even with reactions on and a take allowed, in either layout', async () => {
     const api = {
       features: features({ conversations: true, conversationsAvailable: true, reactions: true, reactionsAvailable: true }),
       conversation: vi.fn(async () => conv()),
@@ -159,12 +179,27 @@ describe('Package D: a conversation on the post page', () => {
       createCommentReaction: vi.fn(),
     }
     show(api, <ConversationSection post={post()} onChanged={async () => undefined} />)
-    await waitFor(() => expect(screen.getAllByTestId('comment-share-take').length).toBe(3))
-    cleanup()
-    const off = { ...api, features: on }
-    show(off, <ConversationSection post={post()} onChanged={async () => undefined} />)
-    await screen.findByTestId('conversation-threads')
+    // The comments and their other actions are all there.
+    await waitFor(() => expect(screen.getAllByTestId('comment-link').length).toBe(3))
+    expect(screen.getAllByTestId('comment-reply').length).toBe(3)
+    await new Promise((r) => setTimeout(r, 30))
     expect(screen.queryByTestId('comment-share-take')).toBeNull()
+    expect(screen.queryByText(/Share as your reaction/)).toBeNull()
+    cleanup()
+    // design_v2: the comment's options sheet has no share action either.
+    const v2 = { ...api, features: features({ designV2: true, conversations: true, conversationsAvailable: true, reactions: true, reactionsAvailable: true }) }
+    show(v2, <ConversationSection post={post()} onChanged={async () => undefined} />)
+    const more = await waitFor(() => {
+      const b = screen.getAllByTestId('comment-more')
+      expect(b.length).toBe(3)
+      return b[0]
+    })
+    fireEvent.click(more)
+    const options = await screen.findByTestId('comment-options')
+    expect(within(options).getByTestId('comment-link')).toBeTruthy()
+    expect(within(options).queryByTestId('comment-share-take')).toBeNull()
+    expect(options.textContent ?? '').not.toMatch(/reaction/i)
+    expect(api.createCommentReaction).not.toHaveBeenCalled()
   })
 })
 

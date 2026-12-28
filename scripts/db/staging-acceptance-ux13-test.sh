@@ -128,7 +128,7 @@ out=$(uxp pkga || true)
 grep -q "refused: not ready for the SP-PRODUCT-003 Package A hosted checks: switches off: my_split_tabs, membership_interest, repost_mutes" <<<"$out" \
   || fail "pkga check did not name the Package A switches off: $out"
 out=$(uxp other || true)
-grep -q "refused: -v purpose must be ux13 (the default), pkga or pkgbf" <<<"$out" || fail "an unknown purpose was not refused: $out"
+grep -q "refused: -v purpose must be ux13 (the default), pkga, pkgbf or sp005" <<<"$out" || fail "an unknown purpose was not refused: $out"
 [ "$(state)" = "$before" ] || fail "a pkga refusal changed something"
 q "update ops.feature_switches set enabled = true where feature in ('my_split_tabs', 'membership_interest', 'repost_mutes')" >/dev/null
 q "update ops.feature_switches set enabled = false where feature = 'community_champions'" >/dev/null
@@ -250,6 +250,67 @@ grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"
 [ "$(q "select count(*) from social.comments where body like '%(Staging acceptance test data.)'")" = 0 ] || fail "Grace's comments are left after remove"
 q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations', 'activity_centre', 'pilot_split')" >/dev/null
 echo "PASS: the pkgbf seed adds one comment by Grace on each member's post (a new notification; the pilot view opens); the existing removal takes them with the accounts"
+
+# 3c. The sp005 seed (SP-PRODUCT-005 screenshots): ready with every SP-PRODUCT-005 switch off (the before set), refused
+# only for what the seed itself needs; it changes no switch. Maya's reaction and Grace's comments only while reactions
+# and conversations are on; the Champions opt-in only while community_champions is on; all removed with the accounts.
+SP005="'reaction_identity','profile_reactions','activity_feed','split_journey','guide_v2','champions_periods','live_points','reaction_permanence','founder_intelligence','sequenced_mentions'"
+q "update ops.feature_switches set enabled = false where feature in ($SP005)" >/dev/null
+sp() { STAGING_FOUNDER_ACCOUNT_ID="$F" STAGING_ACCEPTANCE_PASSWORD="$PW" psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode="$1" -v purpose=sp005 \
+       -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1; }
+switches() { q "select md5(string_agg(row(f.*)::text, '|' order by f.feature)) from ops.feature_switches f"; }
+sw0=$(switches)
+out=$(sp check) || fail "sp005 check refused with every SP-PRODUCT-005 switch off: $out"
+grep -q "STAGING ACCEPTANCE SP-PRODUCT-005: READY" <<<"$out" || fail "sp005 check did not report ready: $out"
+# The leaderboard's notice state for the hosted run, read only: awaiting until the founder records a version, then recorded.
+[ "$(q "select count(*) from ops.champions_privacy_versions")" = 0 ] || fail "a leaderboard notice version is recorded before the test records one"
+grep -qx "SP005 CHAMPIONS NOTICE: awaiting" <<<"$out" || fail "sp005 check did not report the notice as awaiting the founder: $out"
+q "select ops.set_champions_privacy_versions('staging-acceptance-ux13-test', array['1.6-interim'], 'test')" >/dev/null
+cpv=$(q "select md5(string_agg(row(v.*)::text, '|' order by v.version)) from ops.champions_privacy_versions v")
+out=$(sp check) || fail "sp005 check refused with a notice version recorded: $out"
+grep -qx "SP005 CHAMPIONS NOTICE: recorded" <<<"$out" || fail "sp005 check did not report the notice as recorded: $out"
+! grep -q "1.6-interim" <<<"$out" || fail "sp005 check printed the recorded notice version"
+[ "$(q "select md5(string_agg(row(v.*)::text, '|' order by v.version)) from ops.champions_privacy_versions v")" = "$cpv" ] || fail "sp005 check changed the notice versions"
+q "select ops.set_champions_privacy_versions('staging-acceptance-ux13-test', array[]::text[], 'test')" >/dev/null
+q "update ops.feature_switches set enabled = false where feature = 'ux13_feedback'" >/dev/null
+out=$(sp check || true)
+grep -q "refused: not ready for the SP-PRODUCT-005 hosted screenshots: switches the seed needs are off: ux13_feedback" <<<"$out" || fail "sp005 check did not name the seed's switch: $out"
+q "update ops.feature_switches set enabled = true where feature = 'ux13_feedback'" >/dev/null
+sw0=$(switches)
+# reactions, conversations and community_champions off: no reaction, no comment, no opt-in.
+q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations', 'community_champions')" >/dev/null
+sw1=$(switches)
+out=$(sp seed) || fail "sp005 seed (reactions off): $(tail -5 <<<"$out")"
+! grep -qF "$PW" <<<"$out" || fail "the sp005 seed printed the password"
+[ "$(switches)" = "$sw1" ] || fail "the sp005 seed changed a switch"
+[ "$(q "select (select count(*) from social.reactions r join auth.users u on u.id = r.reactor_id where u.email like 'acceptance-ux13-%')
+              + (select count(*) from social.comments c join auth.users u on u.id = c.author_id where u.email like 'acceptance-ux13-%')
+              + (select count(*) from social.champion_preferences)")" = 0 ] || fail "the sp005 seed made a reaction, comment or opt-in while their switches were off"
+out=$(acc) || fail "remove after the sp005 seed: $(tail -3 <<<"$out")"
+# reactions, conversations and community_champions on: Maya reacts to Grace's latest post, Grace comments on each member's.
+q "update ops.feature_switches set enabled = true where feature in ('reactions', 'conversations', 'community_champions')" >/dev/null
+sw1=$(switches)
+out=$(sp seed) || fail "sp005 seed: $(tail -5 <<<"$out")"
+[ "$(switches)" = "$sw1" ] || fail "the sp005 seed changed a switch"
+[ "$(q "select count(*) from social.reactions r join public.profiles m on m.id = r.reactor_id and m.username = 'acceptance_ux13_maya'
+        join public.profiles g on g.id = r.original_creator_id and g.username = 'acceptance_ux13_grace'
+        join social.posts o on o.id = r.original_post_id and o.body like 'Grace: rehearsal notes%'
+        join social.posts t on t.id = r.post_id and t.body like '%(Staging acceptance test data, removed after each run.)'")" = 1 ] || fail "Maya did not react once to Grace's latest post"
+[ "$(q "select count(*) from social.comments c join public.profiles g on g.id = c.author_id and g.username = 'acceptance_ux13_grace'
+        where c.body like '%(Staging acceptance test data.)'")" = 2 ] || fail "Grace did not comment once on each member's post (sp005)"
+M=$(q "select id from public.profiles where username = 'acceptance_ux13_ama_mobile'")
+[ "$(as "$M" "exists (select 1 from public.app_home_feed_page('all', null, null, 5) h where h.author_username = 'acceptance_ux13_maya' and h.body like 'Maya: this is exactly%')")" = t ] \
+  || fail "Maya's reaction is not on the first page of the member's Home (sp005)"
+[ "$(q "select count(*) from social.champion_preferences")" = 2 ] || fail "the Champions opt-in is missing (sp005)"
+out=$(acc) || fail "remove after the sp005 seed: $(tail -3 <<<"$out")"
+grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"$out" || fail "remove after the sp005 seed did not report: $out"
+[ "$(q "select (select count(*) from social.posts where body like '%(Staging acceptance test data, removed after each run.)')
+              + (select count(*) from social.comments where body like '%(Staging acceptance test data.)')
+              + (select count(*) from social.reactions r join social.posts t on t.id = r.post_id where t.body like '%(Staging acceptance test data%')")" = 0 ] \
+  || fail "the sp005 reaction or comments are left after remove"
+q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations')" >/dev/null
+[ "$(switches)" = "$sw0" ] || fail "the switches are not as the sp005 section found them"
+echo "PASS: the sp005 seed is ready with every SP-PRODUCT-005 switch off and changes no switch; its check reports the leaderboard notice as awaiting the founder, then recorded, never printing or changing a version; Maya's reaction and Grace's comments only while reactions and conversations are on; the existing removal takes them"
 
 # 4. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null

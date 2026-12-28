@@ -1,42 +1,48 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { buttonClass } from '../../components/ui'
 import { readAcquisition, type WaitlistConfig } from './config'
 import { mountTurnstile, type MountTurnstile, type TurnstileWidget } from './turnstile'
 import { PRIVACY_CONTACT } from '../privacy/contact'
 import { JoinSuccess } from './JoinSuccess'
+import {
+  AUDIENCE_LABELS,
+  AUDIENCE_SIZES,
+  CONTENT_INTERESTS,
+  FEEDBACK,
+  FEEDBACK_LABELS,
+  FORM_HEADLINE,
+  FORM_SUBLINE,
+  FREQUENCY_LABELS,
+  HEARD_VIA,
+  HEARD_VIA_LABELS,
+  INTEREST_LABELS,
+  MOTIVATION_MAX,
+  PARTICIPATION,
+  PARTICIPATION_LABELS,
+  PLATFORM_LABELS,
+  PLATFORMS,
+  PROFILE_URL_MAX,
+  PUBLISHING_FREQUENCIES,
+  REQUIRES_CREATOR_ANSWERS,
+  SHOWS_CREATOR_QUESTIONS,
+  countryOptions,
+  foldMotivation,
+  motivationOk,
+  normaliseProfileUrl,
+} from './application'
 
-// The unified waitlist form. Rendered only when readWaitlistConfig() returns a
-// configuration, which needs the approved privacy notice (docs/WAITLIST.md).
-// Required: email, 18+ and waitlist consent. Everything else is optional.
-// There is no marketing consent option until email addresses can be verified
-// (docs/WAITLIST.md); the server refuses to store one either way.
-
-export const INTERESTS: Array<[string, string]> = [
-  ['reach_followers', 'Reaching the people who follow me'],
-  ['closer_community', 'Building a closer community'],
-  ['support_creators', 'Supporting creators I care about'],
-  ['discover_creators', 'Discovering new creators'],
-  ['sustainable_income', 'Earning more sustainably from my work'],
-  ['shape_platform', 'Helping shape a new social network'],
-]
-export const PLATFORMS: Array<[string, string]> = [
-  ['youtube', 'YouTube'],
-  ['tiktok', 'TikTok'],
-  ['instagram', 'Instagram'],
-  ['twitch', 'Twitch'],
-  ['x', 'X'],
-  ['facebook', 'Facebook'],
-  ['podcast', 'Podcast'],
-  ['newsletter', 'Newsletter or blog'],
-  ['other', 'Other'],
-]
-export const AUDIENCE: Array<[string, string]> = [
-  ['under_1k', 'Under 1,000'],
-  ['1k_10k', '1,000 to 10,000'],
-  ['10k_100k', '10,000 to 100,000'],
-  ['over_100k', 'Over 100,000'],
-]
+// The pilot waitlist application (SP-PRODUCT-005A, founder decisions of Dec 18, 2026). Rendered only when
+// readWaitlistConfig() returns a configuration, which needs the approved privacy notice (docs/WAITLIST.md).
+//
+// Mobile first, one column, progressive disclosure: the creator questions appear only for someone creating,
+// both creating and supporting, or exploring becoming a creator (required for the first two, optional for
+// exploring), and disappear (with their answers) if the choice changes. Required: email, country (chosen by the
+// person, never guessed), how they see themselves using Splitpost, at least one content interest, a short
+// motivation, feedback willingness, 18+ and consent. Optional: how they heard about Splitpost.
+//
+// The answers are for recruiting the pilot only: everyone who joins gets the same membership. There is no
+// marketing consent option; the server refuses to store one either way.
 
 type Outcome = 'idle' | 'sending' | 'ok' | 'closed' | 'rate_limited' | 'verification_failed' | 'notice_changed' | 'invalid' | 'error'
 
@@ -49,7 +55,10 @@ const MESSAGES: Partial<Record<Outcome, string>> = {
   error: 'Something went wrong. Please try again.',
 }
 
-type Errors = Partial<Record<'email' | 'age' | 'consent' | 'check', string>>
+type ErrorKey =
+  | 'email' | 'country' | 'participation' | 'platform' | 'audience' | 'frequency' | 'link' | 'interests' | 'motivation' | 'feedback'
+  | 'age' | 'consent' | 'check'
+type Errors = Partial<Record<ErrorKey, string>>
 
 export function WaitlistForm({
   config,
@@ -66,11 +75,16 @@ export function WaitlistForm({
   onSuccess?: () => void
 }) {
   const [email, setEmail] = useState('')
-  const [interests, setInterests] = useState<string[]>([])
-  const [introduced, setIntroduced] = useState<'' | 'yes' | 'no'>('')
-  const [shares, setShares] = useState<'' | 'yes' | 'not_yet'>('')
+  const [country, setCountry] = useState('')
+  const [participation, setParticipation] = useState('')
   const [platform, setPlatform] = useState('')
   const [audience, setAudience] = useState('')
+  const [frequency, setFrequency] = useState('')
+  const [link, setLink] = useState('')
+  const [interests, setInterests] = useState<string[]>([])
+  const [motivation, setMotivation] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const [heardVia, setHeardVia] = useState('')
   const [website, setWebsite] = useState('')
   const [age, setAge] = useState(false)
   const [consent, setConsent] = useState(false)
@@ -79,6 +93,11 @@ export function WaitlistForm({
   const [outcome, setOutcome] = useState<Outcome>('idle')
   const box = useRef<HTMLDivElement>(null)
   const widget = useRef<TurnstileWidget | null>(null)
+  const countries = useMemo(() => countryOptions(), [])
+
+  const showsCreator = SHOWS_CREATOR_QUESTIONS.includes(participation)
+  const needsCreator = REQUIRES_CREATOR_ANSWERS.includes(participation)
+  const motivationLength = [...foldMotivation(motivation)].length
 
   useEffect(() => {
     let cancelled = false
@@ -98,6 +117,16 @@ export function WaitlistForm({
   function validate(): Errors {
     const e: Errors = {}
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) e.email = 'Please enter a valid email address.'
+    if (!country) e.country = 'Please choose your country.'
+    if (!participation) e.participation = 'Please choose how you see yourself using Splitpost.'
+    if (needsCreator && !platform) e.platform = 'Please choose your primary platform.'
+    if (needsCreator && !audience) e.audience = 'Please choose your audience size.'
+    if (needsCreator && !frequency) e.frequency = 'Please choose how often you publish.'
+    if (showsCreator && link.trim() && !normaliseProfileUrl(link)) e.link = 'Please enter a full https:// link to your public profile, or leave it empty.'
+    if (!interests.length) e.interests = 'Please choose at least one.'
+    if (!foldMotivation(motivation)) e.motivation = 'Please tell us in a sentence or two.'
+    else if (!motivationOk(motivation)) e.motivation = `Please keep it to ${MOTIVATION_MAX} characters of plain text (no < or >).`
+    if (!feedback) e.feedback = 'Please choose an answer.'
     if (!age) e.age = "Please confirm you're 18 or older."
     if (!consent) e.consent = 'Please agree so we can contact you about the pilot.'
     if (!token) e.check = 'Please complete the check below.'
@@ -108,23 +137,31 @@ export function WaitlistForm({
     ev.preventDefault()
     const e = validate()
     setErrors(e)
-    if (Object.keys(e).length) return
+    if (Object.keys(e).length) {
+      // Take keyboard and screen reader users to the first question that needs attention.
+      // After React has marked them (aria-invalid) on the next render.
+      setTimeout(() => document.querySelector<HTMLElement>('[data-waitlist-form] [aria-invalid="true"]')?.focus(), 0)
+      return
+    }
     setOutcome('sending')
     const { source, creatorRef } = readAcquisition(search)
-    // One Splitpost, one account: everyone can create and support, so nobody
-    // is asked to pick a side, and everyone sees the same questions.
-    const yes = shares === 'yes'
     const body = {
       email: email.trim(),
-      interests,
-      sharesContent: shares || null,
-      platform: yes && platform ? platform : null,
-      audienceBand: yes && audience ? audience : null,
+      country,
+      participation,
+      contentInterests: CONTENT_INTERESTS.filter((c) => interests.includes(c)),
+      motivation: foldMotivation(motivation),
+      feedbackWilling: feedback,
+      // Creator answers only while the creator questions are shown.
+      platform: showsCreator && platform ? platform : null,
+      audienceSize: showsCreator && audience ? audience : null,
+      publishingFrequency: showsCreator && frequency ? frequency : null,
+      creatorProfileUrl: showsCreator && link.trim() ? normaliseProfileUrl(link) : null,
+      heardVia: heardVia || null,
       source,
       ageConfirmed: age,
       waitlistConsent: consent,
       noticeVersion: config.noticeVersion,
-      introducedByCreator: introduced === '' ? null : introduced === 'yes',
       creatorRef,
       turnstileToken: token,
       website,
@@ -159,15 +196,72 @@ export function WaitlistForm({
   if (outcome === 'ok') return onSuccess ? null : <JoinSuccess />
 
   const field = 'mt-1.5 block w-full rounded-2xl border border-ink-200 bg-white px-4 py-3 text-base text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200'
-  const err = (id: keyof Errors) =>
+  const err = (id: ErrorKey) =>
     errors[id] ? (
       <p id={`wl-${id}-error`} className="mt-1.5 text-sm font-medium text-red-700">
         {errors[id]}
       </p>
     ) : null
+  const describedBy = (id: ErrorKey, help?: string) => [errors[id] ? `wl-${id}-error` : null, help ?? null].filter(Boolean).join(' ') || undefined
+  const optional = <span className="font-normal text-ink-500">Optional</span>
+  const pill = (on: boolean) =>
+    clsx(
+      'flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] ring-1 focus-within:ring-2 focus-within:ring-brand-500',
+      on ? 'bg-brand-50 font-semibold text-ink-900 ring-brand-500' : 'bg-paper text-ink-700 ring-ink-200',
+    )
+  const chip = (on: boolean) =>
+    clsx(
+      'cursor-pointer rounded-full px-3.5 py-2 text-sm ring-1 focus-within:ring-2 focus-within:ring-brand-500',
+      on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-paper text-ink-700 ring-ink-200',
+    )
+  const select = (id: string, label: ReactNode, value: string, set: (v: string) => void, options: Array<[string, string]>, errKey?: ErrorKey, helpText?: string) => {
+    const help = helpText ? `${id}-help` : undefined
+    return (
+      <div>
+        <label htmlFor={id} className="font-semibold text-ink-900">
+          {label}
+        </label>
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          aria-invalid={errKey ? !!errors[errKey] : undefined}
+          aria-describedby={errKey ? describedBy(errKey, help) : help}
+          className={field}
+        >
+          <option value="">Choose one</option>
+          {options.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+        {helpText && (
+          <p id={help} className="mt-1.5 text-sm text-ink-500">
+            {helpText}
+          </p>
+        )}
+        {errKey ? err(errKey) : null}
+      </div>
+    )
+  }
 
   return (
-    <form data-testid="waitlist-form" noValidate onSubmit={submit} className="mt-8 space-y-6 rounded-3xl bg-white p-5 ring-1 ring-ink-100 sm:p-7">
+    <form
+      data-testid="waitlist-form"
+      data-waitlist-form
+      noValidate
+      onSubmit={submit}
+      aria-labelledby="wl-form-title"
+      className="mt-8 space-y-7 rounded-3xl bg-white p-5 ring-1 ring-ink-100 sm:p-7"
+    >
+      <div>
+        <h2 id="wl-form-title" className="font-display text-2xl font-bold leading-tight text-ink-900">
+          {FORM_HEADLINE}
+        </h2>
+        <p className="mt-1.5 text-ink-600">{FORM_SUBLINE}</p>
+      </div>
+
       <div>
         <label htmlFor="wl-email" className="font-semibold text-ink-900">
           Email address
@@ -180,7 +274,7 @@ export function WaitlistForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={!!errors.email}
-          aria-describedby={errors.email ? 'wl-email-error' : 'wl-email-help'}
+          aria-describedby={describedBy('email', 'wl-email-help')}
           className={field}
         />
         <p id="wl-email-help" className="mt-1.5 text-sm text-ink-500">
@@ -189,96 +283,132 @@ export function WaitlistForm({
         {err('email')}
       </div>
 
-      <fieldset>
-        <legend className="font-semibold text-ink-900">
-          What interests you most about Splitpost? <span className="font-normal text-ink-500">Optional, choose any</span>
-        </legend>
+      {select('wl-country', 'Country', country, setCountry, countries, 'country', 'Where you live. You choose it; we never work it out from your connection.')}
+
+      <fieldset data-testid="waitlist-participation" aria-describedby={describedBy('participation')}>
+        <legend className="font-semibold text-ink-900">How do you see yourself using Splitpost?</legend>
+        <div className="mt-2 grid gap-2">
+          {PARTICIPATION.map((value) => (
+            <label key={value} className={pill(participation === value)}>
+              <input
+                type="radio"
+                name="wl-participation"
+                value={value}
+                className="h-4 w-4 shrink-0 accent-brand-600"
+                checked={participation === value}
+                aria-invalid={!!errors.participation}
+                onChange={() => setParticipation(value)}
+              />
+              {PARTICIPATION_LABELS[value]}
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-ink-500">This helps us plan the pilot. Everyone who joins gets the same Splitpost.</p>
+        {err('participation')}
+      </fieldset>
+
+      {showsCreator && (
+        <fieldset data-testid="waitlist-creator" className="space-y-4 rounded-2xl bg-paper p-4 ring-1 ring-ink-100">
+          <legend className="sr-only">About what you create</legend>
+          <p className="text-sm font-semibold text-ink-800">
+            About what you create{needsCreator ? '' : ' (optional)'}
+          </p>
+          {select('wl-platform', needsCreator ? 'Primary platform' : <>Primary platform {optional}</>, platform, setPlatform,
+            PLATFORMS.map((v) => [v, PLATFORM_LABELS[v]]), 'platform')}
+          {select('wl-audience', needsCreator ? 'Audience size' : <>Audience size {optional}</>, audience, setAudience,
+            AUDIENCE_SIZES.map((v) => [v, AUDIENCE_LABELS[v]]), 'audience')}
+          {select('wl-frequency', needsCreator ? 'How often do you publish?' : <>How often do you publish? {optional}</>, frequency, setFrequency,
+            PUBLISHING_FREQUENCIES.map((v) => [v, FREQUENCY_LABELS[v]]), 'frequency')}
+          <div>
+            <label htmlFor="wl-link" className="font-semibold text-ink-900">
+              Public profile link {optional}
+            </label>
+            <input
+              id="wl-link"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder="https://"
+              maxLength={PROFILE_URL_MAX}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              aria-invalid={!!errors.link}
+              aria-describedby={describedBy('link', 'wl-link-help')}
+              className={field}
+            />
+            <p id="wl-link-help" className="mt-1.5 text-sm text-ink-500">
+              Only if you'd like us to see your work. We only look at it when choosing the pilot creators.
+            </p>
+            {err('link')}
+          </div>
+        </fieldset>
+      )}
+
+      <fieldset aria-describedby={describedBy('interests', 'wl-interests-help')}>
+        <legend className="font-semibold text-ink-900">What content interests you most?</legend>
+        <p id="wl-interests-help" className="mt-1 text-sm text-ink-500">
+          Choose at least one.
+        </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          {INTERESTS.map(([value, label]) => {
+          {CONTENT_INTERESTS.map((value) => {
             const on = interests.includes(value)
             return (
-              <label key={value} className={clsx('cursor-pointer rounded-full px-3.5 py-2 text-sm ring-1', on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-paper text-ink-700 ring-ink-200')}>
+              <label key={value} className={chip(on)}>
                 <input
                   type="checkbox"
                   className="sr-only"
                   checked={on}
+                  aria-invalid={!!errors.interests}
                   onChange={() => setInterests((xs) => (on ? xs.filter((x) => x !== value) : [...xs, value]))}
                 />
-                {label}
+                {INTEREST_LABELS[value]}
               </label>
             )
           })}
         </div>
+        {err('interests')}
       </fieldset>
 
-      <fieldset data-testid="waitlist-sharing">
-        <legend className="font-semibold text-ink-900">
-          Do you share your own content anywhere today? <span className="font-normal text-ink-500">Optional</span>
-        </legend>
+      <div>
+        <label htmlFor="wl-motivation" className="font-semibold text-ink-900">
+          Why would you like to join the pilot?
+        </label>
+        <textarea
+          id="wl-motivation"
+          rows={3}
+          value={motivation}
+          onChange={(e) => setMotivation(e.target.value)}
+          aria-invalid={!!errors.motivation}
+          aria-describedby={describedBy('motivation', 'wl-motivation-count')}
+          className={field}
+        />
+        <p id="wl-motivation-count" className={clsx('mt-1.5 text-sm', motivationLength > MOTIVATION_MAX ? 'font-semibold text-red-700' : 'text-ink-500')}>
+          {motivationLength} of {MOTIVATION_MAX} characters
+        </p>
+        {err('motivation')}
+      </div>
+
+      <fieldset data-testid="waitlist-feedback" aria-describedby={describedBy('feedback')}>
+        <legend className="font-semibold text-ink-900">Would you be willing to share feedback during the pilot?</legend>
         <div className="mt-2 flex gap-2">
-          {(
-            [
-              ['yes', 'Yes'],
-              ['not_yet', 'Not yet'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className={clsx('cursor-pointer rounded-full px-4 py-2 text-sm ring-1', shares === value ? 'bg-brand-600 text-white ring-brand-600' : 'bg-paper text-ink-700 ring-ink-200')}>
-              <input type="radio" name="wl-shares" className="sr-only" checked={shares === value} onChange={() => setShares(value)} />
-              {label}
+          {FEEDBACK.map((value) => (
+            <label key={value} className={chip(feedback === value)}>
+              <input
+                type="radio"
+                name="wl-feedback"
+                className="sr-only"
+                checked={feedback === value}
+                aria-invalid={!!errors.feedback}
+                onChange={() => setFeedback(value)}
+              />
+              {FEEDBACK_LABELS[value]}
             </label>
           ))}
         </div>
-        {shares === 'yes' && (
-          <div data-testid="waitlist-sharing-details" className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="wl-platform" className="text-sm font-semibold text-ink-800">
-                Where? <span className="font-normal text-ink-500">Optional</span>
-              </label>
-              <select id="wl-platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className={field}>
-                <option value="">Choose one</option>
-                {PLATFORMS.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="wl-audience" className="text-sm font-semibold text-ink-800">
-                Roughly how many followers? <span className="font-normal text-ink-500">Optional</span>
-              </label>
-              <select id="wl-audience" value={audience} onChange={(e) => setAudience(e.target.value)} className={field}>
-                <option value="">Choose one</option>
-                {AUDIENCE.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
+        {err('feedback')}
       </fieldset>
 
-      <fieldset data-testid="waitlist-introduced">
-        <legend className="font-semibold text-ink-900">
-          Did a creator introduce you to Splitpost? <span className="font-normal text-ink-500">Optional</span>
-        </legend>
-        <div className="mt-2 flex gap-2">
-          {(
-            [
-              ['yes', 'Yes'],
-              ['no', 'No'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className={clsx('cursor-pointer rounded-full px-4 py-2 text-sm ring-1', introduced === value ? 'bg-brand-600 text-white ring-brand-600' : 'bg-paper text-ink-700 ring-ink-200')}>
-              <input type="radio" name="wl-introduced" className="sr-only" checked={introduced === value} onChange={() => setIntroduced(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
-        <p className="mt-2 text-sm text-ink-500">Only to learn how people find us. It names nobody and doesn't follow anyone.</p>
-      </fieldset>
+      {select('wl-heard', <>How did you hear about Splitpost? {optional}</>, heardVia, setHeardVia, HEARD_VIA.map((v) => [v, HEARD_VIA_LABELS[v]]))}
 
       {/* Honeypot: hidden from people and screen readers; bots fill it in. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -288,12 +418,26 @@ export function WaitlistForm({
 
       <div className="space-y-3">
         <label className="flex gap-3 text-ink-700">
-          <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} aria-invalid={!!errors.age} className="mt-1 h-5 w-5 shrink-0 accent-brand-600" />
+          <input
+            type="checkbox"
+            checked={age}
+            onChange={(e) => setAge(e.target.checked)}
+            aria-invalid={!!errors.age}
+            aria-describedby={describedBy('age')}
+            className="mt-1 h-5 w-5 shrink-0 accent-brand-600"
+          />
           <span>I'm 18 or older.</span>
         </label>
         {err('age')}
         <label className="flex gap-3 text-ink-700">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} aria-invalid={!!errors.consent} className="mt-1 h-5 w-5 shrink-0 accent-brand-600" />
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            aria-invalid={!!errors.consent}
+            aria-describedby={describedBy('consent')}
+            className="mt-1 h-5 w-5 shrink-0 accent-brand-600"
+          />
           <span>
             I agree that Splitpost can store these details and email me about the pilot, as described in the{' '}
             <a href={config.noticeUrl} className="font-semibold text-brand-700 underline underline-offset-2">

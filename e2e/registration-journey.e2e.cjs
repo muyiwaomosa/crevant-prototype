@@ -127,7 +127,8 @@ async function walkWelcomeScreens(page, username) {
   await globalThis.welcomeScreens?.pause(page)
   const region = page.locator('[data-testid="welcome-screens"][data-first-run="true"]')
   await region.waitFor({ timeout: 15000 })
-  const headline = () => region.getByRole('heading', { level: 1 }).innerText()
+  // The text itself (what a screen reader says), not the displayed case: the v8 look shows these headlines in capitals.
+  const headline = async () => ((await region.getByRole('heading', { level: 1 }).textContent()) ?? '').replace(/\s+/g, ' ').trim()
   const said = () => region.getByTestId('welcome-announcement').innerText()
   const seen = [await headline()]
   {

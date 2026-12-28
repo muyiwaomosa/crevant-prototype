@@ -455,6 +455,19 @@ test('bundle matrix, once the member project is configured', () => {
   }
 })
 
+test('bundle, Production: refused when it carries a Staging review policy text; a Preview may carry one', () => {
+  const memberHost = `${MEMBER_REF}.supabase.co`
+  const js = (body) => ({ 'index.html': HTML, 'assets/index.js': body })
+  const review = '"> **Interim Early Access Policy.**\\n\\nVersion: 1.5-review | Effective date: December 20, 2026"'
+  const path = '"/docs/policies/interim-1.0/review/MEMBER-PRIVACY-NOTICE-1.5-review.md"'
+  assert.ok(checkMemberAppBundle(js(`"https://${memberHost}" ${review}`), WITH_MEMBER, 'production').some((p) => /Staging review policy version, in a Production build/.test(p)))
+  assert.ok(checkMemberAppBundle(js(`"https://${memberHost}" ${path}`), WITH_MEMBER, 'production').some((p) => /Staging review policy text .*, in a Production build/.test(p)))
+  // A published version is fine in Production.
+  assert.deepEqual(checkMemberAppBundle(js(`"https://${memberHost}" "Version: 1.4-interim | Effective date: December 17, 2026"`), WITH_MEMBER, 'production'), [])
+  // Staging (Previews) may carry review texts; the app offers one only while the staging database requires it.
+  assert.deepEqual(checkMemberAppBundle(js(`"https://${stagingHost}" ${review} ${path}`), WITH_MEMBER, 'preview'), [])
+})
+
 test('bundle: refused when the project list itself is broken', () => {
   assert.ok(checkMemberAppBundle({ 'a.js': stagingHost }, { staging: null, production: REFS.production }).length > 0)
   assert.ok(checkMemberAppBundle({ 'a.js': stagingHost }, { staging: REFS.staging, production: REFS.staging }).length > 0)

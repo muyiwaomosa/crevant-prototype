@@ -419,7 +419,7 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
               aria-valuemax={100}
               aria-valuenow={Math.floor(pct)}
               aria-valuetext={`${fmt(v.qualifyingScore)} of ${fmt(v.target)}`}
-              className="h-2 overflow-hidden rounded-full bg-paper/20"
+              className="h-2 overflow-hidden rounded-full bg-on-header/20"
             >
               <div className="h-full rounded-full bg-sp-accent" style={{ width: `${pct}%` }} />
             </div>

@@ -1,14 +1,15 @@
 import { setVideoSound, videoSoundOn } from './videoAutoplay'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MessageSquareQuote, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, cardClass, useToast } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
-import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
+import { clearSessionCaches, registerSessionCache } from './sessionCaches'
+import { formatCompact, formatNumber } from '../lib/format'
+import { AppApiError, LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
@@ -32,26 +33,47 @@ import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { useUx13Discover } from './discover13'
+import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
-import { RepostMuteButton, SupportButton } from './relationships'
-import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
-import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, knownReaction, preloadReactions, useForgetReaction, useReactionsKnown, useTakeOriginal } from './reactions'
+import { RepostMuteButton } from './relationships'
+import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
+import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, usePostReactions, useTakeOriginal } from './reactions'
+import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
-import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
+import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
+import { canReactWithVideo, defaultReactionHow, isReactionHow, reactionPath, reactionWays } from './reactionChooser'
+import { ReactionFlow } from './reactionFlow'
+import { V8BackBar } from './v8/otherShared'
+import { V8Appearance } from './v8/otherSettings'
+import { ConversationSection, useConversationsOn } from './conversations'
+import { commentText } from './commentPhotos'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
-import { ProfileGrid } from './profileGrid'
+import { ProfileGrid, tileLabel } from './profileGrid'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
-import { useDesignV2On } from './designV2'
-import { CliqueCapsule, HomeTitle, ReactionsRail } from './designV2Home'
-import { foldReactions } from './reactionRail'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { ReactionsRail, type ReactionGroup } from './designV3'
+import { V8HomeClique } from './v8/HomeClique'
+import { V8HomeTrending } from './v8/HomeTrending'
+import { HomeCardsProvider } from './v8/homeShared'
+import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useIsFoldedSet, useReportFoldList } from './v8/homeFold'
+import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
+import './v8/home.css'
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
-import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
-import { CliqueStrip } from './ux13Layout'
+import { BackButton, NavBack, canGoBackInApp, useBack, useListCacheKey, useUx13 } from './navigation'
+import { CliqueStrip, latestPostTime } from './ux13Layout'
+import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
+import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
+// v8 redesign (design_v3 only): the Profile screens (bucket profile-create).
+import { V8Masonry, V8PostsAndReactions, V8ProfileFoot, V8ProfileHeader, V8ReactionRows, V8ReactionsFilter, V8Stories } from './v8/profileV8'
+import { useStoryPostIds } from './postExtras'
+import { usePosterBackfill } from './posterBackfill'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -95,6 +117,13 @@ function pageOf(posts: Post[]): Post[] {
   return posts.some((p) => p.suggestion) ? posts.filter((p) => !p.suggestion) : posts
 }
 
+/** The list's items with `insert` placed after the first `at` of them (or at the end of a shorter list). */
+function withInsert(items: ReactNode[], insert: { at: number; node: ReactNode } | undefined): ReactNode[] {
+  if (!insert || items.length === 0) return items
+  const at = Math.min(Math.max(0, insert.at), items.length)
+  return [...items.slice(0, at), insert.node, ...items.slice(at)]
+}
+
 /** Posts with "Show older posts", newest first. */
 function PostList({
   posts,
@@ -106,7 +135,8 @@ function PostList({
   sharer,
   skip,
   onFollowed,
-  standIn,
+  reactionGroups,
+  insert,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -128,8 +158,13 @@ function PostList({
   sharer?: string
   /** SP-UX-002 v1.3 S5, Home only: after following a suggested post's creator. */
   onFollowed?: () => void
-  /** Design v6, Home only: what stands in a post's place (a rail of reactions at its newest take), or null. */
-  standIn?: (p: Post) => ReactNode
+  /**
+   * Premium redesign (design_v3), Home only: reactions to one original gathered into a rail, shown where the first of
+   * them would have been; the others are not repeated as cards (paging still counts them).
+   */
+  reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
+  /** v8 Home (design_v3): something placed between the cards, after the first `at` of them (the Trending carousel). */
+  insert?: { at: number; node: ReactNode }
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -143,6 +178,13 @@ function PostList({
   const merged = mergeFeed(all, resurfaced ?? [], hide, done)
   const kept = skip ? merged.filter((p) => !skip(p)) : merged
   const shown = fewer.size === 0 ? kept : kept.filter((p) => !(p.suggestion?.topic && fewer.has(p.suggestion.topic)))
+  // v8.1 Home (design_v3): reactions whose original is also in the feed fold into its strip (v8/homeFold.tsx); off, or
+  // anywhere but Home, nothing is reported and every item renders as before.
+  const foldOn = useFoldOn()
+  useReportFoldList('list', foldOn ? shown : NO_POSTS)
+  const foldedSet = useIsFoldedSet()
+  // The insert (the Trending carousel) still lands after the same number of VISIBLE cards.
+  const insertAt = insert && foldOn ? visibleIndex(shown, insert.at, foldedSet) : insert?.at
   useEffect(() => {
     setOlder([])
     setDone(pageOf(posts).length < 20)
@@ -170,46 +212,11 @@ function PostList({
   }
 
   return (
-    <div className={standIn ? 'space-y-4' : 'space-y-3'}>
-      {shown.map((p) => {
-        const instead = standIn?.(p)
-        if (instead) return instead
-        const item = (
-            <PostItem
-              key={p.id}
-              post={p}
-              onDeleted={(id) => {
-                setOlder((o) => o.filter((x) => x.id !== id))
-                onDeleted?.(id)
-              }}
-              onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
-              onFollowed={p.suggestion ? onFollowed : undefined}
-            />
-          )
-          if (p.suggestion?.divider)
-            return (
-              <div key={p.id} data-testid="suggestions-divider-group">
-                <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
-                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-                  <span>{p.suggestion.divider}</span>
-                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-                </p>
-                {item}
-              </div>
-            )
-          if (!sharedAt || !p.activityAt) return item
-          return (
-            <div key={p.id} data-testid="shared-item">
-              <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
-                <Repeat2 className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {sharer ?? 'You'} reposted this · <When iso={p.activityAt} />
-                </span>
-              </p>
-              {item}
-            </div>
-          )
-      })}
+    <div className="space-y-3">
+      {withInsert(shown.map((p) => {
+        if (foldOn) return <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate>
+        return listItem(p)
+      }), insert && insertAt !== undefined ? { at: insertAt, node: insert.node } : undefined)}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
@@ -220,6 +227,59 @@ function PostList({
       )}
     </div>
   )
+
+  function listItem(p: Post) {
+    const rail = reactionGroups?.at.get(p.id)
+    if (rail) return <ReactionsRail key={`rail-${p.id}`} group={rail} />
+    if (reactionGroups?.grouped.has(p.id)) return null
+    const item = (
+        <PostItem
+          key={p.id}
+          post={p}
+          onDeleted={(id) => {
+            setOlder((o) => o.filter((x) => x.id !== id))
+            onDeleted?.(id)
+          }}
+          onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
+          onFollowed={p.suggestion ? onFollowed : undefined}
+        />
+      )
+      if (p.suggestion?.divider)
+        return (
+          <div key={p.id} data-testid="suggestions-divider-group">
+            <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+              <span>{p.suggestion.divider}</span>
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+            </p>
+            {item}
+          </div>
+        )
+      if (!sharedAt || !p.activityAt) return item
+      return (
+        <div key={p.id} data-testid="shared-item">
+          <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
+            <Repeat2 className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {sharer ?? 'You'} reposted this · <When iso={p.activityAt} />
+            </span>
+          </p>
+          {item}
+        </div>
+      )
+  }
+}
+
+const NO_POSTS: Post[] = []
+
+/** Where to place something after `at` visible items, when some items of the list are folded away (v8.1 Home). */
+export function visibleIndex(items: readonly Post[], at: number, folded: ReadonlySet<string>): number {
+  let seen = 0
+  for (let i = 0; i < items.length; i++) {
+    if (seen >= at) return i
+    if (!folded.has(items[i].id)) seen++
+  }
+  return items.length
 }
 
 // ---------------------------------------------------------------------------
@@ -230,15 +290,21 @@ function PostList({
 
 export function FeedPage() {
   const v2 = useDesignV2On()
+  // v8 redesign (design_v3): Your Clique (CliqueRow: circles that fold into a capsule), then the feed as colour blocks
+  // with the Trending carousel after the second card (v8/). Off: exactly as before.
   return (
-    // SP-PRODUCT-004 design v6 (design_v2): 16px from the edges on phones, where the column gives 12.
-    <div className={v2 ? 'px-1 desk:px-0' : 'contents'}>
+    <>
       {/* Approved design (V1): Home opens on content. The logo is in the
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
-      {v2 ? <HomeTitle /> : <h1 className="sr-only">Home</h1>}
-      {/* Design v6: the date and Today, then Your Clique; the points are in the header (HeaderPoints). */}
+      {/* v8 redesign (design_v3): Home opens on Your Clique (no "Today" title); the heading stays for screen readers. */}
+      <h1 className="sr-only">Home</h1>
+      {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
+      {/* v8.2 (design_v3): no Reactions rail on Home (founder, Dec 2026: "looks out of place"; it moves to Discover).
+          Each post's reactions strip and the folding stay. */}
+      {/* SP-PRODUCT-006A (Signature): with design_v2 the Connection Points live in the header (HeaderPoints, a link to
+          My Split, where the "Simulated, not money" disclosure is), so Home has no separate points card. */}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
       <WelcomeBackLine />
       <GovernanceBanner />
@@ -250,7 +316,7 @@ export function FeedPage() {
       {!v2 && <ConnectionScoreChip />}
       <HomeOnboarding />
       <HomeFeed withAd />
-    </div>
+    </>
   )
 }
 
@@ -277,10 +343,6 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // UX-43's safeguard stays: unless home_own_posts is on, a server row of the member's own is dropped here too.
   const ownOn = useFeaturesState()?.homeOwnPosts === true
   const fromServer = (rows: Post[]) => (ownOn ? rows : rows.filter((p) => !p.isMine))
-  // Design v6 (design_v2): several Clique takes on one post show as one rail (reactionRail.ts).
-  const v2 = useDesignV2On()
-  const reactionsKnown = useReactionsKnown()
-  const folding = v2 && reactionsKnown
   const page = useLoad(async () => {
     const answer = await api.homeFeed(undefined, 'all')
     const posts = answer && fromServer(answer)
@@ -295,13 +357,12 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
     const pending = memberId ? recentPublished(memberId, since) : []
     const own = (await Promise.all(pending.map((id) => api.post(id).catch(() => null)))).filter((p): p is Post => !!p && p.isMine)
     const ownIds = own.map((p) => p.id)
-    if (posts && folding) await preloadReactions(api, posts.map((p) => p.id))
     if (posts) return { posts: withOwnRecent(posts, own), home: true, resurfaced: null, ownIds }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below),
     // except the member's own posts just confirmed in this tab, the same as above.
     return { posts: withOwnRecent(older, own), home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId), ownIds }
-  }, [api, memberId, ownOn, folding], { cacheKey: homeKey })
+  }, [api, memberId, ownOn], { cacheKey: homeKey })
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -313,12 +374,8 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const justPublished = new Set(page.data?.ownIds ?? [])
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId && !justPublished.has(p.id) : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(async () => {
-    const first = await api.homePriority()
-    if (first && folding) await preloadReactions(api, first.map((p) => p.id))
-    return first
-  }, [api, folding], { cacheKey: useListCacheKey('home:priority') })
-  // SP-PRODUCT-004: opened from Create (or "View your take in Home"): bring the new post into view once it is there.
+  const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
+  // SP-PRODUCT-004: opened from Create (or "View your reaction in Home"): bring the new post into view once it is there.
   const location = useLocation()
   const newPost = (location.state as { newPost?: string } | null)?.newPost
   const shown = !!newPost && !!page.data?.posts.some((p) => p.id === newPost)
@@ -335,16 +392,27 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
-  // Settled when a list arrives, from what is known by then, so nothing regroups under the member while they read.
-  const feedRows = feed.data
-  const { rails, folded } = useMemo(
-    () => (folding ? foldReactions([...(group.data ?? []), ...(feedRows ?? [])], (id) => knownReaction(api, id)) : foldReactions([], () => null)),
-    [api, folding, group.data, feedRows],
-  )
-  const railFor = (p: Post) => {
-    const rail = rails.get(p.id)
-    return rail ? <ReactionsRail key={`rail-${rail.original.id}`} rail={rail} /> : null
-  }
+  // v8 redesign (design_v3): an original's reactions open from the strip under it (v8/HomeReactions.tsx); nothing is
+  // gathered into the old per-original rail. The Trending carousel (v8.2) sits after the second card.
+  // v8.1: reactions whose original is also in the feed fold into that original's strip (v8/homeFold.tsx). So that none
+  // flashes up as a card and folds away, the first page waits for the cards' own batched reactions read (the same read
+  // the cards make, nothing extra), at most HOLD_MS, showing the loading shapes meanwhile.
+  const v3 = useDesignV3On()
+  const reactionGroups = null
+  const firstIds = v3 ? [...(group.data ?? []), ...(visible ?? [])].map((p) => p.id) : []
+  const firstKnown = usePostReactions(firstIds, v3 && !!feed.data).settled
+  const [waited, setWaited] = useState(false)
+  const waiting = v3 && !!feed.data && !firstKnown && !waited
+  useEffect(() => {
+    if (!waiting) return
+    const t = setTimeout(() => setWaited(true), HOLD_MS)
+    return () => clearTimeout(t)
+  }, [waiting])
+  const holding = waiting
+  const cliqueCards = group.data?.length ?? 0
+  // v8.2: the Trending carousel takes the slot the Top reactions rail had (after the second card); the rail moves to
+  // Discover (founder: the reactions on Home "look out of place").
+  const top = v3 ? <V8HomeTrending key="v8-home-trending" /> : null
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -374,11 +442,15 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           />
         </Card>
       )}
-      {feed.loading && !feed.data && (
-        <div className="space-y-3">
-          <SkeletonCard label="Loading your feed…" />
-          <SkeletonCard media={false} label="Loading your feed…" />
-        </div>
+      {((feed.loading && !feed.data) || holding) && (
+        v3 ? (
+          <V8FeedSkeleton />
+        ) : (
+          <div className="space-y-3">
+            <SkeletonCard label="Loading your feed…" />
+            <SkeletonCard media={false} label="Loading your feed…" />
+          </div>
+        )
       )}
       {feed.error !== null && <ErrorNote error={feed.error} />}
       {visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
@@ -412,16 +484,12 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className={v2 ? 'pt-1' : '-mx-1 pt-2 desk:mx-0'} data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
+      <HomeCardsProvider on={v3}>
+      <ReactionFoldProvider on={v3}>
+      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data && !holding ? 'true' : 'false'} data-design={v3 ? 'v3' : undefined} hidden={holding || undefined}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
-      {group.data && group.data.length > 0 && (
-        <div className={v2 ? 'mb-4 space-y-4' : 'mb-3 space-y-3'} data-testid="clique-first-group">
-          {group.data.filter((p) => !folded.has(p.id)).map((p) => railFor(p) ?? (
-            <PostItem key={p.id} post={p} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />
-          ))}
-        </div>
-      )}
+      {group.data && group.data.length > 0 && <CliqueFirstGroup posts={group.data} top={top} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
       {/* SP-UX-002 v1.3 S5: one line when Home starts filling with labelled suggestions (few or no follows). */}
@@ -442,10 +510,11 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         <PostList
           posts={feed.data}
           onFollowed={() => void feed.reload()}
-          hide={folded.size > 0 ? new Set([...groupIds, ...folded]) : groupIds}
-          standIn={v2 ? railFor : undefined}
+          hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
+          reactionGroups={reactionGroups}
+          insert={top && cliqueCards < 2 ? { at: 2 - cliqueCards, node: top } : undefined}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
@@ -454,7 +523,33 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         />
       )}
       </div>
+      </ReactionFoldProvider>
+      </HomeCardsProvider>
     </>
+  )
+}
+
+/** Unseen posts from the member's Clique, first, with no label (and the Trending carousel after the second). */
+function CliqueFirstGroup({ posts, top, onDeleted }: { posts: Post[]; top: ReactNode; onDeleted: (id: string) => void }) {
+  // v8.1 Home (design_v3): a reaction here folds into its original's strip too, when the original is in the feed.
+  const foldOn = useFoldOn()
+  useReportFoldList('clique-first', foldOn ? posts : NO_POSTS)
+  const folded = useIsFoldedSet()
+  const topAt = foldOn ? visibleIndex(posts, 2, folded) - 1 : 1
+  return (
+    <div className="mb-3 space-y-3" data-testid="clique-first-group">
+      {posts.map((p, i) => {
+        const card = <PostItem key={p.id} post={p} onDeleted={onDeleted} />
+        const item = foldOn ? (
+          <FoldGate key={p.id} id={p.id}>
+            {card}
+          </FoldGate>
+        ) : (
+          card
+        )
+        return i === topAt && top ? [item, top] : item
+      })}
+    </div>
   )
 }
 
@@ -482,6 +577,7 @@ function CliqueRow() {
   // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
   const { layout } = useUx13()
   const v2 = useDesignV2On()
+  const v3 = useDesignV3On()
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -500,9 +596,21 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
-  // SP-PRODUCT-004 Phase 2 (design_v2): design v6's Your Clique capsule.
-  if (v2 && relationships.data) return <CliqueCapsule clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
-  if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
+  // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
+  // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
+  // card. The cobalt band of the earlier concept is not used.
+  // Premium redesign (design_v3; the founder's Clique concept, PR B): one card, "Your Clique" and its new posts over a
+  // row of circular pictures (newest post first, as the strip), Manage Clique last; it folds and opens.
+  if (v3 && !relationships.data && relationships.loading) return <V8CliqueSkeleton />
+  if (v3 && relationships.data) {
+    const members = stripMembers(relationships.data, unseen.data ?? [], true)
+    return (
+      <div className="mb-2">
+        <V8HomeClique members={members} samples={samples} />
+      </div>
+    )
+  }
+  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [], v2)} samples={samples} signature={v2} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -542,7 +650,7 @@ function CliqueRow() {
                   <span
                     aria-hidden="true"
                     data-testid="unseen-badge"
-                    className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-sp-secondary px-1 text-caption font-bold leading-none text-sp-ink ring-2 ring-card"
+                    className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-sp-secondary px-1 text-caption font-bold leading-none text-on-accent-2 ring-2 ring-card"
                   >
                     {unseenBadge(c.unseenCount)}
                   </span>
@@ -572,13 +680,31 @@ function CliqueRow() {
   )
 }
 
-/** The Clique strip's order (SP-UX-002 v1.3): those with unseen posts first, newest unseen first, then by latest post. */
-function stripMembers(relationships: Relationship[], unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>) {
+/**
+ * The Clique strip's order. SP-UX-002 v1.3: those with unseen posts first, newest unseen first, then by latest post.
+ * SP-PRODUCT-007B (Porcelain, design_v2, `chronological`; founder decision): newest post first, whether seen or not
+ * (the later of the member's latest post and their latest unseen post, so a post that arrived since the list was read
+ * still counts); members with no posts after them, in the list's own order.
+ */
+function stripMembers(
+  relationships: Relationship[],
+  unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>,
+  chronological = false,
+) {
   const counts = new Map(unseen.map((c) => [c.id, c]))
-  return relationships
+  const members = relationships
     .filter((r) => r.inMyClique)
     .map((r) => ({ ...r, unseenCount: counts.get(r.id)?.unseenCount ?? 0, latestUnseenAt: counts.get(r.id)?.latestUnseenAt ?? '' }))
-    .sort(
+  if (chronological) {
+    // Array.prototype.sort is stable: members with the same time (or none) keep the list's order.
+    return members.sort((x, y) => {
+      const lx = latestPostTime(x)
+      const ly = latestPostTime(y)
+      if (lx === ly) return 0
+      return ly > lx ? 1 : -1
+    })
+  }
+  return members.sort(
       (x, y) =>
         (y.unseenCount > 0 ? 1 : 0) - (x.unseenCount > 0 ? 1 : 0) ||
         y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
@@ -758,6 +884,8 @@ export const POSTED_TOAST = POST_LIVE
 
 export function ComposePage() {
   const navigate = useNavigate()
+  // v8.3 Back: leaving goes back to the page of the app the member came from; opened directly (a link from outside), Home.
+  const composeEntry = useLocation()
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const toast = useToast()
@@ -767,20 +895,26 @@ export function ComposePage() {
   const universal = createFeatures?.ux13ThreeTopics === true || createFeatures?.composerV2 === true
   // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
   const take = useTakeOriginal()
+  // SP-PRODUCT-005B: the branded reaction mark on the reaction composer (reaction_identity).
+  const reactionIdentity = useReactionIdentityOn()
   const forget = useForgetReaction()
-  // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
-  const shared = useSharedComment(take.id)
+  // SP-PRODUCT-003 Package D (?comment=<id>, a comment shared as a written reaction) is retired: founder decision
+  // (Dec 27), a reaction is a video. An old link with ?comment= opens the ordinary (video) reaction to the post.
   const api = useAppApi()
   const [takeKind, setTakeKind] = useState<'quick' | 'sequence'>('quick')
-  if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
+  // SP-PRODUCT-004B: ?how=record|upload: React to this opens Record (or Upload where Record isn't open), switched inside
+  // the reaction screen (take_v2 only). An old ?how=write link lands on the video choices (founder decision, Dec 27).
+  const [params] = useSearchParams()
+  const how = params.get('how')
+  if (take.id && (take.loading || take.refusal || !take.original)) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
-        {take.loading || shared.loading ? (
+        {take.loading ? (
           <p className="text-meta text-sp-muted">Loading the post…</p>
         ) : (
           <>
             {take.original && <OriginalCard original={take.original} />}
-            <p className="mt-3 text-body text-ink-700">{take.refusal ?? (take.original ? "This comment isn't available." : "This post isn't available.")}</p>
+            <p className="mt-3 text-body text-ink-700">{take.refusal ?? "This post isn't available."}</p>
             <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('secondary', 'sm'), 'mt-3 h-11')}>
               Go back
             </button>
@@ -790,20 +924,50 @@ export function ComposePage() {
     )
   }
   const reactionTo = take.id && take.original ? take.original.id : undefined
-  const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
   // SP-PRODUCT-004 3.1 (take_v2): the original playable at the top, then the member's take in its own section.
   const takeV2 = Boolean(reactionTo) && createFeatures?.takeV2 === true
-  // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original (not for a shared
-  // comment, which keeps its own one-step take).
-  const sequencing = Boolean(reactionTo) && !reactionComment && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
+  // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original. A reaction is a
+  // video (founder decision, Dec 27), so only while video posts are open (a sequence of words alone is never offered).
+  const sequencing = Boolean(reactionTo) && videos && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
+  // SP-PRODUCT-004B (take_v2): the chosen way to react, where its switches allow it; otherwise today's screen.
+  const ways = reactionWays(createFeatures, videos)
+  const asked = how === 'write' && canReactWithVideo(ways) ? defaultReactionHow(ways) : how
+  const flowHow = takeV2 && reactionTo && isReactionHow(asked) && ways[asked] ? asked : null
+  const leave = () => {
+    if (canGoBackInApp(composeEntry)) navigate(-1)
+    else navigate('/app', { replace: true })
+  }
+  function reactionShared(id: string) {
+    if (reactionTo) forget(reactionTo)
+    leave()
+    toast({ tone: 'success', title: 'Reaction shared', action: { label: 'View your reaction', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+  }
+  if (flowHow && take.original && reactionTo) {
+    return (
+      <Card className="p-4 sm:p-5">
+        <div data-testid="reaction-flow" data-how={flowHow}>
+        <ReactionFlow
+          key={flowHow}
+          how={flowHow}
+          original={take.original}
+          options={{ joining: createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined, permanenceOffered: take.permanenceOffered }}
+          canUpload={ways.upload}
+          ways={ways}
+          onShared={reactionShared}
+          onCancel={leave}
+          onSwitch={(h) => navigate(reactionPath(reactionTo, h), { replace: true })}
+        />
+        </div>
+      </Card>
+    )
+  }
   function takeLive(id: string) {
     if (reactionTo) forget(reactionTo)
     // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),
     // with their take one tap away in Home.
-    const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
-    if (canGoBack) navigate(-1)
+    if (canGoBackInApp(composeEntry)) navigate(-1)
     else navigate('/app', { replace: true })
-    toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your take in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+    toast({ tone: 'success', title: 'Your reaction is live!', action: { label: 'View your reaction in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
   }
   return (
     <>
@@ -811,26 +975,23 @@ export function ComposePage() {
       <Card className="p-4 sm:p-5">
         {take.original && (
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
-            {shared.comment ? (
-              <>
-                <p className="text-meta font-semibold text-ink-700">Your take on {shared.comment.author.displayName}'s comment</p>
-                <CommentQuote author={shared.comment.author} body={shared.comment.body} createdAt={shared.comment.createdAt} />
-                <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
-              </>
-            ) : (
-              <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
-            )}
+            <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
+              {reactionIdentity && <SplitpostReactionIcon className="size-5" />}
+              Your reaction to {take.original.author.displayName}'s post
+            </p>
             {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
+            {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
+            <ReactionPointsNote originalName={take.original.author.displayName} />
           </div>
         )}
         {takeV2 && (
           <h2 className="mb-2 mt-1 border-t border-hairline pt-4 font-display text-subhead font-extrabold text-brand-900" data-testid="take-yours-heading">
-            Your take
+            Your reaction
           </h2>
         )}
         {sequencing && (
-          <div role="tablist" aria-label="Kind of take" className="mb-3 flex gap-2" data-testid="take-kind">
+          <div role="tablist" aria-label="Kind of reaction" className="mb-3 flex gap-2" data-testid="take-kind">
             {(['quick', 'sequence'] as const).map((k) => (
               <button
                 key={k}
@@ -844,7 +1005,7 @@ export function ComposePage() {
                 )}
                 data-testid={`take-kind-${k}`}
               >
-                {k === 'quick' ? 'Quick take' : 'Sequenced take'}
+                {k === 'quick' ? 'Quick reaction' : 'Sequenced reaction'}
               </button>
             ))}
           </div>
@@ -854,12 +1015,11 @@ export function ComposePage() {
         ) : (
         <PostComposer
           variant="full"
-          label={reactionTo ? 'Write your take' : 'Write a post'}
+          label={reactionTo ? 'Caption for your video reaction' : 'Write a post'}
           placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
           reactionTo={reactionTo}
-          reactionComment={reactionComment}
-          publishLabel={takeV2 ? 'Publish take' : undefined}
+          publishLabel={reactionTo ? 'Share reaction' : undefined}
           captureFor={reactionTo && createFeatures?.takeCapture === true && createFeatures?.liveCamera === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
@@ -888,7 +1048,8 @@ export function ComposePage() {
       <div className="mt-4">
         {/* SP-ACT-001 R1.10: intent and what you share, asked here rather than in first run (switches on only). */}
         <CreatePrompts />
-        <FirstPostGuide />
+        {/* composer_v2 (founder decision, Dec 17): no tips card under the simplified composer, so nothing crowds writing. */}
+        {createFeatures?.composerV2 !== true && <FirstPostGuide />}
       </div>
     </>
   )
@@ -927,7 +1088,34 @@ function MemberProfile({ username }: { username: string }) {
   const member = useLoad(() => api.member(username), [api, username], { cacheKey: navigation ? `profile:${username}` : undefined })
   const m = member.data
   const kept = (part: string) => (navigation && m ? `profile:${m.id}:${part}` : undefined)
-  const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id], { cacheKey: kept('posts') })
+  // SP-PRODUCT-007 (20270130600000): your own profile adds the posters your videos are missing (at most three per
+  // visit, from your own browser); a visitor's never does.
+  usePosterBackfill(m?.isMe === true)
+  // SP-PRODUCT-005 (profile_reactions): Posts lists originals only and Reactions lists reactions only, so no post is in
+  // both. Null from the server (a database without them) keeps today's single Posts list and no Reactions tab.
+  const kinds = useFeatures().profileReactions === true
+  const ofKind = async (id: string, kind: 'originals' | 'reactions', before?: PostCursor) => {
+    if (!kinds || !api.memberPostsOfKind) return null
+    try {
+      return await api.memberPostsOfKind(id, kind, before)
+    } catch (e) {
+      // The switch went off on the server since the page asked: as without it.
+      if (e instanceof AppApiError && e.code === 'not_available') return null
+      throw e
+    }
+  }
+  const olderPosts = async (before: PostCursor) => (await ofKind(m!.id, 'originals', before)) ?? api.memberPosts(m!.id, before)
+  const posts = useLoad(async () => (m ? ((await ofKind(m.id, 'originals')) ?? api.memberPosts(m.id)) : []), [api, m?.id, kinds], {
+    cacheKey: kept(kinds ? 'originals' : 'posts'),
+  })
+  const reactionPosts = useLoad(async () => (m && kinds ? ofKind(m.id, 'reactions') : null), [api, m?.id, kinds], {
+    cacheKey: kinds ? kept('reactions') : undefined,
+  })
+  const postCounts = useLoad(
+    async () => (m && kinds && api.memberPostCounts ? api.memberPostCounts(m.id).catch(() => null) : null),
+    [api, m?.id, kinds],
+    { cacheKey: kinds ? kept('post-counts') : undefined },
+  )
   const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id], { cacheKey: kept('details') })
   const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id], { cacheKey: kept('website') })
   // UX-04: your own reposts; UX-33: someone else's only while profile_reposts is on (20261231700000). Null where
@@ -935,13 +1123,22 @@ function MemberProfile({ username }: { username: string }) {
   const visitorReposts = useFeatures().profileReposts === true
   // SP-PRODUCT-004 (profile_grid): Posts and Reposts as tiles; off, the cards as before.
   const grid = useFeatures().profileGrid === true
-  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
-    cacheKey: kept(`shares:${visitorReposts}`),
+  // SP-PRODUCT-006A: with design_v2, the approved Signature profile (Option C); off, the profile exactly as before.
+  const signature = useDesignV2On()
+  // SP-PRODUCT-007 (Porcelain, 007E): visitors see Posts and Reactions only, whatever profile_reposts says; Reposts
+  // and Saved are the owner's alone. The classic profile (design_v2 off) keeps profile_reposts as before.
+  const visitorRepostsShown = visitorReposts && !signature
+  // Premium redesign (design_v3, founder, Dec 24): three tabs only, Posts, Reactions and Saved (Saved your own alone);
+  // no Reposts tab, so the labels are never squashed. Off: every tab as before.
+  const v3 = useDesignV3On()
+  const shares = useLoad(async () => (m && (m.isMe || visitorRepostsShown) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorRepostsShown], {
+    cacheKey: kept(`shares:${visitorRepostsShown}`),
   })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params, setParams] = useSearchParams()
   // ?tab=saved opens Saved, only on your own profile (a visitor's address with it shows Posts).
-  const tabFrom = (v: string | null): ProfileTab => (v === 'saved' ? 'saved' : ['reposts', 'shared'].includes(v ?? '') ? 'shared' : 'posts')
+  const tabFrom = (v: string | null): ProfileTab =>
+    v === 'saved' ? 'saved' : v === 'reactions' ? 'reactions' : v === 'stories' ? 'stories' : ['reposts', 'shared'].includes(v ?? '') ? 'shared' : 'posts'
   const [localTab, setLocalTab] = useState<ProfileTab>(tabFrom(params.get('tab')))
   // SP-UX-002 v1.3 (ux13_navigation): the tab lives in the address (a new entry), so Back and a reload keep it.
   const urlTab = tabFrom(params.get('tab'))
@@ -951,15 +1148,38 @@ function MemberProfile({ username }: { username: string }) {
     const next = new URLSearchParams(params)
     if (t === 'shared') next.set('tab', 'reposts')
     else if (t === 'saved') next.set('tab', 'saved')
+    else if (t === 'reactions') next.set('tab', 'reactions')
+    else if (t === 'stories') next.set('tab', 'stories')
     else next.delete('tab')
     setParams(next)
   }
-  const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
+  const sharedTab = !v3 && !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
   // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
   const savedTab = !!m && m.isMe
-  const profileTabs: ProfileTab[] = ['posts', ...(sharedTab ? (['shared'] as ProfileTab[]) : []), ...(savedTab ? (['saved'] as ProfileTab[]) : [])]
+  // SP-PRODUCT-005 (profile_reactions): Reactions after Posts, on every profile, where the server lists them apart.
+  const reactionsListed = !!m && kinds && Array.isArray(reactionPosts.data)
+  // v8.2 (design_v3; founder, Dec 25: no tab repeats what the tiles count): Posts holds posts and reactions together
+  // (the Reactions tile filters it to reactions, ?tab=reactions), then Stories (posts with a long-form story, where the
+  // read has some) and Saved (your own). No Reactions tab. Off: the tabs as before.
+  const merged = v3 && reactionsListed
+  const reactionsTab = !v3 && reactionsListed
+  const [loaded, setLoaded] = useState<{ id: string; posts: Post[] } | null>(null)
+  const loadedPosts = loaded && m && loaded.id === m.id ? loaded.posts : null
+  const storyPool = loadedPosts ?? (merged ? [...(posts.data ?? []), ...(reactionPosts.data ?? [])] : (posts.data ?? []))
+  const storyIds = useStoryPostIds(v3 ? storyPool.map((p) => p.id) : [])
+  const stories = storyIds ? storyPool.filter((p) => storyIds.has(p.id)) : []
+  const storiesTab = v3 && !!m && stories.length > 0
+  const profileTabs: ProfileTab[] = [
+    'posts',
+    ...(reactionsTab ? (['reactions'] as ProfileTab[]) : []),
+    ...(storiesTab ? (['stories'] as ProfileTab[]) : []),
+    ...(sharedTab ? (['shared'] as ProfileTab[]) : []),
+    ...(savedTab ? (['saved'] as ProfileTab[]) : []),
+  ]
   const wanted = navigation ? urlTab : localTab
-  const tab: ProfileTab = profileTabs.includes(wanted) ? wanted : 'posts'
+  // v8.2: ?tab=reactions is the Posts tab filtered to reactions.
+  const reactionsOnly = merged && wanted === 'reactions'
+  const tab: ProfileTab = reactionsOnly ? 'posts' : profileTabs.includes(wanted) ? wanted : 'posts'
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
@@ -969,6 +1189,37 @@ function MemberProfile({ username }: { username: string }) {
   if (member.loading && member.data === undefined) return <ProfileSkeleton />
   if (member.error !== null) return <ErrorNote error={member.error} />
   if (!m) return <BlockedProfilePanel username={username} fallback={<NotFoundPanel what="This member" />} onUnblocked={() => void member.reload()} />
+  const bothEmpty = merged && posts.data?.length === 0 && reactionPosts.data?.length === 0
+  const v8PostsBody = merged ? (
+    <>
+      {reactionsOnly && <V8ReactionsFilter onShowAll={() => setTab('posts')} />}
+      {posts.loading && !posts.data && <TilesSkeleton />}
+      {posts.error !== null && <ErrorNote error={posts.error} />}
+      {reactionsOnly ? (
+        <ReactionsList
+          v8
+          memberId={m?.id ?? ''}
+          first={reactionPosts.data ?? []}
+          owner={m?.isMe ? null : (m?.displayName ?? '')}
+          grid={grid}
+          loadOlder={async (before) => (await ofKind(m!.id, 'reactions', before)) ?? []}
+          onDeleted={(id) => reactionPosts.setData((d) => d?.filter((p) => p.id !== id))}
+        />
+      ) : (
+        posts.data &&
+        !bothEmpty && (
+          <V8PostsAndReactions
+            key={m?.id}
+            originals={posts.data}
+            reactions={reactionPosts.data ?? []}
+            loadOriginals={olderPosts}
+            loadReactions={async (before) => (await ofKind(m!.id, 'reactions', before)) ?? []}
+            onLoaded={(list) => m && setLoaded({ id: m.id, posts: list })}
+          />
+        )
+      )}
+    </>
+  ) : null
   const postsBody = (
     <>
       {posts.loading && !posts.data && <TilesSkeleton />}
@@ -985,7 +1236,9 @@ function MemberProfile({ username }: { username: string }) {
             </>
           ) : (
             <p className="text-body font-semibold leading-snug">
-              {m.followedByMe
+              {reactionsTab
+                ? `${m.displayName} hasn't shared an original post yet. Their reactions are in the Reactions tab.`
+                : m.followedByMe
                 ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
                 : `${m.displayName} hasn't posted yet. Follow them to see their posts on Home when they do.`}
             </p>
@@ -994,24 +1247,73 @@ function MemberProfile({ username }: { username: string }) {
       )}
       {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
       {posts.data && posts.data.length > 0 && grid && (
-        <ProfileGrid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} listKey={`posts:${m.id}`} />
+        <ProfileGrid posts={posts.data} loadOlder={olderPosts} listKey={kinds ? `originals:${m.id}` : `posts:${m.id}`} />
       )}
       {posts.data && posts.data.length > 0 && !grid && (
         <PostList
           posts={posts.data}
-          loadOlder={(before) => api.memberPosts(m.id, before)}
+          loadOlder={olderPosts}
           // SP-PRODUCT-004 "Delete in place": your own posts can be deleted from your profile too; nearby posts stay put.
           onDeleted={(id) => posts.setData((d) => d?.filter((p) => p.id !== id))}
         />
       )}
     </>
   )
+  const seePosts = () => {
+    setTab('posts')
+    requestAnimationFrame(() => document.getElementById('posts')?.scrollIntoView?.({ block: 'start' }))
+  }
+  const seeReactions = reactionsListed
+    ? () => {
+        setTab('reactions')
+        // v8.2: the Posts tab, filtered to reactions.
+        requestAnimationFrame(() => document.getElementById(merged ? 'posts' : 'reactions')?.scrollIntoView?.({ block: 'start' }))
+      }
+    : undefined
   return (
-    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
-      <ProfileHeader member={m} onChange={member.reload} details={details.data} website={website.data} />
+    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')} data-v8-profile={v3 ? '' : undefined}>
+      {v3 ? (
+        <V8ProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+          onSeePosts={seePosts}
+          onSeeReactions={seeReactions}
+          reactionsOnly={reactionsOnly}
+        />
+      ) : signature ? (
+        <SignatureProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+          onSeePosts={seePosts}
+          onSeeReactions={seeReactions}
+        />
+      ) : (
+        <ProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+        />
+      )}
+      {/* Signature: the white sheet continues under the tabs and the grid. */}
+      <div className={clsx(signature && 'sig-sheet -mx-3 min-h-[50vh] px-3 pb-6 pt-1')}>
       {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
+          <ProfileTabs
+            tabs={profileTabs}
+            value={tab}
+            onChange={setTab}
+            label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`}
+            signature={signature}
+            v8={v3}
+          />
           <section
             id="posts"
             role="tabpanel"
@@ -1019,19 +1321,56 @@ function MemberProfile({ username }: { username: string }) {
             hidden={tab !== 'posts'}
             className="mt-3 scroll-mt-20"
             data-testid="profile-posts"
+            data-filter={merged ? (reactionsOnly ? 'reactions' : 'all') : undefined}
           >
-            {postsBody}
+            {merged && !(bothEmpty && !reactionsOnly) ? v8PostsBody : postsBody}
           </section>
-          <section
-            id="shared"
-            role="tabpanel"
-            aria-labelledby="profile-tab-shared"
-            hidden={tab !== 'shared'}
-            className="mt-3 scroll-mt-20"
-            data-testid="profile-shared"
-          >
-            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} grid={grid} />}
-          </section>
+          {storiesTab && (
+            <section
+              id="stories"
+              role="tabpanel"
+              aria-labelledby="profile-tab-stories"
+              hidden={tab !== 'stories'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-stories"
+            >
+              {tab === 'stories' && <V8Stories posts={stories} owner={m.isMe ? null : m.displayName} />}
+            </section>
+          )}
+          {reactionsTab && (
+            <section
+              id="reactions"
+              role="tabpanel"
+              aria-labelledby="profile-tab-reactions"
+              hidden={tab !== 'reactions'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-reactions"
+            >
+              {tab === 'reactions' && (
+                <ReactionsList
+                  v8={v3}
+                  memberId={m.id}
+                  first={reactionPosts.data ?? []}
+                  owner={m.isMe ? null : m.displayName}
+                  grid={grid}
+                  loadOlder={async (before) => (await ofKind(m.id, 'reactions', before)) ?? []}
+                  onDeleted={(id) => reactionPosts.setData((d) => d?.filter((p) => p.id !== id))}
+                />
+              )}
+            </section>
+          )}
+          {sharedTab && (
+            <section
+              id="shared"
+              role="tabpanel"
+              aria-labelledby="profile-tab-shared"
+              hidden={tab !== 'shared'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-shared"
+            >
+              {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorRepostsShown} grid={grid} />}
+            </section>
+          )}
           {savedTab && (
             <section
               id="saved"
@@ -1046,15 +1385,27 @@ function MemberProfile({ username }: { username: string }) {
           )}
         </div>
       ) : (
-        <section aria-labelledby="posts" data-testid="profile-posts">
-          <div className="mt-2 flex border-b border-hairline" data-testid="profile-posts-heading">
-            <h2 id="posts" className={clsx(TAB, TAB_ACTIVE, 'scroll-mt-20')}>
-              Posts
-            </h2>
-          </div>
-          <div className="mt-3">{postsBody}</div>
+        <section aria-labelledby="posts" data-testid="profile-posts" data-filter={merged ? (reactionsOnly ? 'reactions' : 'all') : undefined}>
+          {v3 ? (
+            // v8.2: one list only (no Stories, no Saved): its name in the v8 type, no lone tab underline.
+            <div className="v8p-posts-head" data-testid="profile-posts-heading">
+              <h2 id="posts" className="v8p-posts-h scroll-mt-20">
+                Posts
+              </h2>
+            </div>
+          ) : (
+            <div className="mt-2 flex border-b border-hairline" data-testid="profile-posts-heading">
+              <h2 id="posts" className={clsx(TAB, TAB_ACTIVE, 'scroll-mt-20')}>
+                Posts
+              </h2>
+            </div>
+          )}
+          <div className="mt-3">{merged && !(bothEmpty && !reactionsOnly) ? v8PostsBody : postsBody}</div>
         </section>
       )}
+      {/* v8 (design_v3): your own profile ends with Settings and Help & support. */}
+      {v3 && m.isMe && <V8ProfileFoot />}
+      </div>
     </div>
   )
 }
@@ -1064,17 +1415,33 @@ const TAB =
   'relative -mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-4 font-display text-body font-bold transition-colors duration-150 ease-out'
 const TAB_ACTIVE = 'border-brand-600! text-sp-identity-ink'
 
-type ProfileTab = 'posts' | 'shared' | 'saved'
-const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', shared: 'Reposts', saved: 'Saved' }
+type ProfileTab = 'posts' | 'reactions' | 'stories' | 'shared' | 'saved'
+const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', reactions: 'Reactions', stories: 'Stories', shared: 'Reposts', saved: 'Saved' }
 
 /**
  * Posts | Reposts | Saved: Reposts on your own profile (others' while profile_reposts is on), Saved on your own
  * profile only. A real tab list (arrow keys move between the tabs).
  */
-function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]; value: ProfileTab; onChange: (t: ProfileTab) => void; label: string }) {
+function ProfileTabs({
+  tabs: ids,
+  value,
+  onChange,
+  label,
+  signature = false,
+  v8,
+}: {
+  tabs: ProfileTab[]
+  value: ProfileTab
+  onChange: (t: ProfileTab) => void
+  label: string
+  /** SP-PRODUCT-006A: equal tabs, each with its icon, a cobalt underline on the active one. */
+  signature?: boolean
+  /** v8 (design_v3): the segmented control. v8.2: plain names, never a count (the number tiles say them). */
+  v8?: boolean
+}) {
   const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
   return (
-    <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className={v8 ? 'v8-seg v8p-tabs' : clsx('flex border-b', signature ? 'sig-line' : 'border-hairline')} data-testid="profile-tabs" data-design={v8 ? 'v8' : undefined}>
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -1092,9 +1459,18 @@ function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]
             onChange(next)
             document.getElementById(`profile-tab-${next}`)?.focus()
           }}
-          className={clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')}
+          className={
+            v8
+              ? undefined
+              : signature
+              ? // Porcelain (007E): equal tabs, each icon over its label, so all four fit at 320px with no scrolling.
+                'sig-tab relative -mb-px inline-flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-b-[3px] px-0.5 pb-1.5 pt-2 text-caption font-semibold leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none min-[400px]:text-meta'
+              : clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')
+          }
+          data-testid={signature ? `profile-tab-${id}` : undefined}
         >
-          {label}
+          {signature && !v8 && id !== 'stories' && SIGNATURE_TAB_ICONS[id]}
+          <span className={clsx(signature && !v8 && 'max-w-full truncate')}>{label}</span>
         </button>
       ))}
     </div>
@@ -1164,13 +1540,74 @@ function SharedList({ memberId, first, owner, visible, grid = false }: { memberI
 }
 
 /**
+ * SP-PRODUCT-005 (profile_reactions): a member's reactions, newest first, paged on (time, id) like Posts. Each is the
+ * member's own post reacting to another; the server leaves out what the viewer may not see (blocked, hidden, deleted).
+ */
+function ReactionsList({
+  v8 = false,
+  memberId,
+  first,
+  owner,
+  grid,
+  loadOlder,
+  onDeleted,
+}: {
+  /** v8 (design_v3): one colour row per reaction. */
+  v8?: boolean
+  memberId: string
+  first: Post[]
+  owner: string | null
+  grid: boolean
+  loadOlder: (before: PostCursor) => Promise<Post[]>
+  onDeleted: (id: string) => void
+}) {
+  const identity = useReactionIdentityOn()
+  if (first.length === 0)
+    return (
+      <div className={clsx(cardClass, 'flex flex-col items-center px-6 py-9 text-center')} data-testid="profile-reactions-empty">
+        <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
+          {identity ? <SplitpostReactionIcon className="size-7" /> : <MessageSquareQuote className="size-6" />}
+        </span>
+        <h3 className="mt-3 font-display text-subhead font-extrabold text-sp-identity-ink">No reactions yet</h3>
+        <p className="mt-1 max-w-sm text-meta leading-relaxed text-sp-identity-muted">
+          {owner === null ? 'When you react to a post, your reaction shows here.' : `When ${owner} reacts to a post, it shows here.`}
+        </p>
+        {owner === null && (
+          <Link to="/app/discover" className={clsx(buttonClass('tint', 'sm'), 'mt-4')}>
+            <Compass className="h-4 w-4" aria-hidden="true" /> Find posts in Discover
+          </Link>
+        )}
+      </div>
+    )
+  if (v8) return <V8ReactionRows first={first} owner={owner} loadOlder={loadOlder} />
+  return grid ? (
+    <ProfileGrid posts={first} loadOlder={loadOlder} listKey={`reactions:${memberId}`} />
+  ) : (
+    <PostList posts={first} loadOlder={loadOlder} onDeleted={onDeleted} />
+  )
+}
+
+/**
  * Your saved posts in the Saved tab of your own profile (founder, Dec 11: moved from the profile's menu). The same
  * list as /app/saved: app_saved_posts answers only for the signed-in member, newest saved first; unsaving works as
  * everywhere else.
  */
 function SavedList() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  // SP-PRODUCT-006A (design_v2): the Signature grid, kept for the way back whatever ux13_navigation says.
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2)
+    return (
+      <div className="space-y-3">
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Only you can see this
+        </p>
+        <SavedGridBody saved={saved} where="profile" />
+      </div>
+    )
   return (
     <div className="space-y-3">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
@@ -1228,7 +1665,15 @@ function TilesSkeleton() {
  * returns them to every member). In Cliques, Active supporters and Published content are no longer on the profile;
  * the member's own figures stay in Insights.
  */
-function profileCounts(member: Member, ux13Layout = false): Array<[string, number]> {
+function profileCounts(member: Member, ux13Layout = false, postCounts?: MemberPostCounts | null): Array<[string, number]> {
+  // SP-PRODUCT-005 (profile_reactions): Posts is what the Posts and Reactions tabs list together (originals and
+  // reactions the viewer can see), from app_member_post_counts; app_member's figure where that isn't available.
+  if (postCounts !== undefined)
+    return [
+      ['Followers', member.followerCount],
+      ['Following', member.followingCount],
+      ['Posts', postCounts ? postCounts.originals + postCounts.reactions : member.postCount],
+    ]
   return [
     ['Followers', member.followerCount],
     // UX-44: Following beside Followers; each opens its list where the member may see it.
@@ -1236,6 +1681,52 @@ function profileCounts(member: Member, ux13Layout = false): Array<[string, numbe
     // SP-UX-002 v1.3 (ux13_layout, AC-6-4; baseline m04, d04): Posts after them, from app_member's post count.
     ...(ux13Layout ? ([['Posts', member.postCount]] as Array<[string, number]>) : []),
   ]
+}
+
+/**
+ * SP-PRODUCT-005 (profile_reactions): the stats row, corrected. Equal centred columns with the number over its label,
+ * every number on the same baseline and height whether it opens a list or not (the linked ones used to sit lower),
+ * tabular figures, and large numbers compacted (999, 1,000, 9,999, 12.5K, 1.2M) with the exact figure for assistive
+ * technology. Linked numbers keep a 44px tap area without moving the row.
+ */
+function ProfileStats({ counts, username, open }: { counts: Array<[string, number]>; username: string; open: (label: string) => string | null }) {
+  return (
+    <dl
+      className="grid w-full auto-cols-fr grid-flow-col divide-x divide-hairline desk:max-w-md"
+      data-testid="profile-counts"
+      data-layout="columns"
+    >
+      {counts.map(([label, value]) => {
+        const shown = formatCompact(value)
+        const exact = formatNumber(value)
+        const list = open(label)
+        return (
+          <div key={label} className="flex min-w-0 flex-col-reverse items-center px-1 text-center" data-testid="profile-stat">
+            <dt className="mt-1 truncate text-meta leading-tight text-sp-identity-muted">{label}</dt>
+            <dd className="flex h-6 items-center justify-center font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
+              {list ? (
+                <Link
+                  to={`/app/u/${username}/${list}`}
+                  className="relative inline-flex h-6 items-center rounded-input after:absolute after:-inset-x-3 after:-inset-y-2.5 after:content-[''] hover:text-brand-700 hover:underline hover:underline-offset-4"
+                  aria-label={`${exact} ${label.toLowerCase()}, see the list`}
+                  data-testid={`profile-${list}-link`}
+                >
+                  {shown}
+                </Link>
+              ) : shown === exact ? (
+                shown
+              ) : (
+                <>
+                  <span aria-hidden="true">{shown}</span>
+                  <span className="sr-only">{exact}</span>
+                </>
+              )}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
 }
 
 /**
@@ -1255,16 +1746,22 @@ function ProfileHeader({
   onChange,
   details,
   website,
+  postCounts,
 }: {
   member: Member
   onChange: () => Promise<void>
   details: ProfileDetails | null | undefined
   website: string | null | undefined
+  /** SP-PRODUCT-005 (profile_reactions on): the tabs' counts (null: not available); undefined while the switch is off. */
+  postCounts?: MemberPostCounts | null
 }) {
   // SP-UX-002 v1.3: ux13_layout (AC-6-1, 6-2, 6-4, AC-3.4-2): the larger cover, the 108px picture, the owner area,
   // and no Connection Score on profiles; ux13_navigation: Back on other members' profiles.
   const ux = useUx13()
-  const counts = profileCounts(member, ux.layout)
+  const counts = profileCounts(member, ux.layout, postCounts)
+  // SP-PRODUCT-005 (profile_reactions): the corrected stats row (equal centred columns, number over label, compact
+  // large numbers). Off, the row exactly as before.
+  const stats = postCounts !== undefined
   // AC-3.4-2 (baseline m04, d04): on your own profile Edit profile sits beside the picture, and the owner area follows the counts.
   const ownLayout = ux.layout && member.isMe
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
@@ -1275,6 +1772,10 @@ function ProfileHeader({
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
   const clique = !member.isMe && member.inMyClique
+  // SP-PRODUCT-004 (design_v2): how long they have been in your Clique, in the member details. Only you see it.
+  const v2 = useDesignV2On()
+  const cliqueAddedAt = useCliqueAddedAt(member.id, v2 && clique)
+  const cliqueSince = v2 && clique && cliqueAddedAt ? cliqueSinceLabel(cliqueAddedAt) : null
   const official = useIsOfficial(member.id)
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
@@ -1343,6 +1844,12 @@ function ProfileHeader({
               {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
             <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
+            {cliqueSince && (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-sp-secondary-text" data-testid="profile-clique-since">
+                <span aria-hidden="true" className="size-2 rounded-full bg-sp-secondary" />
+                {cliqueSince}
+              </p>
+            )}
           </div>
           {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators, visible without opening anything. */}
           <SampleCreatorDisclosure memberId={member.id} />
@@ -1359,27 +1866,31 @@ function ProfileHeader({
             </div>
           )}
           <CreatorTopicChips topics={creator.topics} name={member.isMe ? 'you' : member.displayName} />
-          <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="profile-counts">
-            {counts.map(([label, value]) => (
-              <div key={label} className={ux.layout ? 'flex flex-col-reverse' : 'flex flex-row-reverse items-baseline justify-end gap-1.5'}>
-                <dt className="text-meta text-sp-identity-muted">{label}</dt>
-                <dd className="font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
-                  {listsOpen && listOf[label] ? (
-                    <Link
-                      to={`/app/u/${member.username}/${listOf[label]}`}
-                      className="-mx-1.5 -my-2 inline-flex min-h-11 min-w-8 items-center rounded-input px-1.5 hover:text-brand-700 hover:underline hover:underline-offset-4"
-                      aria-label={`${value} ${label.toLowerCase()}, see the list`}
-                      data-testid={`profile-${listOf[label]}-link`}
-                    >
-                      {value}
-                    </Link>
-                  ) : (
-                    value
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {stats ? (
+            <ProfileStats counts={counts} username={member.username} open={(label) => (listsOpen ? (listOf[label] ?? null) : null)} />
+          ) : (
+            <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="profile-counts">
+              {counts.map(([label, value]) => (
+                <div key={label} className={ux.layout ? 'flex flex-col-reverse' : 'flex flex-row-reverse items-baseline justify-end gap-1.5'}>
+                  <dt className="text-meta text-sp-identity-muted">{label}</dt>
+                  <dd className="font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
+                    {listsOpen && listOf[label] ? (
+                      <Link
+                        to={`/app/u/${member.username}/${listOf[label]}`}
+                        className="-mx-1.5 -my-2 inline-flex min-h-11 min-w-8 items-center rounded-input px-1.5 hover:text-brand-700 hover:underline hover:underline-offset-4"
+                        aria-label={`${value} ${label.toLowerCase()}, see the list`}
+                        data-testid={`profile-${listOf[label]}-link`}
+                      >
+                        {value}
+                      </Link>
+                    ) : (
+                      value
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
           {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
           {/* With ux13_layout your own profile has none here (FA-01): Edit profile and the menu sit beside the picture, and
@@ -1407,35 +1918,6 @@ function ProfileHeader({
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
     </header>
   )
-}
-
-/** Share profile: the share sheet where there is one, else the link is copied. */
-function useShareProfile(member: Member) {
-  const toast = useToast()
-  return async function share() {
-    const url = `${window.location.origin}/app/u/${member.username}`
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${member.displayName} on Splitpost`,
-          url,
-        })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast({
-        tone: 'success',
-        title: 'Profile link copied',
-        body: member.isMe ? 'Members of Splitpost can open it to see your profile.' : `Members of Splitpost can open it to see ${member.displayName}'s profile.`,
-      })
-    } catch {
-      toast({ tone: 'warn', title: "Couldn't copy the link", body: url })
-    }
-  }
 }
 
 /** Share profile as a compact outlined icon button (directive D). */
@@ -1504,14 +1986,13 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
         aria-expanded={open}
         aria-label={`More options for ${member.displayName}`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ink-800 shadow-sm hover:bg-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-on-media/90 text-on-accent-2 shadow-sm hover:bg-on-media"
       >
         <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100" data-testid="profile-more">
-          {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
-          <SupportButton creator={member} size="sm" />
+        <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-surface-elevated p-2 text-left shadow-lg ring-1 ring-border" data-testid="profile-more">
+          {/* SP-PRODUCT-007 (founder, Dec 23): no paid Support option (Support Intent, membership interest) anywhere. */}
           {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
           <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
@@ -1559,6 +2040,7 @@ export function PostPage() {
   const { navigation } = useUx13()
   const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
+  const v8 = useDesignV3On()
   const post = useLoad(() => api.post(id), [api, id])
   // SP-PRODUCT-003 Package D: while conversations are on, the threaded conversation replaces the flat list.
   const threaded = useConversationsOn()
@@ -1573,16 +2055,17 @@ export function PostPage() {
   if (post.error !== null) return <ErrorNote error={post.error} />
   if (!post.data) return <NotFoundPanel what="This post" />
   const p = post.data
-  return (
+  const page = (
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
       {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
-      {navigation && !fromDiscover && (
+      {/* v8 redesign (design_v3): the post's own glass Back is on its picture (v8/otherPost.tsx). */}
+      {navigation && !fromDiscover && !v8 && (
         <div className="-ml-2.5 mb-1">
           <BackButton parent="/app" />
         </div>
       )}
-      {fromDiscover && (
+      {fromDiscover && !v8 && (
         <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
           <button type="button" onClick={() => (navigation ? back() : navigate(-1))} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
             <ArrowLeft className="size-5" aria-hidden="true" />
@@ -1614,7 +2097,7 @@ export function PostPage() {
         <h2 id="comments-title" className="mb-3 font-display text-lg font-bold text-ink-900">
           Comments
         </h2>
-        <Card className="mb-3 p-4">
+        <Card className="mb-3 p-4 v8o-composer">
           <TextComposer
             label="Write a comment"
             placeholder={p.isMine ? 'Add a comment…' : `Reply to ${p.author.displayName.split(/\s+/)[0] || p.author.displayName}…`}
@@ -1649,6 +2132,14 @@ export function PostPage() {
       )}
     </>
   )
+  // v8 redesign (design_v3): the page's own frame (v8/other.css: full-bleed picture, the comment bar at the foot).
+  return v8 ? (
+    <div className="v8o-postpage" data-v8-page="post">
+      {page}
+    </div>
+  ) : (
+    page
+  )
 }
 
 function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () => Promise<void> }) {
@@ -1677,7 +2168,7 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
             {!profilePath(comment.author) && '· '}
             <When iso={comment.createdAt} />
           </p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{comment.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{commentText(comment.body)}</p>
         </div>
         {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
         <ConfirmSheet
@@ -1712,7 +2203,10 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
 
 export function SavedPage() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2) return <SignatureSavedPage saved={saved} />
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1739,6 +2233,223 @@ export function SavedPage() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (Signature, design_v2): Saved on the cobalt band, as Discover and Activity: Back (where the app's
+ * Back is on) and the title, the private-list note under them, then the grid on the white sheet. On phones Back and
+ * the title stand in the header's row (one compact header, headerLead.tsx).
+ */
+function SignatureSavedPage({ saved }: { saved: ReturnType<typeof useLoad<Post[] | null>> }) {
+  const { navigation } = useUx13()
+  const lead = useHeaderLead()
+  return (
+    <section aria-label="Saved" className="sig flex flex-col text-[var(--sig-text)]" data-testid="saved-page" data-design="signature">
+      <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-3 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-0.5' : 'pt-2')} data-testid="saved-band">
+        <div className={clsx('flex items-center gap-1', !lead && 'min-h-14')}>
+          <HeaderLead slot={lead} replacesBrand>
+            {navigation && <BackButton parent="/app/settings" className="sig-band-icon -ml-1 size-11! bg-transparent! text-[var(--sig-on-band)]!" />}
+            <h1 className={lead ? clsx(HEADER_TITLE_CLASS, !navigation && 'pl-1') : clsx('m-0 min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em]', !navigation && 'pl-2')}>Saved</h1>
+          </HeaderLead>
+        </div>
+        <p className={clsx('text-body leading-snug text-[var(--sig-on-band)] opacity-90', lead ? 'px-1' : 'mt-0.5 px-2')} data-testid="saved-note">
+          Posts you saved. Only you can see this list.
+        </p>
+      </header>
+      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="saved-sheet">
+        <SavedGridBody saved={saved} where="page" />
+      </div>
+    </section>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (Signature, design_v2): Saved as the mosaic grid, on /app/saved and the Saved tab of your own
+ * profile. The same private list (app_saved_page, most recently saved first, paged on saved time then id: each
+ * post's cursor is its saved time, cursorOf), each tile with Remove from Saved beside it (the existing unsave; the
+ * tile goes once the server confirms, with Undo). Older pages loaded here are kept for the history entry, and the
+ * scroll position is kept, so Back from a post returns to the same tile.
+ */
+function SavedGridBody({ saved, where }: { saved: ReturnType<typeof useLoad<Post[] | null>>; where: 'page' | 'profile' }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const { key: entry } = useLocation()
+  const keepKey = `${entry}:${where}`
+  const v8 = useDesignV3On() && where === 'profile'
+  const [older, setOlder] = useState<Post[]>(() => keptSaved.get(keepKey)?.older ?? [])
+  const first = saved.data ?? null
+  const [done, setDone] = useState(() => keptSaved.get(keepKey)?.done ?? (first ? first.length < SAVED_PAGE : false))
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  useKeptGridScroll(`saved:${where}`, first !== undefined && first !== null)
+  // A new first page (a refresh) decides whether more remain, unless this entry kept older pages.
+  const keptOlder = older.length > 0
+  useEffect(() => {
+    if (first && !keptOlder) setDone(first.length < SAVED_PAGE)
+  }, [first, keptOlder])
+  useEffect(() => {
+    if (older.length > 0 || done) rememberSaved(keepKey, { older, done })
+  }, [keepKey, older, done])
+  const seen = new Set<string>()
+  const all = [...(first ?? []), ...older].filter((p) => !removed.has(p.id) && (seen.has(p.id) ? false : (seen.add(p.id), true)))
+  // Every tile shown was removed but older saves remain: read the list again (it now starts with them).
+  const emptied = !!first && all.length === 0 && !done && removed.size > 0
+  useEffect(() => {
+    if (emptied) void saved.reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptied])
+  if (saved.loading && saved.data === undefined) return <MosaicSkeleton label="Loading your saved posts" />
+  if (saved.error !== null && !first) return <ErrorNote error={saved.error} />
+  if (saved.data === null) return <Message tone="info">Saving posts isn't available yet.</Message>
+  if (all.length === 0) return emptied ? <MosaicSkeleton label="Loading your saved posts" /> : <SavedEmpty />
+  async function more() {
+    const last = all[all.length - 1]
+    if (!last || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      // The next page starts strictly after the last tile shown, by saved time then id (cursorOf: activityAt).
+      const next = (await api.savedPosts(cursorOf(last))) ?? []
+      setOlder((o) => [...o, ...next])
+      if (next.length < SAVED_PAGE) setDone(true)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const onRemoved = (post: Post) => {
+    setRemoved((r) => new Set(r).add(post.id))
+    // The kept first page loses it too, so Back never shows a post that is no longer saved.
+    saved.setData((d) => d?.filter((p) => p.id !== post.id))
+    setOlder((o) => o.filter((p) => p.id !== post.id))
+    toast({
+      tone: 'success',
+      title: 'Removed from Saved',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void api.save(post.id).then(
+            () => {
+              setRemoved((r) => {
+                const n = new Set(r)
+                n.delete(post.id)
+                return n
+              })
+              saved.setData((d) => (d ? [post, ...d.filter((p) => p.id !== post.id)].sort(bySavedTime) : d))
+            },
+            (e: unknown) => setError(e),
+          )
+        },
+      },
+    })
+  }
+  return (
+    <div data-testid="saved-grid-wrap">
+      {v8 ? (
+        // v8 (design_v3): the Saved tab on your profile as the profile's masonry; the Saved page keeps its grid.
+        <V8Masonry
+          posts={all}
+          label="Saved posts"
+          testId="saved-grid"
+          unavailable={(p) => !p.media && !p.body.trim()}
+          action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+        />
+      ) : (
+        <MosaicGrid
+          posts={all}
+          label="Saved posts"
+          testId="saved-grid"
+          unavailable={(p) => !p.media && !p.body.trim()}
+          action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+        />
+      )}
+      {error !== null && <ErrorNote error={error} />}
+      {!done && all.length > 0 && (
+        <div className="flex justify-center pt-4">
+          <button type="button" onClick={() => void more()} disabled={busy} className={buttonClass('secondary')} data-testid="saved-more">
+            {busy ? 'Loading…' : 'Show older saved posts'}
+          </button>
+        </div>
+      )}
+      {done && all.length > 0 && (
+        <p className="m-0 px-6 pb-2 pt-6 text-center text-sm text-ink-600" data-testid="saved-end">
+          That's everything you've saved.
+        </p>
+      )}
+    </div>
+  )
+}
+
+const SAVED_PAGE = 20
+const bySavedTime = (a: Post, b: Post) => Date.parse(b.activityAt ?? b.createdAt) - Date.parse(a.activityAt ?? a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+// The older pages a Saved grid loaded, per history entry, so Back returns to the same tiles. Bounded; cleared on sign-out.
+type KeptSaved = { older: Post[]; done: boolean }
+const keptSaved = new Map<string, KeptSaved>()
+registerSessionCache(() => keptSaved.clear())
+function rememberSaved(key: string, value: KeptSaved) {
+  keptSaved.delete(key)
+  keptSaved.set(key, value)
+  while (keptSaved.size > 20) keptSaved.delete(keptSaved.keys().next().value as string)
+}
+
+/** Remove from Saved on a tile: the existing unsave, then the tile goes. Named for the post, 44px. */
+function UnsaveTileButton({ post, onRemoved }: { post: Post; onRemoved: (post: Post) => void }) {
+  const api = useAppApi()
+  const { set } = usePostMeta(post.id)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function remove() {
+    if (busy) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      await api.unsave(post.id)
+      set({ savedByMe: false })
+      onRemoved(post)
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void remove()}
+        disabled={busy}
+        aria-label={`Remove from Saved: ${tileLabel(post, {})}`}
+        title="Remove from Saved"
+        className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)] disabled:opacity-60"
+        data-testid="saved-unsave"
+      >
+        <span className="grid size-8 place-items-center rounded-full bg-[var(--sig-chip)] text-[var(--sig-cobalt)] shadow-sm">
+          <Bookmark className="size-4 fill-current" strokeWidth={2} aria-hidden="true" />
+        </span>
+      </button>
+      {failed && (
+        <span className="sr-only" role="alert">
+          Couldn't remove this from Saved. Try again.
+        </span>
+      )}
+    </>
+  )
+}
+
+function SavedEmpty() {
+  return (
+    <div className="sig flex flex-col items-center gap-2 rounded-[20px] bg-[var(--sig-soft)] px-6 py-10 text-center" data-testid="saved-empty">
+      <span className="grid size-14 place-items-center rounded-full bg-[var(--sig-mint)] text-[var(--sig-ink)]" aria-hidden="true">
+        <Bookmark className="size-6" strokeWidth={2} />
+      </span>
+      <p className="m-0 pt-1 font-display text-lg font-extrabold text-[var(--sig-text)]">Nothing saved yet</p>
+      <p className="m-0 max-w-[34ch] text-sm leading-normal text-[var(--sig-muted)]">Tap the bookmark on any post to keep it here. Only you can see what you save.</p>
+      <Link to="/app/discover" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[var(--sig-cobalt)] px-5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]">
+        Find posts in Discover
+      </Link>
+    </div>
   )
 }
 
@@ -1793,6 +2504,8 @@ export function SettingsPage() {
   const myInterests = features?.ux13MyInterests === true
   // SP-PRODUCT-004 (video_autoplay, founder decision 5): muted by default, with a choice here.
   const videoAutoplay = features?.videoAutoplay === true
+  // SP-PRODUCT-004 dark mode: Appearance (the theme) while design_v2 is on.
+  const v2 = useDesignV2On()
   const settings: Array<[string, string]> = [
     // The Discover activity controls stay reachable, right under My Interests (S4 follow-up decision).
     ...(myInterests ? ([['/app/interests', 'My Interests'], ['/app/settings/discover', 'Your Discover choices']] as Array<[string, string]>) : []),
@@ -1808,9 +2521,8 @@ export function SettingsPage() {
     ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
     ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
   ]
-  return (
-    <>
-      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+  const v8 = useDesignV3On()
+  const list = (
       <nav aria-label="Settings" data-testid="settings-list">
         {/* UX-51: Help & getting started lives here (it left the profile), first, with its progress. */}
         <Link
@@ -1844,9 +2556,75 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+  )
+  // v8 redesign (design_v3): the v8 back bar, Appearance first (Light and Dark previews, then Match device), Sound,
+  // then every row of the list as before and Sign out (v8/otherSettings.tsx, v8/other.css).
+  if (v8)
+    return (
+      <div className="v8o-settings" data-v8-page="settings">
+        <V8BackBar parent="/app/profile" title="Settings" testId="v8-settings-bar" />
+        <h1 className="sr-only">Settings</h1>
+        <V8Appearance />
+        {videoAutoplay && <VideoSoundSetting />}
+        <h2 className="v8o-lhead">Account</h2>
+        {list}
+        <SignOutSection />
+      </div>
+    )
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+      {list}
       {videoAutoplay && <VideoSoundSetting />}
+      {v2 && <AppearanceSection />}
       <SignOutSection />
     </>
+  )
+}
+
+const THEME_OPTIONS: Array<{ value: ThemeChoice; label: string; hint: string }> = [
+  { value: 'system', label: 'Match device', hint: 'Light or dark, as your device is set' },
+  { value: 'light', label: 'Light', hint: 'Always light' },
+  { value: 'dark', label: 'Dark', hint: 'Always dark' },
+]
+
+/**
+ * SP-PRODUCT-004 dark mode (Settings concept, approved Dec 15): Appearance, Theme. Match device is the default; the
+ * choice is kept on this device only (theme.ts). Native radio buttons, so keyboards and screen readers get a group.
+ */
+function AppearanceSection() {
+  const choice = useThemeChoice()
+  return (
+    <section aria-labelledby="appearance-title" className="mt-8" data-testid="settings-appearance">
+      <h2 id="appearance-title" className="mb-3 px-1 font-display text-lg font-bold text-ink-900">
+        Appearance
+      </h2>
+      <fieldset className="overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
+        <legend className="sr-only">Theme</legend>
+        <ul className="divide-y divide-ink-100">
+          {THEME_OPTIONS.map((o) => (
+            <li key={o.value}>
+              <label className="flex min-h-14 cursor-pointer items-center gap-3 px-5 py-2.5 hover:bg-ink-50">
+                <input
+                  type="radio"
+                  name="theme"
+                  value={o.value}
+                  checked={choice === o.value}
+                  onChange={() => setThemeChoice(o.value)}
+                  className="size-5 accent-brand-600"
+                  data-testid={`theme-${o.value}`}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold text-ink-900">{o.label}</span>
+                  <span className="block text-meta text-ink-600">{o.hint}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <p className="mt-2 px-1 text-meta text-ink-600">Saved on this device. Text size follows your device's setting.</p>
+    </section>
   )
 }
 
@@ -2027,6 +2805,8 @@ export function PrivacySettingsPage() {
       <PublicPreviewsSetting />
       {/* SP-PRODUCT-003 Package C: who may add their take on your posts (while reactions is on). */}
       <ReactionSettingPanel />
+      {/* SP-PRODUCT-005C: "Keep reactions if you delete a post" (reaction_permanence only; nothing before the migration). */}
+      <PermanenceSettingPanel />
       <AdPreferences />
       <BlockedMembers />
     </>

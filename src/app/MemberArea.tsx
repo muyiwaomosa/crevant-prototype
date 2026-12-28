@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -20,17 +20,18 @@ import { WelcomeGate } from './welcomeScreens'
 import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
-import { MediaProvider } from './media'
-import { VideoProvider } from './video'
+import { MediaProvider, usePhotosEnabled } from './media'
+import { VideoProvider, useVideoStatus } from './video'
 import { PublishingIndicator, PublishingProvider } from './publishingStore'
 import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
-import { ConnectionProvider, HeaderPoints } from './connection'
+import { ConnectionProvider, prefersReducedMotion } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
+import { GuideMoments } from './guideV2'
 import { OfficialProvider } from './officialContext'
 import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
@@ -40,13 +41,17 @@ import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
 import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
-import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, barItemClass, railItemClass } from './shell'
+import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB_RAIL, barItemClass, railItemClass, tabRailItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
-import { HeaderActions } from './ux13Layout'
+import { useSignatureOn } from './mosaicGrid'
+import { HeaderActions, HeaderPoints, SignatureHeaderEnd } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
-import { ActivityBell } from './activity'
-import { useDesignV2, useDesignV2On } from './designV2'
-import { SplitCreateMark, V2Icons } from './designV2Icons'
+import { ActivityBell, MessagesLink } from './activity'
+import { useDesignV2, useDesignV2On, useDesignV3On } from './designV2'
+import { TabBar, useCompactTitle } from './designV3'
+import { HeaderLeadContext } from './headerLead'
+import { MemberChromeProvider } from './memberChrome'
+import { CreateSheet } from './quickPicks'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -181,6 +186,29 @@ function Gate() {
 
 /** Home, where a member who signs in lands; first run moves on from here to Discover. */
 const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
+
+/**
+ * SP-PRODUCT-007B (Porcelain): Home tapped again while Home is open returns to the top of the feed in place: no
+ * navigation (no history entry, no reload, nothing fetched again, no duplicate posts, nothing awarded again), only the
+ * window scrolled to the top, smoothly, or at once under reduced motion. Anything else (another page, Home with a query
+ * or a hash, a modified click that opens a new tab) goes on as an ordinary link.
+ */
+export function useHomeRetap() {
+  const { pathname, search, hash } = useLocation()
+  return useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+      if (!onHome(pathname) || search !== '' || hash !== '') return
+      e.preventDefault()
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+      } catch {
+        /* scrolling is a nicety */
+      }
+    },
+    [pathname, search, hash],
+  )
+}
 
 /**
  * The rest of first run (firstRun.tsx), shown once, after the name step,
@@ -730,6 +758,14 @@ export function ProfileForm({
   )
 }
 
+/**
+ * SP-PRODUCT-006A (Signature), extended by SP-PRODUCT-007 Cobalt (Dec 23, final): on phones every member page's content
+ * opens as a white sheet with softly rounded upper corners over the cobalt header. A page that draws its own cobalt band
+ * (Discover, Saved, Activity: data-sig-band) opens its own sheet under that band instead, so the shell's sheet and skirt
+ * step aside there (CSS :has, no route list to keep in step).
+ */
+const SHEET_PAGE = 'max-tab:[&:not(:has([data-sig-band]))]:relative max-tab:[&:not(:has([data-sig-band]))]:-mt-[18px] max-tab:[&:not(:has([data-sig-band]))]:min-h-[60dvh] max-tab:[&:not(:has([data-sig-band]))]:rounded-t-[20px] max-tab:[&:not(:has([data-sig-band]))]:bg-surface-card'
+
 const NAV = [
   { to: '/app', label: 'Home', icon: NavIcons.home, end: true, tour: 'home' },
   { to: '/app/discover', label: 'Discover', icon: NavIcons.discover, tour: 'discover' },
@@ -738,31 +774,11 @@ const NAV = [
   { to: '/app/profile', label: 'Profile', icon: NavIcons.profile, tour: 'profile' },
 ]
 
-/** Design v6's thin icons for the same destinations (design_v2). Create is the split button in the bar. */
-const V2_NAV_ICONS: Partial<Record<string, (p: { className?: string }) => ReactNode>> = {
-  home: V2Icons.home,
-  discover: V2Icons.discover,
-  split: V2Icons.split,
-  profile: V2Icons.profile,
-}
-
 /** The header's two utilities (SP-UX-001 r2): the one Insights hub and Settings. */
 const HEADER_TOOLS = [
   { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights', tour: 'insights' },
   { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings', tour: 'settings' },
 ]
-
-function NavIcon({ item, v2 }: { item: (typeof NAV)[number]; v2: boolean }) {
-  const Icon = (v2 && V2_NAV_ICONS[item.tour]) || item.icon
-  return <Icon />
-}
-
-/** A destination in design v6's glass bar: thin icon over label, ink and slightly heavier when current; no fill. */
-const v2BarItemClass = (active: boolean) =>
-  clsx(
-    'group relative grid min-h-12 content-center justify-items-center gap-1 rounded-[20px] text-micro leading-none transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-brand-500 [&>svg]:size-[23px]',
-    active ? 'font-semibold text-ink-900 [&>svg]:[stroke-width:2]' : 'font-medium text-muted hover:text-ink-900',
-  )
 
 /**
  * The members area's shell, Cobalt Signature, as the approved preview
@@ -781,14 +797,60 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
   const ux = useUx13()
-  // SP-PRODUCT-004 design v6 (design_v2): the points sit in Home's header, and the bar is the floating glass pill.
+  // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
   const v2 = useDesignV2On()
-  const onHome = useLocation().pathname.replace(/\/+$/, '') === '/app'
+  // Premium redesign, PR A (design_v3, on top of design_v2): the ivory header with the wordmark and quiet points, the
+  // floating glass tab bar with the split + Create, no cobalt band or sheet. Off: exactly as before.
+  const v3 = useDesignV3On()
+  const compactTitle = useCompactTitle()
+  // The Saved page picks its Signature band (with its own Back) from the same reading, so the shell's Back never shows
+  // beside it while the switches are still loading.
+  const signature = useSignatureOn()
+  // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
+  const { pathname } = useLocation()
+  // design_v3: Home's header collapses to the badge and a compact "Today" once the large title has scrolled away.
+  const atHome = onHome(pathname)
+  const compact = v3 && atHome && compactTitle
+  const sheet = v2 && !v3
+  // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
+  const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
+  // SP-PRODUCT-007F (Porcelain Create: composer_v2, design_v2 and live_camera on): Create, Capture, Publish. A tap on
+  // Create asks for the camera inside the tap, and Create opens on the full-screen camera (Photo first). Off: a link.
+  const features = useFeaturesState()
+  const photosOn = usePhotosEnabled()
+  const videosOn = useVideoStatus()?.enabled === true
+  const cameraCreate = features?.composerV2 === true && features?.designV2 === true && features?.liveCamera === true && (photosOn || videosOn)
+  // SP-PRODUCT-007 refinements (founder amendment, Dec 23), Quick Picks: the tap opens the Create sheet (Library, Photo,
+  // Video) where the member is. Nothing else happens until a tile is tapped: no camera, no prompt, no picker.
+  const [createSheet, setCreateSheet] = useState(false)
+  const onCreateTap = cameraCreate
+    ? (e: MouseEvent) => {
+        e.preventDefault()
+        // Focus goes back to this tab when the sheet closes (Safari doesn't focus a tapped link by itself).
+        ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
+        setCreateSheet(true)
+      }
+    : undefined
+  // SP-PRODUCT-007B: Home again, on Home, returns to the top in place (every renderer of the five destinations).
+  const homeRetap = useHomeRetap()
+  const navClick = (to: string) => (to === '/app' ? homeRetap : to === '/app/new' ? onCreateTap : undefined)
   return (
     <ToastProvider>
       <PublishingProvider>
       <ContextRailProvider value={railSlot}>
-        <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
+      <HeaderLeadContext.Provider value={v2 && !v3 ? leadSlot : null}>
+      {/* SP-PRODUCT-007F: a full-screen layer (Create's camera and review) hides the header and navigation. */}
+      <MemberChromeProvider>
+      {(chromeHidden) => (
+        <div
+          className={clsx(
+            'min-h-dvh bg-paper text-body leading-[1.5]',
+            // SP-PRODUCT-006A: on phones a page's own band (data-sig-band) continues the header with no line between.
+            v2 && 'max-tab:[&:has([data-sig-band])>header]:border-b-0',
+          )}
+          data-testid="member-shell"
+          data-chrome={chromeHidden ? 'hidden' : undefined}
+        >
           {/* SP-UX-002 v1.3 (ux13_navigation): where each entry was opened from, and each entry's scroll position. */}
           {ux.navigation && (
             <>
@@ -798,28 +860,85 @@ function MemberLayout() {
           )}
           <a
             href="#main"
+            hidden={chromeHidden}
             className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-900 focus:shadow"
           >
             Skip to content
           </a>
 
-          {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
-          <header data-testid="member-header" data-home={v2 && onHome ? 'true' : undefined} className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
-            <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
-              <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
-                <SplitpostLogo className="size-[30px]" />
-                <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
-                  {BRAND.wordmark}
-                </span>
-              </Link>
-              <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
-              {v2 && onHome && <HeaderPoints />}
+          {/* The header band: 14px 16px 10px, full width on every screen. SP-PRODUCT-007 Cobalt (design_v2, Dec 23, final):
+              Splitpost brand blue with white type and icons, the official badge in a fine white ring (no wordmark), the
+              Connection Points control beside it, then Activity, Insights and Settings. */}
+          <header
+            hidden={chromeHidden}
+            data-testid="member-header"
+            data-design={v3 ? 'v3' : v2 ? 'signature' : undefined}
+            data-compact={v3 ? (compact ? 'true' : 'false') : undefined}
+            className={clsx(
+              'sticky top-0 z-40 pt-[env(safe-area-inset-top)] text-on-header',
+              // design_v3: a solid ivory (dark: navy) surface, so nothing scrolling under it shows through; the hairline
+              // appears once compact (designV3.css).
+              v3 ? clsx('relative sp3-header', compact && 'is-compact') : 'border-b border-header-edge bg-surface-header',
+              sheet && 'max-tab:border-b-0',
+            )}
+          >
+            <div className={clsx('flex items-center justify-between', v3 ? 'min-h-[52px] gap-1 py-1 pl-4 pr-2 max-[359.98px]:pl-3' : v2 ? 'gap-2 px-4 pb-2 pt-2.5 max-[359.98px]:gap-1 max-[359.98px]:px-3' : 'gap-3 px-4 pb-2.5 pt-3.5')}>
+              {v3 ? (
+                // design_v3: one title at a time. Once Home's large "Today" has scrolled away, the badge stays and the
+                // compact "Today" takes the wordmark's place beside it (the page keeps the heading; this is decorative).
+                <div className="flex min-w-0 items-center gap-2" data-testid="header-lead-v3">
+                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl sp3-focus" data-testid="member-brand">
+                    <SplitpostLogo className="size-[30px]" />
+                    <span aria-hidden="true" className="sp3-wordmark" data-testid="member-wordmark">
+                      {BRAND.wordmark}
+                    </span>
+                  </Link>
+                  {atHome && (
+                    <span aria-hidden="true" className="sp3-compact-title pointer-events-none min-w-0 truncate" data-testid="header-compact-title">
+                      Today
+                    </span>
+                  )}
+                </div>
+              ) : v2 ? (
+                // SP-PRODUCT-006A: the lead slot (a band page's title or Back, phones only), then the wordmark, which a
+                // page title stands in for (the bar's Home is the way home there).
+                <div className="group/lead flex min-w-0 items-center gap-1 has-[[data-replaces-brand]]:shrink-0">
+                  <div ref={setLeadSlot} className="flex min-w-0 empty:hidden" data-testid="header-lead" />
+                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-accent-edge group-has-[[data-replaces-brand]]/lead:hidden" data-testid="member-brand">
+                    <SplitpostLogo className="size-[30px]" />
+                    <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
+                      {BRAND.wordmark}
+                    </span>
+                  </Link>
+                </div>
+              ) : (
+                <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
+                  <SplitpostLogo className="size-[30px]" />
+                  <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
+                    {BRAND.wordmark}
+                  </span>
+                </Link>
+              )}
+              {v2 && !v3 && <HeaderPoints />}
+              <div className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="header-end">
+              {v3 && <HeaderPoints quiet />}
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
-              {ux.layout ? (
+              {v2 ? (
+                <SignatureHeaderEnd quiet={v3} />
+              ) : ux.layout ? (
                 <HeaderActions />
               ) : (
               /* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */
               <div className="flex gap-0.5">
+                {/* SP-PRODUCT-005F: conversations beside the bell (nothing unless activity_feed and conversations are on). */}
+                <MessagesLink
+                  className={({ isActive }) =>
+                    clsx(
+                      'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+                      isActive && 'bg-white/15',
+                    )
+                  }
+                />
                 {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre's bell (nothing while activity_centre is off). */}
                 <ActivityBell
                   className={({ isActive }) =>
@@ -852,37 +971,65 @@ function MemberLayout() {
               </div>
             </div>
           </header>
+          {/* SP-PRODUCT-006A: the band continues 18px below the sticky header (phones), under the content's rounded top. */}
+          {sheet && !chromeHidden && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden [:has([data-sig-band])>&]:hidden" data-testid="header-skirt" />}
 
-          <div className={DESK_GRID}>
+          <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
+            {v2 && (
+              <nav aria-label="Main" hidden={chromeHidden} className={TAB_RAIL} data-testid="tablet-rail">
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    title={item.label}
+                    data-tour={item.tour}
+                    onClick={navClick(item.to)}
+                    className={({ isActive }) => tabRailItemClass(lit(item, isActive), item.to === '/app/new')}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            )}
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
             <nav
               aria-label="Main"
+              hidden={chromeHidden}
               className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
-                  <NavIcon item={item} v2={v2} />
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} onClick={navClick(item.to)} className={({ isActive }) => railItemClass(lit(item, isActive))}>
+                  <item.icon />
                   <span>{item.label}</span>
                 </NavLink>
               ))}
             </nav>
 
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
-            <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
-              <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
+            <main id="main" tabIndex={-1} className={clsx('min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12', v2 && 'tab:pb-12')}>
+              <div
+                className={clsx('mx-auto w-full max-w-[600px] px-3 pt-3', sheet && SHEET_PAGE)}
+                data-testid="member-column"
+                data-sheet={sheet ? 'true' : undefined}
+              >
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
-                {ux.navigation && <ShellBack />}
+                {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
+                {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
+                {/* SP-PRODUCT-005E (guide_v2): milestone celebrations, once each, in the polite toast. Nothing while off. */}
+                <GuideMoments />
               </div>
             </main>
 
             {/* SP-UX-002 v1.3 (ux13_layout, AC-3.5-3; baseline d01): My Interests (while ux13_my_interests is on), then
                 Creators to Discover, except on Discover and its See All pages. */}
-            <ContextRail slotRef={setRailSlot}>
+            <ContextRail slotRef={setRailSlot} hidden={chromeHidden}>
               {ux.layout && (
                 <>
                   <RailInterestsCard />
@@ -892,24 +1039,30 @@ function MemberLayout() {
             </ContextRail>
           </div>
 
-          {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}
+          {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. design_v3: the floating
+              glass tab bar with the split + Create (designV3.tsx). */}
+          {v3 ? (
+            <TabBar items={NAV} lit={lit} onClick={navClick} hidden={chromeHidden} />
+          ) : (
           <nav
             aria-label="Main"
+            hidden={chromeHidden}
             data-testid="member-bar"
-            className={
-              v2
-                ? 'fixed inset-x-4 bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 mx-auto grid h-[68px] max-w-[420px] grid-cols-5 items-center rounded-[34px] bg-card/88 px-2 shadow-nav backdrop-blur-xl backdrop-saturate-[1.8] desk:hidden'
-                : 'fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden'
-            }
+            className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => (v2 ? v2BarItemClass(lit(item, isActive)) : barItemClass(lit(item, isActive)))}>
-                {v2 && item.tour === 'create' ? <SplitCreateMark /> : <NavIcon item={item} v2={v2} />}
-                <span className={v2 && item.tour === 'create' ? 'sr-only' : undefined}>{item.label}</span>
+              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} onClick={navClick(item.to)} className={({ isActive }) => barItemClass(lit(item, isActive))}>
+                <item.icon />
+                <span>{item.label}</span>
               </NavLink>
             ))}
           </nav>
+          )}
         </div>
+      )}
+      </MemberChromeProvider>
+      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} text={features?.visualFirst !== true} />
+      </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>
     </ToastProvider>

@@ -7,16 +7,30 @@ const SALT = 's'.repeat(32)
 const KEYS = { emailKey: 'e'.repeat(64), clientKey: 'c'.repeat(64) }
 const valid = {
   email: '  Maya@Example.com ',
-  interests: ['reach_followers'],
-  sharesContent: 'yes',
+  country: 'ca',
+  participation: 'creating',
+  contentInterests: ['music', 'books', 'music'],
+  motivation: '  I make music videos\nand want my fans to share in it. ',
+  feedbackWilling: 'yes',
   platform: 'youtube',
-  audienceBand: '1k_10k',
+  audienceSize: '10k_50k',
+  publishingFrequency: 'weekly',
+  creatorProfileUrl: 'https://YouTube.com/@maya',
+  heardVia: 'creator',
   source: 'instagram',
   ageConfirmed: true,
   waitlistConsent: true,
   noticeVersion: 'notice-2026-11',
   turnstileToken: 'tok',
   website: '',
+}
+const supporter = {
+  ...valid,
+  participation: 'supporting',
+  platform: undefined,
+  audienceSize: undefined,
+  publishingFrequency: undefined,
+  creatorProfileUrl: undefined,
 }
 
 function deps(over: Partial<JoinDeps> = {}): JoinDeps {
@@ -51,45 +65,97 @@ describe('join-waitlist handler', () => {
     expect(d.rateKeys).toHaveBeenCalledWith('maya@example.com', '203.0.113.7')
     expect(d.submit).toHaveBeenCalledWith({
       email: 'maya@example.com',
-      interests: ['reach_followers'],
-      sharesContent: 'yes',
+      country: 'CA',
+      participation: 'creating',
+      contentInterests: ['books', 'music'],
+      motivation: 'I make music videos and want my fans to share in it.',
+      feedbackWilling: 'yes',
       platform: 'youtube',
-      audienceBand: '1k_10k',
+      audienceSize: '10k_50k',
+      publishingFrequency: 'weekly',
+      creatorProfileUrl: 'https://youtube.com/@maya',
+      heardVia: 'creator',
       source: 'instagram',
       ageConfirmed: true,
       waitlistConsent: true,
       noticeVersion: 'notice-2026-11',
-      intent: null,
-      introducedByCreator: null,
       creatorRef: null,
       ...KEYS,
     })
   })
 
-  it('passes the optional acquisition answers through, trimmed, for the database to validate', async () => {
-    const d = deps()
-    await handleJoin(post({ ...valid, intent: 'both', introducedByCreator: true, creatorRef: ' 0123456789ABCDEF0123 ' }), d)
-    expect(d.submit).toHaveBeenCalledWith(expect.objectContaining({ intent: 'both', introducedByCreator: true, creatorRef: '0123456789abcdef0123' }))
+  it('accepts a supporter without creator answers, and an explorer with some or none', async () => {
+    for (const ok of [supporter, { ...supporter, participation: 'exploring' }, { ...supporter, participation: 'exploring', platform: 'tiktok' }, { ...supporter, heardVia: '' }]) {
+      const d = deps()
+      expect(state(await handleJoin(post(ok), d)), JSON.stringify(ok)).toBe('ok')
+      expect(d.submit).toHaveBeenCalledTimes(1)
+    }
   })
 
-  it('never passes on a typed creator name, even if a browser sends one', async () => {
+  it('passes the creator link code through, trimmed, for the database to resolve', async () => {
     const d = deps()
-    await handleJoin(post({ ...valid, introducedByCreator: true, introducerReported: '@priyaruns', creatorName: 'Priya' }), d)
+    await handleJoin(post({ ...valid, creatorRef: ' 0123456789ABCDEF0123 ' }), d)
+    expect(d.submit).toHaveBeenCalledWith(expect.objectContaining({ creatorRef: '0123456789abcdef0123' }))
+  })
+
+  it('never passes on a typed creator name or the old acquisition answers, even if a browser sends them', async () => {
+    const d = deps()
+    await handleJoin(post({ ...valid, introducedByCreator: true, introducerReported: '@priyaruns', creatorName: 'Priya', intent: 'both', interests: ['reach_followers'], sharesContent: 'yes', audienceBand: '1k_10k' }), d)
     const sent = (d.submit as ReturnType<typeof vi.fn>).mock.calls[0][0]
-    expect(Object.keys(sent)).not.toContain('introducerReported')
-    expect(JSON.stringify(sent)).not.toMatch(/priya/i)
+    expect(Object.keys(sent).sort()).toEqual(['ageConfirmed', 'audienceSize', 'clientKey', 'contentInterests', 'country', 'creatorProfileUrl', 'creatorRef', 'email', 'emailKey',
+      'feedbackWilling', 'heardVia', 'motivation', 'noticeVersion', 'participation', 'platform', 'publishingFrequency', 'source', 'waitlistConsent'])
+    expect(JSON.stringify(sent)).not.toMatch(/priya|reach_followers/i)
   })
 
-  it('rejects wrongly shaped acquisition answers before reaching the database', async () => {
+  it('refuses an incomplete or out-of-list application before reaching the database', async () => {
     for (const bad of [
-      { ...valid, introducedByCreator: 'yes' },
+      { ...valid, country: undefined },
+      { ...valid, country: 'XX' },
+      { ...valid, country: 'CAN' },
+      { ...valid, participation: 'creator' },
+      { ...valid, participation: undefined },
+      { ...valid, contentInterests: [] },
+      { ...valid, contentInterests: 'music' },
+      { ...valid, contentInterests: ['music', 'faith'] },
+      { ...valid, contentInterests: ['music', 42] },
+      { ...valid, motivation: '   ' },
+      { ...valid, motivation: 'x'.repeat(281) },
+      { ...valid, motivation: '<b>hi</b>' },
+      { ...valid, motivation: 'tab\u0000null' },
+      { ...valid, motivation: 42 },
+      { ...valid, feedbackWilling: undefined },
+      { ...valid, feedbackWilling: 'sometimes' },
+      { ...valid, heardVia: 'billboard' },
+      { ...valid, platform: undefined },
+      { ...valid, audienceSize: undefined },
+      { ...valid, audienceSize: '1k_10k' },
+      { ...valid, publishingFrequency: undefined },
+      { ...valid, publishingFrequency: 'hourly' },
+      { ...valid, platform: 'myspace' },
+      { ...valid, participation: 'both', platform: undefined },
+      { ...supporter, platform: 'youtube' },
+      { ...supporter, audienceSize: 'under_1k' },
+      { ...supporter, creatorProfileUrl: 'https://example.com/me' },
+      { ...valid, creatorProfileUrl: 'http://example.com/me' },
+      { ...valid, creatorProfileUrl: 'javascript:alert(1)' },
+      { ...valid, creatorProfileUrl: 'https://maya:pw@example.com/' },
+      { ...valid, creatorProfileUrl: 'https://localhost/' },
+      { ...valid, creatorProfileUrl: 'https://example.com/' + 'a'.repeat(190) },
+      { ...valid, creatorProfileUrl: 'not a link' },
       { ...valid, creatorRef: 'x'.repeat(41) },
-      { ...valid, intent: ['create'] },
     ]) {
       const d = deps()
-      expect(state(await handleJoin(post(bad), d))).toBe('invalid')
+      expect(state(await handleJoin(post(bad), d)), JSON.stringify(bad).slice(0, 200)).toBe('invalid')
       expect(d.submit).not.toHaveBeenCalled()
     }
+  })
+
+  it('keeps a 280-character motivation and a long legitimate application inside the 4 KB limit', async () => {
+    const d = deps()
+    const long = { ...valid, motivation: 'é'.repeat(280), contentInterests: ['food', 'money', 'tech', 'learning', 'music', 'film', 'comedy', 'gaming', 'art', 'style', 'books', 'fitness', 'sports', 'wellness', 'travel', 'family'],
+      creatorProfileUrl: 'https://example.com/' + 'a'.repeat(170), turnstileToken: 't'.repeat(2048), creatorRef: '0123456789abcdef0123' }
+    expect(new TextEncoder().encode(JSON.stringify(long)).length).toBeLessThanOrEqual(4096)
+    expect(state(await handleJoin(post(long), d))).toBe('ok')
   })
 
   it('is closed when the function switch is off, before any check or call', async () => {
@@ -152,7 +218,7 @@ describe('join-waitlist handler', () => {
   })
 
   it('rejects wrong shapes before reaching the database', async () => {
-    for (const bad of [{ ...valid, email: 42 }, { ...valid, email: '' }, { ...valid, interests: 'all' }, { ...valid, ageConfirmed: 'yes' }, { ...valid, noticeVersion: '' }]) {
+    for (const bad of [{ ...valid, email: 42 }, { ...valid, email: '' }, { ...valid, contentInterests: 'all' }, { ...valid, ageConfirmed: 'yes' }, { ...valid, noticeVersion: '' }]) {
       const d = deps()
       expect(state(await handleJoin(post(bad), d))).toBe('invalid')
       expect(d.submit).not.toHaveBeenCalled()
@@ -414,7 +480,7 @@ describe('database connection', () => {
     }
   })
 
-  it('calls only waitlist_api.submit_v2, with bound parameters', async () => {
+  it('calls only waitlist_api.submit_v3, with bound parameters', async () => {
     const calls: Array<{ text: string; values: unknown[] }> = []
     const sql = (async (strings: TemplateStringsArray, ...values: unknown[]) => {
       calls.push({ text: strings.join('$'), values })
@@ -422,9 +488,10 @@ describe('database connection', () => {
     }) as Sql
     const payload = toPayload(valid, KEYS)
     expect(await submitWithDatabase(sql, payload)).toBe('ok')
-    expect(calls[0].text).toMatch(/^select waitlist_api\.submit_v2\(/)
+    expect(calls[0].text).toMatch(/^select waitlist_api\.submit_v3\(/)
     expect(calls[0].text).not.toMatch(/maya/i)
-    expect(calls[0].values).toEqual(['maya@example.com', ['reach_followers'], 'yes', 'youtube', '1k_10k', 'instagram', true, true, 'notice-2026-11', KEYS.emailKey, KEYS.clientKey, null, null, null])
+    expect(calls[0].values).toEqual(['maya@example.com', 'CA', 'creating', ['books', 'music'], 'I make music videos and want my fans to share in it.', 'yes',
+      'youtube', '10k_50k', 'weekly', 'https://youtube.com/@maya', 'creator', 'instagram', true, true, 'notice-2026-11', KEYS.emailKey, KEYS.clientKey, null])
     const odd = (async () => [{ result: 'something else' }]) as unknown as Sql
     await expect(submitWithDatabase(odd, payload)).rejects.toThrow()
   })

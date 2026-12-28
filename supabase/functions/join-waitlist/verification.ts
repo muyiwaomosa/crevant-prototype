@@ -1,7 +1,7 @@
 // BL-009: the waitlist verification email. Pure, so it can be unit tested.
 // The link carries the token after '#', so it never reaches a server log:
 // the public site's /waitlist/verify page reads it and posts it back.
-import { escapeHtml, footer, type Mail } from '../_shared/email.ts'
+import { escapeHtml, footer, type Mail, type SendResult } from '../_shared/email.ts'
 
 export const VERIFY_PATH = '/waitlist/verify'
 
@@ -36,4 +36,49 @@ export function verificationMail(to: string, origin: string, token: string): Mai
 ${f.html}
 </body></html>`
   return { to, subject: 'Confirm your email for the Splitpost waitlist', text, html }
+}
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005A A17: verification emails can be tested on Staging; the waitlist project (Production) keeps its
+// existing BL-009 behaviour unchanged (founder decision, Dec 18, 2026: "Keep Production as today").
+//
+// The email goes out only when every one of these holds: the function runs on a waitlist project (staging, local
+// Supabase or the waitlist project), a usable sending key (RESEND_API_KEY) and an allowed https verification origin
+// (WAITLIST_VERIFY_ORIGIN) are set, the database login works, and the database issued a token (the address is on the
+// list and unverified). Otherwise nothing is sent, no token is issued, and the visitor gets the same answer.
+
+export type WaitlistProject = 'staging' | 'local' | 'waitlist' | null
+
+/** Whether this project may send verification emails at all. */
+export function verificationEmailsAllowed(project: WaitlistProject): boolean {
+  return project === 'staging' || project === 'local' || project === 'waitlist'
+}
+
+/** Why no verification email can be sent here, for the function's log (fixed text, never a secret), or null. */
+export function verificationEmailProblem(project: WaitlistProject, keySet: boolean, verifyOrigin: string | null): string | null {
+  if (!verificationEmailsAllowed(project)) return 'not a waitlist project; no verification email is sent'
+  if (!keySet) return 'RESEND_API_KEY is not set; no verification email is sent and entries stay unverified'
+  if (!verifyOrigin) return 'WAITLIST_VERIFY_ORIGIN is not an https origin in WAITLIST_ALLOWED_ORIGINS; no verification email is sent'
+  return null
+}
+
+export interface AfterJoinDeps {
+  project: WaitlistProject
+  verifyOrigin: string | null
+  resendKey: string
+  /** The database's single-use 48-hour token for this address, or null (not on the list, already verified). */
+  issue(email: string): Promise<string | null>
+  send(mail: Mail, key: string): Promise<SendResult>
+}
+
+/** join-waitlist's step after an accepted submission (BL-009), behind the project, key and origin checks. Throws only when the provider refused. */
+export function makeAfterJoin(d: AfterJoinDeps): (email: string) => Promise<'sent' | 'skipped'> {
+  return async (email) => {
+    if (!verificationEmailsAllowed(d.project) || !d.verifyOrigin || !d.resendKey) return 'skipped'
+    const token = await d.issue(email)
+    if (!token) return 'skipped'
+    const sent = await d.send(verificationMail(email, d.verifyOrigin, token), d.resendKey)
+    if (!sent.ok) throw new Error(sent.error)
+    return 'sent'
+  }
 }

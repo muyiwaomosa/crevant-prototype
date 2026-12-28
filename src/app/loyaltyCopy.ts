@@ -161,6 +161,7 @@ export function todayFrom(activity: PointsActivityEntry[] | null, now = new Date
 /** One activity entry's title: the Points boost apart from base points (10a "Recent earnings"). */
 export function activityTitle(e: PointsActivityEntry): string {
   if (e.explanationKey === 'weekly_points_boost' || e.component === 'bonus') return e.explanation.startsWith('Points boost') ? e.explanation : 'Points boost'
+  if (e.explanationKey === 'creator_share_points' || e.explanationKey === 'reaction_share_points') return e.explanation
   if (e.source === 'clique_loyalty') return 'Base points'
   return e.explanation
 }

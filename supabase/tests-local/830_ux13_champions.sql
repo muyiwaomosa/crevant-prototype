@@ -121,6 +121,19 @@ insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) n
 on conflict do nothing;
 select ops.set_policy_requirements(c, null, null, null, null, 'ux13 champions test: none required') from unnest(array['fan', 'founder', 'tester']) c;
+-- Since 20270129550000 (founder decision Dec 18, 2026) Champions shows, and answers, only members who accepted a privacy
+-- notice version the founder approved for the leaderboard (tested in 995). Every member here accepted the version
+-- approved for this test, so every case below reads as before; every total below is a multiple of 10, so the rounding
+-- of other members' points (also 20270129550000) changes none of them.
+do $$
+begin
+  if to_regprocedure('ops.set_champions_privacy_versions(text, text[], text)') is not null then
+    perform ops.set_champions_privacy_versions('founder:ux13c', array['1.6-interim'], 'ux13 champions test: the approved notice');
+    insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
+    select pg_temp.u(n), 'privacy', '1.6-interim', 'ux13c-test', now(), 'in_app'
+    from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) n;
+  end if;
+end $$;
 
 -- ===========================================================================
 -- Points, all confirmed now (this Toronto week and month) unless stated.
@@ -145,6 +158,12 @@ begin
   e := pg_temp.pts('03', 'own_audience_referral', 10, 'recognized', true, now());
   insert into sim.award_holds (award_id, reason, placed_by) values (e, 'test fraud hold', 'test');
   e := pg_temp.pts('03', 'qualified_referral', 10, 'pending_review', true, now()); perform pg_temp.pts_then(e, 'rejected', now());
+  -- Since 20270130100000 (founder decision Dec 18, 2026) referral points count on no leaderboard board (tested below and
+  -- in 9991): B's 20 approved referral points leave every board, so B also earns 20 Clique points and the cases below read
+  -- as before.
+  if to_regclass('sim.champions_source_categories') is not null then
+    perform pg_temp.loy('03', 'base', 'recognized', 20, now());
+  end if;
   -- C: 60 now, 15 a week ago (all-time and maybe this month, never this week), 500 before launch (never).
   perform pg_temp.loy('04', 'base', 'recognized', 60, now());
   perform pg_temp.loy('04', 'base', 'recognized', 15, now() - interval '7 days');
@@ -231,6 +250,11 @@ begin
   r := pg_temp.board('06');
   perform pg_temp.ok(r = '[[1, "Adaeze N.", 80], [2, "Marcus H.", 70], [3, "Priya S.", 60], [4, "Tomás R.", 50]]'::jsonb,
                      'this week: confirmed Clique, Boost, approved referrals and feedback recognition only; excluded accounts and the held week absent: ' || r::text);
+  -- 20270130100000: approved referral points are counted by no board (founder decision Dec 18, 2026); before it they were.
+  perform pg_temp.ok(exists (select 1 from sim.champions_counted_entries(now() - interval '1 day') x
+                             where x.member_id = pg_temp.u('03') and x.category in ('qualified_referral', 'own_audience_referral'))
+                     = (to_regclass('sim.champions_source_categories') is null),
+                     'approved referral points count on the board exactly while 20270130100000 is not applied');
   perform pg_temp.ok((select points from sim.champions_totals where period = 'all' and member_id = pg_temp.u('04')) = 75,
                      'all-time from launch: C''s 15 from last week counts, the 500 from before launch does not');
   perform pg_temp.ok((select points from sim.champions_totals where period = 'month' and member_id = pg_temp.u('04'))

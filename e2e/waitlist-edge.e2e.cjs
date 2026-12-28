@@ -33,10 +33,15 @@ async function denied(fn) {
 
 const body = (over = {}) => ({
   email: 'maya@e2e.test',
-  interests: ['reach_followers'],
-  sharesContent: 'yes',
+  // The SP-PRODUCT-005A application (20270129100000): a creator, every required answer.
+  country: 'CA',
+  participation: 'creating',
+  contentInterests: ['music'],
+  motivation: 'Making music with my audience.',
+  feedbackWilling: 'yes',
   platform: 'youtube',
-  audienceBand: '1k_10k',
+  audienceSize: '10k_50k',
+  publishingFrequency: 'weekly',
   source: 'newsletter',
   ageConfirmed: true,
   waitlistConsent: true,
@@ -143,7 +148,7 @@ function postRawHeaders(payload, rawHeaders, url = EDGE_URL) {
     check('one consent record', consents[0].n === 1)
 
     // 8. A repeat submission changes nothing.
-    check('a repeat submission answers ok', (await post(body({ email: 'MAYA@e2e.test', sharesContent: 'not_yet', platform: null, audienceBand: null, source: 'tiktok', interests: [] }), { xff: '198.51.100.8' })).state === 'ok')
+    check('a repeat submission answers ok', (await post(body({ email: 'MAYA@e2e.test', participation: 'supporting', platform: null, audienceSize: null, publishingFrequency: null, source: 'tiktok', country: 'US' }), { xff: '198.51.100.8' })).state === 'ok')
     check('the existing entry is unchanged', JSON.stringify(await rowOf('maya@e2e.test')) === JSON.stringify(first))
 
     // 9. Rate limits use only the trusted hop of X-Forwarded-For.
@@ -246,7 +251,8 @@ function postRawHeaders(payload, rawHeaders, url = EDGE_URL) {
     await owner`update ops.waitlist_rate_limits set window_start = window_start - interval '1 minute' where bucket = 'global'`
     check('global limit: it resets the next minute', (await post(body({ email: email() }), { xff: '203.0.113.122' })).state === 'ok')
     const keys = await owner`select bucket from ops.waitlist_rate_limits`
-    check('rate limit keys never contain an address', keys.every((b) => !/[.@]|2001/.test(b.bucket)))
+    // Keys are 'email:' or 'client:' plus a 64-hex hash, so a bare /2001/ also matched hashes that happen to contain those digits (a random false failure). Look for the test's real addresses instead: any IPv4 (dots), any email (@) or the 2001:db8 IPv6 range used above.
+    check('rate limit keys never contain an address', keys.every((b) => !/[.@]|2001:db8/i.test(b.bucket)))
 
     // 9d. WAITLIST_CLIENT_ADDRESS=ignore: no forwarding header is read, the
     // per-visitor limit is off, and every other control still applies.

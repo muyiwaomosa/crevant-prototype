@@ -69,7 +69,6 @@ founder-approved concepts first, which never blocks functional work.
 | Connection Points strip and My Clique band | Strip reverted to the original card (founder decision, Dec 14), Pushed; band Staging (PR 312) | `claude/sp004-camera-cp`, PR 312 | 2.4 | Desktop strip width (with desktop concept) | Same figure, Simulated label and sheet; Clique ring and unseen badge |
 | Editorial text posts (2.6) | Staging (PR 314) | PR 314 | 2.1 | | Format chosen only by length and first line break; never automatic emphasis |
 | Creator styling through Aa (2.7) | Staging (PR 316, check 116 passes on Staging, switch off) | PR 316 | 2.6, take switches migration | | Bold, cobalt, seafoam underline on chosen words; four backgrounds, each AA; left or centre; live preview; invalid styles show plain (check 116, local test 950) |
-| Design v6: Home, posts, reactions rail and Your Clique (Dec 24) | Pushed | `claude/opening-posts` | 2.1, 2.3, 2.4, 2.6 | One line of comment under a photo needs a small server read; dark mode and video posts to follow | Replaces the cobalt header, the Clique band and Home's points card (VISUAL-BASELINE.md); app unchanged with the switch off |
 | Immersive photo posts (2.3) | Staging (first pass), refinements Pushed | PR 312, `claude/sp004-baseline` | 2.1 | | Edge to edge, byline on gradient, menu beside the name |
 | Immersive video posts | Not started | | 2.3 | Concept needed | Same treatment as photos; playback and completion counting unchanged |
 | Slide-up conversations | Not started | | 2.3, conversations | Concept needed | Comments open over the post; same threads, mutes and pins |
@@ -134,10 +133,10 @@ does not exist yet; it is never counted as passed.
 | Remaining screens | Muted autoplay when visible, pause when scrolled away (decision 1; `video_autoplay`, 20270128600000, check 120, created off) | Built behind its switch; autoplay never opens a session, so it never creates Connection Points (tested, and the test fails if that guard is removed) |
 | Remaining screens | Sound preference in Settings, muted by default (decision 5) | Built with `video_autoplay` (this device only) |
 | Remaining screens | Slide-up conversations | Concept approved Dec 15; to build |
-| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Refined concept awaiting approval (Create wording); Create behaviour already true with `composer_v2` |
+| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: concept approved, to build |
 | Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept approved Dec 15; to build |
 | Remaining screens | My Split, Connection Points and My Clique screens | Concept approved Dec 15; to build |
-| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Refined concept awaiting approval |
+| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Approved (Dec 15) and built |
 | Remaining screens | Onboarding, welcome tour | Concept approved Dec 15; to build |
 | Remaining screens | Notifications, Settings, Help | Concept approved Dec 15; to build |
 | Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept approved Dec 15; to build |
@@ -150,7 +149,7 @@ does not exist yet; it is never counted as passed.
 | Real-device testing on iPhone and Android ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | Founder | In progress with the founder; no results recorded yet |
 | Turning on `take_v2`, `take_capture`, `take_sequencing`, `creator_styling` (with what each needs) on Staging | Founder | Not confirmed yet |
 | Acceptance of each switch on Staging | Founder | None accepted yet |
-| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | Approved Dec 15, except the refined Home, Sign-in and Create (page "Refinements Dec 15"), awaiting approval; Home is not built before it |
+| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | All approved Dec 15. Home is a hybrid (original Clique strip and Connection Points card with the upgraded design), Sign-in approved, Create approved with corrections; all three built |
 | Autoplay never creates Connection Points by scrolling past (decision 1) | App tests, then founder on devices | App tests pass; device check not yet done |
 | Help guides confirmed against devices | Founder, then finalize | Waiting on device testing |
 | Production release plan and approval | Founder | Not started; nothing in SP-PRODUCT-004 is in Production |
@@ -173,9 +172,9 @@ does not exist yet; it is never counted as passed.
 
 | Switch | Needs on as well | Notes |
 | --- | --- | --- |
-| `take_v2` | `reactions` | The take screen itself |
-| `take_capture` | `reactions`, `live_camera`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen |
-| `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback`; recording clips also needs `live_camera` (files and text work without it) |
+| `take_v2` | `reactions` | The take screen itself. 004B: also React to this straight into the reaction screen (Record, Upload, Write switched inside it), the new reaction screens and the synced player in Home; off, React to this is today's link and the 004A screen |
+| `take_capture` | `reactions`, `live_camera`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen. 004B: Record a reaction needs it with `take_v2` and `live_camera` (no Record choice otherwise) |
+| `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback`; recording clips also needs `live_camera` (files and text work without it). 004B: pausing and joining segments, the original in sync, upload alignment and "Show at"; off, one recording or upload as an ordinary video reaction |
 | `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |
 | `live_camera` | `composer_v2` for Create Post; photos open, `video_posts` for video | Created on. Off: no Camera button or recording anywhere; Library stays |
 | `video_autoplay` | `video_posts`, `video_playback` | Created off. Raises video delivery once on; the delivery estimate shows it |
@@ -223,6 +222,7 @@ My Split keeps the approved corrections: points only, "Simulation only • No ca
 | 3.1 | Stronger reaction screen: credited original playable above "Your take", distinct Publish take. **Built** on branch `claude/sp004-takes` (switch 20270128100000, check 115); the original's video plays there without counting towards a qualified completion | `take_v2` | None |
 | 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview. **Built** on branch `claude/sp004-takes`: recordings go through the existing upload checks; the original plays in a corner and is never copied in; camera released on stop or cancel. Real device checks on Staging still needed (insufficient evidence until then) | `take_capture` | No table (see TAKES.md) |
 | 3.3 | Before, after, both, alongside and interactive commentary; independent recording and original playback; repeated pause, comment, resume | `take_sequencing` | B3 below |
+| 004B | Redesigned reactions (founder's Android test, concepts of Dec 15, decisions of Dec 16): React to this opens Record / Upload / Write; full-screen recording with the original as a draggable picture in picture with its own play and pause, one record button, pause and resume into one reaction, Undo last segment, progressive controls; camera-denied help; preview and Home in the same synced player; upload alignment; written reactions with an optional moment. **Draft PR into staging, not to be merged before the 004A Production release.** See [REACTIONS-004B.md](REACTIONS-004B.md) | `take_v2`, `take_capture`, `live_camera`, `take_sequencing` (no new switch) | None (existing sequenced takes; no migration) |
 
 Phase 3 schema changes get a separate written review before they are built, as the scope requires. That review is [TAKES.md](TAKES.md): 3.1 and 3.2 need only switches; 3.3 waits for founder decisions D1 to D4.
 

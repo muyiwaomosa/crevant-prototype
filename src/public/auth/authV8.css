@@ -1,0 +1,1060 @@
+/*
+ * v8.3: the account and setup screens in the v8 look (authV8.ts says when; AuthV8Frame.tsx draws the frame).
+ *
+ * Everything here is scoped: [data-auth-v8] (the frame), [data-look='v8'] (the welcome screens) or
+ * :root[data-design-v3] (the first-run steps inside the members area, where design_v3 is known). With none of them
+ * present nothing matches and the screens are exactly as before.
+ *
+ * Palette and type are the members area's (designV8.css): cobalt #2447A6, seafoam #A8D9CF, coral #FF6B4A (navy text
+ * only), saffron #FFC233 (navy text only), violet #6D5BD0, navy ink #101A36; dark ground #123566, surface #1C4680,
+ * links #FFD166. Archivo 900 capitals for titles. Every text pair is AA (authV8.test.tsx computes them).
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Tokens and the ground.
+ */
+[data-auth-v8] {
+  --a8-bg: #ffffff;
+  --a8-accent: #3b46a0;
+  --a8-mesh: none;
+  --a8-ink: #101a36;
+  --a8-ink2: #4a5270;
+  --a8-card: #ffffff;
+  --a8-cardline: rgb(16 26 54 / 0.07);
+  --a8-input: #ffffff;
+  --a8-input-edge: #d5d9e4;
+  --a8-line: #e3e5ec;
+  --a8-link: #2447a6;
+  --a8-primary: #3b46a0;
+  --a8-primary-hover: #313b8a;
+  --a8-primary-text: #ffffff;
+  --a8-sec: #f3f4f8;
+  --a8-sec-text: #101a36;
+  --a8-soft: #f1f3f8;
+  --a8-focus: #2447a6;
+  --a8-tile: #ffffff;
+  --a8-tile-on: #e6ecfa;
+  --a8-info: #eef1f8;
+  --a8-success: #e3f3ef;
+  --a8-success-text: #0e5144;
+  --a8-error: #fdecea;
+  --a8-error-text: #9b2412;
+  --a8-shadow: 0 30px 60px -34px rgb(16 26 54 / 0.45);
+  --a8-display: 'Archivo Variable', 'Archivo', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --a8-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  min-height: 100dvh;
+  background: var(--a8-mesh), var(--a8-bg);
+  color: var(--a8-ink);
+  font-family: var(--a8-body);
+  line-height: 1.5;
+}
+[data-auth-v8][data-skin='dark'] {
+  --a8-bg: #161a34;
+  --a8-accent: #a8d9cf;
+  --a8-mesh: none;
+  --a8-ink: #ffffff;
+  --a8-ink2: #c3d2ec;
+  --a8-card: #20264a;
+  --a8-cardline: rgb(255 255 255 / 0.08);
+  --a8-input: rgb(255 255 255 / 0.1);
+  --a8-input-edge: rgb(255 255 255 / 0.28);
+  --a8-line: rgb(255 255 255 / 0.14);
+  --a8-link: #ffd166;
+  --a8-primary: #ffffff;
+  --a8-primary-hover: #e6ecf7;
+  --a8-primary-text: #101a36;
+  --a8-sec: rgb(255 255 255 / 0.12);
+  --a8-sec-text: #ffffff;
+  --a8-soft: rgb(255 255 255 / 0.13);
+  --a8-focus: #ffd166;
+  --a8-tile: rgb(255 255 255 / 0.08);
+  --a8-tile-on: rgb(255 255 255 / 0.16);
+  --a8-info: rgb(255 255 255 / 0.1);
+  --a8-success: rgb(168 217 207 / 0.18);
+  --a8-success-text: #ffffff;
+  --a8-error: rgb(255 107 74 / 0.2);
+  --a8-error-text: #ffffff;
+  --a8-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Layout: stacked on phones (the page straight on the ground), split from 1024px (the page on a card).
+ */
+.av8 {
+  display: flex;
+  flex-direction: column;
+}
+.av8-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 22px max(20px, env(safe-area-inset-bottom));
+}
+.av8-page {
+  width: 100%;
+  max-width: 460px;
+}
+.av8-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  width: 100%;
+  max-width: 460px;
+  padding: 18px 0 0;
+  font-size: 13px;
+  color: var(--a8-ink2);
+}
+.av8-links a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.av8-links a:hover {
+  color: var(--a8-ink);
+}
+@media (min-width: 1024px) {
+  .av8 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+  .av8-main {
+    justify-content: center;
+    padding: 48px 56px;
+  }
+  .av8-links {
+    padding: 14px 8px 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. The brand: the collage, the logo and wordmark, Sign in's promise. The concept board is the spec.
+ */
+.av8-brand {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 0 24px 18px;
+}
+.av8-band {
+  margin: 0 -24px 4px;
+}
+.av8[data-compact] .av8-band {
+  display: none;
+}
+.av8[data-compact] .av8-brand {
+  padding-top: 22px;
+}
+.av8-brand-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.av8-logo {
+  width: 36px;
+  height: 36px;
+}
+.av8-wordmark {
+  font: 800 25px/1 var(--a8-display);
+  letter-spacing: -0.02em;
+  color: var(--a8-ink);
+}
+.av8-promise {
+  display: grid;
+  gap: 10px;
+}
+.av8-headline {
+  margin: 0;
+  font: 900 40px/0.93 var(--a8-display);
+  font-stretch: 112%;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  color: var(--a8-ink);
+}
+.av8-headline > span {
+  display: block;
+}
+.av8-headline-2 {
+  color: var(--a8-accent);
+}
+.av8-promise-text {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 15px;
+  color: var(--a8-ink2);
+}
+
+/* The collage: a grid of large tiles, four by four, three across a phone, rotated and bleeding off the top and both
+   sides, fading into the ground at the bottom. Its box sets the height; the tiles size from the viewport. */
+.av8-collage {
+  --a8-tw: min(40vw, 176px);
+  --a8-gap: calc(var(--a8-tw) * 0.07);
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+}
+.av8-collage[data-variant='hero'] {
+  height: max(47dvh, 340px);
+}
+.av8-grid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  grid-template-columns: repeat(4, var(--a8-tw));
+  gap: var(--a8-gap);
+  transform: translate(-50%, -53%) rotate(-9deg);
+}
+.av8-collage[data-variant='band'] .av8-grid {
+  transform: translate(-50%, -37%) rotate(-9deg);
+}
+[data-look='v8'] .welcome-v8-top .av8-grid {
+  transform: translate(-50%, -37%) rotate(-9deg);
+}
+.av8-tile {
+  display: grid;
+  aspect-ratio: 1 / 1.1;
+  overflow: hidden;
+  border: calc(var(--a8-tw) * 0.045) solid var(--a8-t);
+  border-radius: calc(var(--a8-tw) * 0.16);
+  background: var(--a8-t);
+}
+.av8-tile img {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--a8-tw) * 0.12);
+  object-fit: cover;
+}
+.av8-tile[data-word] {
+  align-items: end;
+  padding: 0 calc(var(--a8-tw) * 0.12) calc(var(--a8-tw) * 0.14);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a8-t), #fff 12%), var(--a8-t));
+}
+.av8-tile span {
+  font: 900 calc(var(--a8-tw) * 0.15) / 0.95 var(--a8-display);
+  font-stretch: 112%;
+  text-transform: uppercase;
+  color: var(--a8-tt);
+}
+.av8-tile[data-tone='saffron'] span {
+  justify-self: end;
+  align-self: center;
+  max-width: 5ch;
+  text-align: left;
+}
+.av8-tile[data-tone='cobalt'] {
+  --a8-t: #3b46a0;
+  --a8-tt: #ffffff;
+}
+.av8-tile[data-tone='coral'] {
+  --a8-t: #ef7f5f;
+}
+.av8-tile[data-tone='saffron'] {
+  --a8-t: #f5c542;
+  --a8-tt: #101a36;
+}
+.av8-tile[data-tone='seafoam'] {
+  --a8-t: #a8d9cf;
+}
+.av8-tile[data-tone='violet'] {
+  --a8-t: #5b4fc4;
+}
+
+@media (min-width: 1024px) {
+  /* Split: the collage fills the left half; the logo, Sign in's promise and the page sit on the right. */
+  .av8,
+  .av8-welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    min-height: 100dvh;
+  }
+  .av8-brand {
+    display: contents;
+  }
+  .av8 .av8-band,
+  .av8[data-compact] .av8-band,
+  .av8-welcome-art {
+    display: block;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    margin: 0;
+  }
+  .av8 .av8-band .av8-collage,
+  .av8-welcome-art .av8-collage {
+    --a8-tw: min(17vw, 260px);
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .av8 .av8-band .av8-grid {
+    transform: translate(-50%, -50%) rotate(-10deg);
+  }
+  .av8-brand > .av8-brand-top,
+  .av8-brand > .av8-promise {
+    grid-column: 2;
+    width: 100%;
+    max-width: 460px;
+    justify-self: center;
+  }
+  .av8-brand > .av8-brand-top {
+    grid-row: 1;
+    padding-top: 48px;
+  }
+  .av8-brand > .av8-promise {
+    grid-row: 2;
+    padding-top: 22px;
+  }
+  .av8 .av8-main {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .av8-logo {
+    width: 44px;
+    height: 44px;
+  }
+  .av8-wordmark {
+    font-size: 30px;
+  }
+  .av8-headline {
+    font-size: clamp(40px, 3.4vw, 54px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 3b. Welcome (AuthV8Welcome), the board's first screen: the collage over the top ~45% of a phone, then the logo, the
+ *     headline, the line, two full-width pills and the note, all left-aligned. From 1024px the collage fills the
+ *     left half and the words sit on the right.
+ */
+.av8-welcome {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.av8-welcome-body {
+  display: grid;
+  align-content: start;
+  gap: 0;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 20px max(18px, env(safe-area-inset-bottom));
+}
+.av8-welcome .av8-headline {
+  margin-top: 16px;
+}
+.av8-welcome-sub {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--a8-ink2);
+}
+.av8-welcome-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+.av8-pill {
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.av8-pill[data-tone='solid'] {
+  background: var(--a8-primary);
+  color: var(--a8-primary-text);
+}
+.av8-pill[data-tone='soft'] {
+  background: var(--a8-soft);
+  color: var(--a8-ink);
+}
+.av8-pill:focus-visible {
+  outline: 2px solid var(--a8-focus);
+  outline-offset: 2px;
+}
+.av8-welcome-invite {
+  margin: -2px 0 2px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--a8-ink2);
+}
+.av8-welcome-invite a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--a8-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.av8-welcome-note {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--a8-ink2);
+}
+@media (min-width: 1024px) {
+  .av8-welcome {
+    display: grid;
+  }
+  .av8-welcome-body {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-content: center;
+    max-width: 480px;
+    padding: 48px 56px;
+  }
+  .av8-welcome .av8-headline {
+    font-size: 64px;
+  }
+  .av8-welcome-sub {
+    font-size: 18px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. The page: the Archivo title, fields, buttons, consent tiles, messages. On phones straight on the ground, as the
+ *    concept's Welcome; from 1024px on a rounded card.
+ */
+.av8-sheet {
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 1024px) {
+  .av8-sheet {
+    padding: 36px 34px 32px;
+    border-radius: 34px;
+    background: var(--a8-card);
+    box-shadow: var(--a8-shadow), inset 0 0 0 1px var(--a8-cardline);
+  }
+}
+.av8-title {
+  margin: 0;
+  font: 900 34px/0.96 var(--a8-display);
+  font-stretch: 115%;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--a8-ink);
+}
+.av8[data-promise] .av8-title {
+  font-size: 24px;
+}
+@media (min-width: 1024px) {
+  .av8-title,
+  .av8[data-promise] .av8-title {
+    font-size: 32px;
+  }
+}
+.av8-intro {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--a8-ink2);
+}
+.av8-intro strong {
+  color: var(--a8-ink);
+}
+
+/* Text colours from the classic markup, mapped onto the skin. */
+[data-auth-v8] .text-ink-900,
+[data-auth-v8] .text-ink-800 {
+  color: var(--a8-ink);
+}
+[data-auth-v8] .text-ink-700,
+[data-auth-v8] .text-ink-600,
+[data-auth-v8] .text-muted {
+  color: var(--a8-ink2);
+}
+[data-auth-v8] .text-brand-700,
+[data-auth-v8] .text-brand-600 {
+  color: var(--a8-link);
+}
+
+/* Fields: 52px, radius 16, the input tint; labels at 650. */
+[data-auth-v8] input:not([type='checkbox']):not([type='radio']) {
+  min-height: 52px;
+  border-radius: 16px;
+  border-color: var(--a8-input-edge);
+  background: var(--a8-input);
+  color: var(--a8-ink);
+}
+[data-auth-v8] input:not([type='checkbox']):not([type='radio']):focus {
+  border-color: var(--a8-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a8-focus) 28%, transparent);
+}
+[data-auth-v8] label {
+  color: var(--a8-ink);
+}
+[data-auth-v8] [data-testid$='-toggle'] {
+  color: var(--a8-link);
+}
+[data-auth-v8] [data-testid$='-toggle']:hover {
+  background: var(--a8-tile-on);
+}
+
+/* Buttons: the pill, 52px; primary cobalt (white in dark), secondary the soft fill. */
+[data-auth-v8] button.bg-brand-600,
+[data-auth-v8] a.bg-brand-600 {
+  min-height: 52px;
+  background: var(--a8-primary);
+  color: var(--a8-primary-text);
+  font-weight: 750;
+  box-shadow: 0 12px 24px -14px rgb(36 71 166 / 0.8);
+}
+[data-auth-v8] button.bg-brand-600:hover,
+[data-auth-v8] a.bg-brand-600:hover {
+  background: var(--a8-primary-hover);
+}
+[data-auth-v8] button.border-ink-200 {
+  min-height: 52px;
+  border-color: transparent;
+  background: var(--a8-sec);
+  color: var(--a8-sec-text);
+}
+[data-auth-v8] button:focus-visible,
+[data-auth-v8] a:focus-visible {
+  outline: 2px solid var(--a8-focus);
+  outline-offset: 2px;
+}
+
+/* Consent and 18+ checkboxes: each a tappable tile (at least 52px), a 22px box. Same words, same input. */
+[data-auth-v8] label:has(> input[type='checkbox']) {
+  display: flex;
+  min-height: 52px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--a8-tile);
+  box-shadow: inset 0 0 0 1px var(--a8-line);
+  color: var(--a8-ink);
+  cursor: pointer;
+}
+[data-auth-v8] label:has(> input[type='checkbox']:checked) {
+  background: var(--a8-tile-on);
+  box-shadow: inset 0 0 0 2px var(--a8-focus);
+}
+[data-auth-v8] input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 0;
+  accent-color: #2447a6;
+}
+[data-auth-v8][data-skin='dark'] input[type='checkbox'] {
+  accent-color: #ffd166;
+}
+[data-auth-v8] [data-testid='policies'] {
+  display: grid;
+  gap: 10px;
+}
+[data-auth-v8] [data-testid='policies'] ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 16px 12px 34px;
+  border-radius: 18px;
+  background: var(--a8-tile);
+}
+
+/* Messages: tinted, radius 18. */
+[data-auth-v8] [role='status'].rounded-2xl,
+[data-auth-v8] [role='alert'].rounded-2xl {
+  border-radius: 18px;
+  box-shadow: none;
+}
+[data-auth-v8] .bg-ink-100\/70,
+[data-auth-v8] .bg-paper {
+  background: var(--a8-info);
+  color: var(--a8-ink);
+}
+[data-auth-v8] .bg-brand-50 {
+  background: var(--a8-success);
+  color: var(--a8-success-text);
+}
+[data-auth-v8] .bg-danger-tint {
+  background: var(--a8-error);
+  color: var(--a8-error-text);
+}
+[data-auth-v8] .text-brand-800 {
+  color: var(--a8-success-text);
+}
+
+/* The name step's progress, inside the frame. */
+[data-auth-v8] [role='progressbar'] {
+  height: 8px;
+  background: var(--a8-line);
+}
+[data-auth-v8] [role='progressbar'] > div {
+  background: linear-gradient(90deg, #2447a6, #6d5bd0 60%, #ff6b4a);
+}
+[data-auth-v8][data-skin='dark'] [role='progressbar'] > div {
+  background: linear-gradient(90deg, #a8d9cf, #ffc233);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. The welcome screens (welcomeScreens.tsx, data-look="v8"), after the concept board's Welcome: the photo collage
+ *    and the logo on top, then each screen left-aligned in Archivo capitals, on the light mesh or the navy skin. The
+ *    locked wording and illustrations are untouched (each illustration sits on a small colour block).
+ */
+[data-look='v8'][data-testid='welcome-screens'][data-auth-v8] {
+  min-height: 0;
+  background: var(--a8-mesh), var(--a8-bg);
+  color: var(--a8-ink);
+}
+[data-look='v8'] .welcome-v8-top {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 24px 0;
+  overflow: hidden;
+}
+[data-look='v8'] .welcome-v8-top .av8-collage {
+  height: min(30dvh, 250px);
+  margin: 0 -24px;
+  width: calc(100% + 48px);
+}
+[data-look='v8'] [data-testid^='welcome-screen-'] > div {
+  justify-content: flex-start;
+  max-width: 560px;
+  padding-top: 14px;
+}
+[data-look='v8'] [data-testid^='welcome-screen-'] .text-center {
+  text-align: left;
+}
+[data-look='v8'] [data-testid^='welcome-screen-'] .mx-auto.max-w-md {
+  margin-inline: 0;
+}
+[data-look='v8'] [data-testid^='welcome-screen-'] .justify-center {
+  justify-content: flex-start;
+}
+[data-look='v8'] .welcome-eyebrow {
+  width: fit-content;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #a8d9cf;
+  color: #101a36;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+[data-look='v8'] [data-testid='welcome-screen-2'] .welcome-eyebrow {
+  background: #ffc233;
+}
+[data-look='v8'] [data-testid='welcome-screen-3'] .welcome-eyebrow {
+  background: #ff6b4a;
+}
+[data-look='v8'] [data-testid='welcome-screen-4'] .welcome-eyebrow {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #e3e5ec;
+}
+[data-look='v8'] .welcome-art {
+  max-width: 7rem;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 22px;
+  background: #2447a6;
+  box-shadow: 0 16px 28px -18px rgb(16 26 54 / 0.6);
+  transform: rotate(-3deg);
+}
+[data-look='v8'] [data-testid='welcome-screen-2'] .welcome-art {
+  background: #1f4a86;
+}
+[data-look='v8'] [data-testid='welcome-screen-3'] .welcome-art {
+  background: #2160c0;
+}
+[data-look='v8'] [data-testid='welcome-screen-4'] .welcome-art {
+  background: #1c4680;
+}
+[data-look='v8'] .welcome-headline {
+  margin-top: 14px;
+  font-family: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(30px, 8.6vw, 44px);
+  font-weight: 900;
+  font-stretch: 115%;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 0.96;
+}
+[data-look='v8'] [data-testid^='welcome-screen-'] .mt-5.max-w-md {
+  margin-top: 12px;
+}
+/* The light skin: navy ink, cobalt and the kicker red in place of the ivory, seafoam and apricot of the cobalt ground. */
+[data-look='v8'][data-skin='light'] .text-sp-bg {
+  color: #101a36;
+}
+[data-look='v8'][data-skin='light'] .text-sp-secondary {
+  color: #2447a6;
+}
+[data-look='v8'][data-skin='light'] .text-sp-accent {
+  color: #982d16;
+}
+[data-look='v8'][data-skin='light'] .welcome-eyebrow {
+  color: #101a36;
+}
+[data-look='v8'][data-skin='light'] .ring-sp-bg\/60 {
+  --tw-ring-color: rgb(16 26 54 / 0.35);
+}
+[data-look='v8'][data-skin='light'] [data-testid='welcome-dots'] .bg-sp-bg {
+  background: #2447a6;
+}
+[data-look='v8'][data-skin='light'] [data-testid='welcome-dots'] .bg-sp-pagination {
+  background: #b9c3dc;
+}
+[data-look='v8'] button.bg-sp-bg {
+  min-height: 52px;
+  max-width: none;
+}
+[data-look='v8'][data-skin='light'] button.bg-sp-bg {
+  background: #2447a6;
+  color: #ffffff;
+  box-shadow: 0 12px 24px -14px rgb(36 71 166 / 0.8);
+}
+[data-look='v8'][data-skin='dark'] button.bg-sp-bg {
+  background: #ffffff;
+  color: #101a36;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-look='v8'] .welcome-art {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. The first-run steps inside the members area (interests, the profile picture, the preference questions), where
+ *    design_v3 is known: the white card with a colour-block band, Archivo capitals, the progress in brand colours and
+ *    chosen interests as colour blocks.
+ */
+:root[data-design-v3] main[data-testid^='first-run-'] h1 {
+  font-family: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  font-size: 28px;
+  font-weight: 900;
+  font-stretch: 115%;
+  line-height: 0.98;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] main[data-testid^='first-run-'] > div > .rounded-card {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: var(--v8-card);
+  box-shadow:
+    0 30px 60px -34px rgb(16 26 54 / 0.45),
+    var(--v8-cardline);
+  padding-top: 34px;
+}
+:root[data-design-v3] main[data-testid^='first-run-'] > div > .rounded-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: linear-gradient(90deg, #2447a6 0 25%, #a8d9cf 25% 50%, #ffc233 50% 75%, #ff6b4a 75%);
+}
+:root[data-design-v3] main[data-testid^='first-run-'] [role='progressbar'] {
+  height: 8px;
+  background: var(--v8-line);
+}
+:root[data-design-v3] main[data-testid^='first-run-'] [role='progressbar'] > div {
+  background: linear-gradient(90deg, #2447a6, #6d5bd0 60%, #ff6b4a);
+}
+:root[data-design-v3][data-theme='dark'] main[data-testid^='first-run-'] [role='progressbar'] > div {
+  background: linear-gradient(90deg, #a8d9cf, #ffc233);
+}
+:root[data-design-v3] main[data-testid^='first-run-'] .text-brand-700 {
+  color: var(--v8-link);
+}
+/* The step kicker (concept: "STEP 2 OF 3"): small capitals after a coral dot. */
+:root[data-design-v3] main[data-testid^='first-run-'] > div > div:first-child p.text-sm,
+:root[data-design-v3] main[data-testid^='first-run-'] > div > .space-y-2 > p.text-sm,
+:root[data-design-v3] main[data-testid^='first-run-'] > div > div:first-child .space-y-2 > p.text-sm {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--v8-kick);
+}
+:root[data-design-v3] main[data-testid^='first-run-'] > div > div:first-child p.text-sm::before,
+:root[data-design-v3] main[data-testid^='first-run-'] > div > .space-y-2 > p.text-sm::before,
+:root[data-design-v3] main[data-testid^='first-run-'] > div > div:first-child .space-y-2 > p.text-sm::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  border-radius: 999px;
+  background: #ff6b4a;
+}
+:root[data-design-v3] main[data-testid^='first-run-'] p.text-sm .text-ink-600 {
+  color: var(--v8-ink2);
+  font-weight: 700;
+}
+/* Choose interests (InterestsSetup, data-look="v8"), the board exactly: the step with a coral dot and "Skip for now"
+   small at the top right, the heading and the line on the ground (no card, no progress bar), two columns of photo
+   tiles, and a sticky full-width "Continue · N picked". A picked tile wears its colour frame; every tile has a
+   coloured bar with its name and a check circle (white and ticked when picked). Navy text on coral, saffron and
+   seafoam; white on cobalt and violet. Dark: the board's warm tones on the navy ground. */
+:root[data-design-v3] main.interests-v8 {
+  --iv8-bg: #ffffff;
+  --iv8-ink: #101a36;
+  --iv8-ink2: #4a5270;
+  --iv8-primary: #3b46a0;
+  --iv8-primary-text: #ffffff;
+  --iv8-dot: #a8361a;
+  --iv8-dot-mark: #ef6b47;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 18px 112px;
+  color: var(--iv8-ink);
+}
+:root[data-design-v3][data-theme='dark'] main.interests-v8 {
+  --iv8-bg: #243461;
+  --iv8-ink: #ffffff;
+  --iv8-ink2: #d2dbef;
+  --iv8-primary: #ffffff;
+  --iv8-primary-text: #101a36;
+  --iv8-dot: #ffb199;
+  --iv8-dot-mark: #ff8a6b;
+}
+:root[data-design-v3] body:has(main.interests-v8) {
+  background: var(--iv8-page, #ffffff);
+}
+:root[data-design-v3][data-theme='dark'] body:has(main.interests-v8) {
+  --iv8-page: #243461;
+}
+.interests-v8-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.interests-v8-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--iv8-dot);
+}
+.interests-v8-step::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--iv8-dot-mark);
+}
+.interests-v8-skip {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--iv8-ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.interests-v8-skip:focus-visible,
+.interests-v8-continue:focus-visible {
+  outline: 3px solid var(--v8-focus, #2447a6);
+  outline-offset: 2px;
+}
+:root[data-design-v3] main.interests-v8 h1.interests-v8-title {
+  margin: 4px 0 0;
+  font-family: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 0.98;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--iv8-ink);
+  outline: none;
+}
+.interests-v8-intro {
+  margin: 10px 0 18px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--iv8-ink2);
+}
+/* The picker's legend, hint and count stay for screen readers; the board shows none of them. */
+main.interests-v8 fieldset > p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root[data-design-v3] .topic-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 0;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile] {
+  --tone: #3b46a0;
+  --tone-text: #ffffff;
+  position: relative;
+  display: block;
+  min-height: 0;
+  aspect-ratio: 1.3 / 1;
+  padding: 0;
+  overflow: hidden;
+  border: 4px solid transparent;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--tone), #ffffff 70%);
+  color: var(--tone-text);
+  text-align: left;
+  opacity: 1;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:nth-child(6n + 2) {
+  --tone: #ef7f5f;
+  --tone-text: #101a36;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:nth-child(6n + 3) {
+  --tone: #f5c542;
+  --tone-text: #101a36;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:nth-child(6n + 4) {
+  --tone: #a8d9cf;
+  --tone-text: #101a36;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:nth-child(6n + 5) {
+  --tone: #6d5bd0;
+  --tone-text: #ffffff;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:nth-child(6n + 6) {
+  --tone: #2b3b8f;
+  --tone-text: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .topic-tiles > button[data-tile] {
+  --tone: #e0a24a;
+  --tone-text: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .topic-tiles > button[data-tile]:nth-child(6n + 2),
+:root[data-design-v3][data-theme='dark'] .topic-tiles > button[data-tile]:nth-child(6n + 4) {
+  --tone: #8cc79a;
+  --tone-text: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .topic-tiles > button[data-tile]:nth-child(6n + 3) {
+  --tone: #f09a6b;
+  --tone-text: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .topic-tiles > button[data-tile]:nth-child(6n + 6) {
+  --tone: #9cc7ef;
+  --tone-text: #101a36;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile][aria-pressed='true'] {
+  border-color: var(--tone);
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:disabled {
+  opacity: 0.55;
+}
+:root[data-design-v3] .topic-tiles .topic-tile-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root[data-design-v3] .topic-tiles .topic-tile-bar {
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 3px 3px 10px;
+  border-radius: 16px;
+  background: var(--tone);
+  color: var(--tone-text);
+}
+:root[data-design-v3] .topic-tiles .topic-tile-label {
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.12;
+}
+:root[data-design-v3] .topic-tiles .topic-tile-check {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.85);
+}
+:root[data-design-v3] .topic-tiles > button[aria-pressed='true'] .topic-tile-check {
+  background: #ffffff;
+  color: #101a36;
+}
+:root[data-design-v3] .topic-tiles > button[data-tile]:focus-visible {
+  outline: 3px solid var(--v8-focus, #2447a6);
+  outline-offset: 2px;
+}
+/* The sticky "Continue · N picked": the tiles scroll under it and fade into the ground. */
+.interests-v8-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 26px 18px max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--iv8-bg) 45%);
+  pointer-events: none;
+}
+.interests-v8-continue {
+  width: min(444px, 100%);
+  min-height: 54px;
+  border-radius: 999px;
+  background: var(--iv8-primary);
+  color: var(--iv8-primary-text);
+  font-size: 16px;
+  font-weight: 750;
+  pointer-events: auto;
+}
+.interests-v8-continue:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+:root[data-design-v3] main[data-testid^='first-run-'] button.bg-brand-600 {
+  min-height: 52px;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font-weight: 750;
+}
+:root[data-design-v3] main[data-testid^='first-run-'] button.border-ink-200:not([aria-pressed]) {
+  border-color: transparent;
+  background: var(--v8-sec);
+  color: var(--v8-sect);
+}
+/* The profile picture step: the placeholder on a colour block. */
+:root[data-design-v3] main[data-testid='first-run-photo'] [data-testid='photo-placeholder'] {
+  background: #a8d9cf;
+  color: #101a36;
+  box-shadow: 0 0 0 6px #ffc233;
+}

@@ -41,6 +41,32 @@ export function setVideoSound(on: boolean) {
   }
 }
 
+/**
+ * The original video's sound under a recorded reaction (founder request, Dec 24): full, lowered or muted, so the
+ * reaction's own voice can be heard over it. The reaction's sound is never changed by it. Kept on this device, as the
+ * choice above is; full by default.
+ */
+export type ReactionOriginalSound = 'full' | 'lowered' | 'muted'
+const REACTION_ORIGINAL_SOUND_KEY = 'splitpost.reaction_original_sound'
+export function reactionOriginalSound(): ReactionOriginalSound {
+  try {
+    const v = typeof window !== 'undefined' ? window.localStorage.getItem(REACTION_ORIGINAL_SOUND_KEY) : null
+    return v === 'lowered' || v === 'muted' ? v : 'full'
+  } catch {
+    return 'full'
+  }
+}
+export function setReactionOriginalSound(level: ReactionOriginalSound) {
+  try {
+    if (level === 'full') window.localStorage.removeItem(REACTION_ORIGINAL_SOUND_KEY)
+    else window.localStorage.setItem(REACTION_ORIGINAL_SOUND_KEY, level)
+  } catch {
+    // Storage unavailable (private mode): the choice lasts while the page is open.
+  }
+}
+/** The next level for the one control: full, then lowered, then muted, then full again. */
+export const NEXT_REACTION_ORIGINAL_SOUND: Record<ReactionOriginalSound, ReactionOriginalSound> = { full: 'lowered', lowered: 'muted', muted: 'full' }
+
 /** Reduced motion or data saver: no autoplay. */
 export function autoplayAllowed(): boolean {
   if (typeof window === 'undefined') return false
@@ -63,6 +89,12 @@ export type Autoplay = {
   takeAppVolumeChange: () => boolean
   /** Whether the app has played this video by itself (for tests and the UI). */
   autoplayed: boolean
+  /**
+   * Playback hand-off (playbackHandoff.ts): the app carries on a video it was already playing by itself elsewhere (a
+   * muted autoplay on Home, carried into the post page), with the same sound. Like any autoplay it counts nothing, and
+   * only where autoplay is allowed (switch on, no reduced motion or data saver). Returns false when it did not start.
+   */
+  continueByApp: (muted: boolean) => boolean
 }
 
 export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, enabled: boolean, ready: boolean): Autoplay {
@@ -73,7 +105,7 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
   const [autoplayed, setAutoplayed] = useState(false)
   const on = enabled && ready && autoplayAllowed()
 
-  const start = useCallback((v: HTMLVideoElement) => {
+  const start = useCallback((v: HTMLVideoElement, muted?: boolean) => {
     if (current && current !== v && !current.paused) current.pause()
     current = v
     const attempt = (muted: boolean) => {
@@ -83,7 +115,7 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
       const p = v.play()
       return p && typeof p.then === 'function' ? p : Promise.resolve()
     }
-    attempt(!videoSoundOn())
+    attempt(muted ?? !videoSoundOn())
       .catch(() => (v.muted ? Promise.reject(new Error('blocked')) : attempt(true)))
       .then(
         () => setAutoplayed(true),
@@ -138,5 +170,11 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
       return true
     },
     autoplayed,
+    continueByApp: (muted: boolean) => {
+      const v = ref.current
+      if (!on || engagedRef.current || !v) return false
+      start(v, muted)
+      return true
+    },
   }
 }

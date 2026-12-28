@@ -22,7 +22,7 @@ import { OfficialBadge, OfficialProvider } from './officialContext'
 import { OfficialFollowCard, OfficialFollowNotice, OfficialProfileActions, OfficialSlot, welcomeParts } from './official'
 import { OfficialPanel, audienceSummary } from './control'
 import { MemberLink, PostItem, RelationshipButtons } from './components'
-import { SupportButton } from './relationships'
+import { SupportCreatorButton } from './supportCreator'
 import { isWelcomeText } from './officialWelcome'
 
 const start = vi.fn()
@@ -373,17 +373,18 @@ describe('the official account offers Follow or Unfollow only, on every surface 
     expect(screen.getByRole('button', { name: /Join Clique/ })).toBeTruthy()
   })
 
-  it('Support never appears for the official account, and does for a member', async () => {
-    const api = fakeApi({ supportIntent: vi.fn(async () => null) })
+  it('Support never appears for the official account, and does for a member (the nonfinancial Support, SP-PRODUCT-007)', async () => {
+    const api = fakeApi()
+    const props = { onChange: () => undefined, onShare: () => undefined, onSeePosts: () => undefined }
     wrap(
       api,
       <>
-        <SupportButton creator={{ id: OFFICIAL.id, displayName: 'Splitpost' }} />
-        <SupportButton creator={{ id: 'm-1', displayName: 'Jane' }} />
+        <SupportCreatorButton creator={{ id: OFFICIAL.id, username: 'splitpost', displayName: 'Splitpost', followedByMe: true, inMyClique: false }} {...props} />
+        <SupportCreatorButton creator={{ id: 'm-1', username: 'jane', displayName: 'Jane', followedByMe: false, inMyClique: false }} {...props} />
       </>,
     )
-    await waitFor(() => expect(screen.getAllByTestId('support-button')).toHaveLength(1))
     await waitFor(() => expect(api.officialAccount).toHaveBeenCalled())
-    expect(screen.getAllByTestId('support-button')).toHaveLength(1)
+    await waitFor(() => expect(screen.getAllByTestId('support-creator-button')).toHaveLength(1))
+    expect(screen.getByTestId('support-creator-button').textContent).toBe('Support Jane')
   })
 })

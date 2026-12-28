@@ -186,9 +186,14 @@ sending-only keys) and each gets the same `WAITLIST_HANDOFF_KEY` value.
    the email is confirmed.
 2. In Control Center, choose **Import verified applicants**. The applicant
    appears, with their answers and the date the copy expires.
-3. Select them, choose a cohort, and **Approve selected**.
+3. Select them, choose a cohort, and **Approve selected** (with the waves
+   migration `20270129700000`: **Shortlist selected**).
 4. **Send approved invitations**, then confirm. The result says 1 invitation
-   sent, and the email arrives with a `/register/<code>` link.
+   sent, and the email arrives with a `/register/<code>` link. With the waves
+   migration there is no such button: on **Waves**, create a wave, add the
+   applicant from **Shortlist**, choose **Invite wave 1**, then **Yes,
+   invite** (`docs/sp-product-005/WAITLIST-DESIGN.md`, section 9). Nothing is
+   offered for sending until a wave is confirmed.
 5. Register through the link and finish onboarding.
 6. Control Center shows **Accepted by the email provider** 1, then
    **Delivery confirmed** 1 once Resend's event arrives, then **Invitation

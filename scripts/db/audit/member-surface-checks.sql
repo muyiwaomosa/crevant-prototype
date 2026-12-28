@@ -602,6 +602,88 @@ begin
   if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
     expected := expected || array['public.app_mod_report_segments(uuid)'];
   end if;
+  -- SP-PRODUCT-004 (20270128700000): the My Clique limit (25), for members to show "n of 25"; tested in 991 and
+  -- checked in 121.
+  if to_regprocedure('public.app_clique_limit()') is not null then
+    expected := expected || array['public.app_clique_limit()'];
+  end if;
+  -- SP-PRODUCT-005 (20270129000000): a profile's originals and reactions with their counts (visible members and posts
+  -- only, while profile_reactions is on), and the unified Activity feed with its read marks (the member's own, while
+  -- activity_centre and activity_feed are on); tested in 994 and checked in 124.
+  if to_regprocedure('public.app_activity_feed(timestamptz, integer)') is not null then
+    expected := expected || array['public.app_member_posts_kind_page(uuid,text,timestamp with time zone,uuid,integer)',
+                                  'public.app_member_post_counts(uuid)', 'public.app_activity_feed(timestamp with time zone,integer)',
+                                  'public.app_mark_activity_read(text[])', 'public.app_mark_all_activity_read()'];
+  end if;
+  -- SP-PRODUCT-005D (20270129400000): the Champions periods (every privacy check live on every read, while
+  -- community_champions and champions_periods are on) and the member's own points by source and achievements (while
+  -- split_journey is on); tested in 999 and checked in 128.
+  if to_regprocedure('public.app_champions_period(text)') is not null then
+    expected := expected || array['public.app_champions_period(text)', 'public.app_my_points_by_source()', 'public.app_my_achievements()'];
+  end if;
+  -- SP-PRODUCT-005C (20270129580000): reaction permanence, the creator's opt-in (read and set, turning on only while
+  -- reaction_permanence is on) and the author's acceptance for one publication; tested in 9992 and checked in 131.
+  if to_regprocedure('public.app_accept_reaction_permanence(uuid, uuid)') is not null then
+    expected := expected || array['public.app_reaction_persistence()', 'public.app_set_reaction_persistence(boolean)',
+                                  'public.app_accept_reaction_permanence(uuid,uuid)'];
+  end if;
+  -- SP-PRODUCT-005H (20270129600000): the founder dashboard (founder only inside, while founder_intelligence is on;
+  -- aggregates only); tested in 9993 and checked in 132.
+  if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
+    expected := expected || array['public.app_founder_intelligence(integer)'];
+  end if;
+  -- SP-PRODUCT-005H dashboard glance (20270130300000): the founder dashboard's verdicts and overview figures (founder only
+  -- inside, while founder_intelligence is on; aggregates only); tested in 99990 and checked in 138.
+  if to_regprocedure('public.app_founder_glance(integer)') is not null then
+    expected := expected || array['public.app_founder_glance(integer)'];
+  end if;
+  -- SP-PRODUCT-005A (20270129700000): the founder's invitation waves (the founder only inside); tested in 9994 and
+  -- checked in 133.
+  if to_regclass('ops.waitlist_waves') is not null then
+    expected := expected || array['public.app_founder_waitlist_waves()', 'public.app_founder_waitlist_wave(text,uuid,uuid[],integer)'];
+  end if;
+  -- SP-PRODUCT-005I revised (20270130000000): the member's own relationships (multipliers by active months) and
+  -- qualification progress (while split_journey is on); tested in 9996 and checked in 135.
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := expected || array['public.app_my_connections()', 'public.app_my_qualification()'];
+  end if;
+  -- SP-PRODUCT-005D leaderboard categories (20270130100000): Overall, Top Creators and Top Supporters (every privacy
+  -- check live on every read, while community_champions and champions_periods are on); tested in 9991 and checked in 130.
+  if to_regprocedure('public.app_champions_category(text, text)') is not null then
+    expected := expected || array['public.app_champions_category(text,text)'];
+  end if;
+  -- SP-PRODUCT-007 poster backfill (20270130600000): the member's own live video posts without a poster (owner only,
+  -- read only, while video_playback is on); tested in 99991 and checked in 140.
+  if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
+    expected := expected || array['public.app_my_videos_without_poster(integer)'];
+  end if;
+  -- Premium redesign v8 (20270131200000): Home's Reactions rail and Top reactions (read only, members only; nothing
+  -- unless design_v3 and reactions are on); tested in 99995 and checked in 145.
+  if to_regprocedure('public.app_top_reactions(text,integer)') is not null then
+    expected := expected || array['public.app_reactions_feed(timestamp with time zone,uuid,integer)', 'public.app_top_reactions(text,integer)'];
+  end if;
+  -- Premium redesign v8 small reads (20270131300000): Member since, Insights totals (own), Activity's new posts and the
+  -- first takes of several posts (read only, members only; nothing unless design_v3 is on); tested in 99996, checked in 146.
+  if to_regprocedure('public.app_posts_takes(uuid[],integer)') is not null then
+    expected := expected || array['public.app_member_since(uuid)', 'public.app_insights_totals(integer)',
+                                  'public.app_activity_new_posts(timestamp with time zone,integer)', 'public.app_posts_takes(uuid[],integer)'];
+  end if;
+  -- Premium redesign v8 Champions photos (20270131400000): the member's own opt-in, recording the wording they accepted,
+  -- and their own wording read (both need community_champions); tested in 99997, checked in 147.
+  if to_regprocedure('public.app_champions_set_show(boolean,text)') is not null then
+    expected := expected || array['public.app_champions_set_show(boolean,text)', 'public.app_champions_opt_in()'];
+  end if;
+  -- Splitpost v8.1 (20270131600000): a post's colour skin and story, saved by its author on their own live original post
+  -- and read for live posts of visible members; tested in 99998, checked in 148.
+  if to_regprocedure('public.app_post_extras(uuid[])') is not null then
+    expected := expected || array['public.app_post_extras(uuid[])', 'public.app_set_post_extras(uuid,text,text)'];
+  end if;
+  -- Splitpost v8.3 (20270131980000): a comment or reply with a photo, the check before its upload, and the photo paths of
+  -- visible comments (members only; adding needs comment_photos); tested in 99999, checked in 157.
+  if to_regprocedure('public.app_comment_photos(uuid[])') is not null then
+    expected := expected || array['public.app_add_comment_photo(uuid,text,uuid,uuid,uuid,text)', 'public.app_comment_photo_ready()',
+                                  'public.app_comment_photos(uuid[])'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

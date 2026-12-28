@@ -1,11 +1,11 @@
 import { Route, Routes } from 'react-router-dom'
 import { MemberArea } from './MemberArea'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, ProfilePage, SavedPage } from './pages'
+import { AppNotFound, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, ProfilePage, SavedPage } from './pages'
 import { MySplitPage, RewardsReviewPage } from './split'
 import { PilotSplitPage } from './pilotSplit'
 import { ChampionsPage } from './champions'
 import { NoticesPage } from './governance'
-import { ActivityPage } from './activity'
+import { ActivityPage, MessagesPage } from './activity'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
 import { GuideReplays, HelpPage } from './guide'
@@ -19,11 +19,14 @@ import { PostInsightsPage } from './postInsights'
 import { TakesPage } from './takes'
 import { DiscoverSettingsPage } from './discoverSettings'
 import { MyInterestsRoute } from './myInterests'
+import { GuidePage } from './guideV2'
 import { DiscoverSearchPage, DiscoverSeeAllPage, TopicPage, Ux13DiscoverRoute } from './discover13'
 import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
 import { AboutSampleCreatorsPage } from './sampleCreators'
+import { TopReactionsPage } from './v8/topReactions'
+import { CatchUpRoute } from './v8/catchUpV8'
 import type { AppApi } from './api'
 import { AccountPage } from '../public/auth/AccountPage'
 
@@ -51,6 +54,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="post/:id/insights" element={<PostInsightsPage />} />
           {/* SP-PRODUCT-003 Package C: the takes on a post (an empty list before the migration). */}
           <Route path="post/:id/takes" element={<TakesPage />} />
+          {/* v8 redesign (design_v3): Top reactions (Home's See all); not found while design_v3 is off. */}
+          <Route path="top-reactions" element={<TopReactionsPage fallback={<AppNotFound />} />} />
           <Route path="u/:username" element={<MemberPage />} />
           {/* UX-44: Followers / Following (your own always; others' only while follow_lists_public is on). */}
           <Route path="u/:username/:list" element={<FollowListPage />} />
@@ -61,10 +66,13 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="split/pilot" element={<PilotSplitPage fallback={<AppNotFound />} />} />
           {/* SP-UX-002 v1.3 S7: Community Champions, only while community_champions is on (not found otherwise). */}
           <Route path="split/champions" element={<ChampionsPage />} />
-          <Route path="catch-up/:username" element={<CatchUpPage />} />
+          {/* v8.1 (design_v3): a Clique member's new posts in the v8 look; off, today's catch-up page. */}
+          <Route path="catch-up/:username" element={<CatchUpRoute />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="help" element={<HelpPage />} />
+          {/* SP-PRODUCT-005E (guide_v2): the Splitpost guide; off, not found as before. */}
+          <Route path="guide" element={<GuidePage fallback={<AppNotFound />} />} />
           {/* SP-ACT-001 R2.5: static, so it renders on every database. */}
           <Route path="about/sample-creators" element={<AboutSampleCreatorsPage />} />
           <Route path="moderation" element={<ModerationQueuePage />} />
@@ -73,6 +81,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="notices" element={<NoticesPage />} />
           {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre (not found while activity_centre is off). */}
           <Route path="activity" element={<ActivityPage fallback={<AppNotFound />} />} />
+          {/* SP-PRODUCT-005F, SP-PRODUCT-006A: the old Conversations page opens Activity with its Conversations filter (not found unless activity_feed and conversations are on). */}
+          <Route path="messages" element={<MessagesPage fallback={<AppNotFound />} />} />
           <Route path="ads" element={<AdsManagePage />} />
           <Route path="control" element={<ControlCenterPage />} />
           <Route path="advertise" element={<AdvertisePage />} />

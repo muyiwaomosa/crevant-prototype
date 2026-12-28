@@ -7,7 +7,6 @@ import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { initialPoints, pointsReducer, postKey, type AwardTarget, type Float, type Milestone, type Pending, type PointsAction, type PointsState } from './pointsStore'
-import { PointsGlyph } from './designV2Icons'
 import { PausedNote, PausedTag, PendingPill, PointsLiveRegion, SessionPill, useCountUp, useGain } from './points'
 import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
@@ -535,9 +534,13 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
       >
         <SplitpostLogo className="size-8" />
         <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-            <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Points</span>
-            <span className="shrink-0 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
+          {/* Never cut: at 360px "Connection Points" and the Simulated chip don't fit on one line, so the chip wraps below
+              the label (and the label itself wraps between its words on a still narrower card) instead of truncating. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="loyalty-label-row">
+            <span className="min-w-0 text-caption font-bold uppercase tracking-[0.06em] opacity-80" data-testid="loyalty-label">
+              Connection Points
+            </span>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
               Simulated
             </span>
           </span>
@@ -547,7 +550,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
           {(status || (ctx?.session ?? 0) > 0) && (
             <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="connection-chip-meta">
               {status && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
+                <span className="inline-flex items-center gap-1 rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
                   <Pause className="size-3" aria-hidden="true" />
                   {status}
                 </span>
@@ -698,54 +701,6 @@ export function HowPointsWork({ compact = false, onNavigate }: { compact?: boole
   )
 }
 
-/**
- * SP-PRODUCT-004 design v6 (design_v2): Home's points, in the header. The same confirmed figure as the card it replaces,
- * counting up as it did, and a tap opens the same sheet (progress, today's points and, with clique_loyalty on, the
- * simulated line). Its name says in full what "CP" is, and that the figure is simulated where it is.
- */
-export function HeaderPoints() {
-  const ctx = useConnection()
-  const [open, setOpen] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
-  const account = ctx?.loyalty ?? null
-  const p = ctx?.progress ?? null
-  const figure = account ? (account.lifetime ?? account.balance) : p?.score
-  const shown = useCountUp(figure ?? undefined)
-  if (!ctx || figure === undefined || figure === null) return null
-  const consolidated = ctx.rewardsConsolidated === true
-  const name = account ? 'Connection Points, simulated' : consolidated ? 'Connection Points' : 'Connection Score'
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 transition-colors duration-150 ease-out"
-        data-testid="header-points"
-        data-tour="score"
-        data-paused={ctx.paused ? 'true' : undefined}
-      >
-        {ctx.paused ? <Pause className="size-3" aria-hidden="true" /> : <PointsGlyph />}
-        <span className="text-body font-semibold leading-none tabular-nums" data-testid="header-points-figure" data-value={figure}>
-          {fmt(shown)}
-        </span>
-        <span aria-hidden="true" className="text-caption font-medium leading-none text-sp-muted">
-          CP
-        </span>
-        <span className="sr-only">
-          {` ${name}`}
-          {ctx.paused ? `. ${POINTS_COPY.pausedScore}` : ''}
-        </span>
-      </button>
-      {account ? (
-        <LoyaltySheet account={account} open={open} onClose={close} />
-      ) : (
-        p && <ConnectionSheet p={p} paused={ctx.paused} pending={ctx.pending} session={ctx.session} boost={ctx.boost} consolidated={consolidated} open={open} onClose={close} />
-      )}
-    </>
-  )
-}
-
 function ScoreChip() {
   const ctx = useConnection()
   const [open, setOpen] = useState(false)
@@ -796,7 +751,7 @@ function ScoreChip() {
             </span>
             {!ctx.boost && !consolidated && (
               <span
-                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/20 text-white')}
+                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-on-accent-2' : 'bg-sp-accent/20 text-white')}
                 data-testid="connection-level"
               >
                 <span className="sr-only">Level {p.level}, </span>
@@ -811,7 +766,7 @@ function ScoreChip() {
             aria-valuemax={100}
             aria-valuenow={pct}
             aria-valuetext={m.label}
-            className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-paper/15"
+            className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-on-header/15"
             data-testid="connection-bar"
           >
             <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent motion-safe:transition-[width] motion-safe:duration-[600ms] motion-safe:ease-out" style={{ width: `${pct}%` }} />

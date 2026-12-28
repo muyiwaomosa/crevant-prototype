@@ -62,6 +62,22 @@
 -- migrations 20270127000000 to 20270127400000 applied and reactions, conversations, activity_centre and pilot_split on
 -- (shadow_engine is the founder's own; it is reported, not required), with tx-0.3 active (the seeded posts carry its
 -- topics).
+--
+-- -v purpose=sp005 (suite sp005, SP-PRODUCT-005, e2e/hosted/sp-product-005.hosted.cjs: before and after screenshots and
+-- light checks for the founder's consolidated review) seeds the same accounts and content. Its readiness requires the
+-- SP-PRODUCT-005 migrations applied (20270129000000 interface, 20270129200000 program switches, 20270129400000 split
+-- journey), tx-0.3 active and the earlier member switches the seed writes through (creator_profiles, ux13_my_interests,
+-- ux13_feedback), and NO SP-PRODUCT-005 switch: the same run takes the before set while they are off and
+-- the after set once the founder has turned them on. It never reads or changes a switch beyond ops.feature_on. Only
+-- while the existing member switches allow it (never turned on here): with reactions on, the reposter (Acceptance
+-- Maya) adds one written reaction to the Clique creator's latest post (app_create_reaction, her own function), so Home
+-- and her profile show a reaction; with conversations on, Grace comments on each established member's latest post as
+-- for pkgbf, so Activity has a conversation row; the Champions opt-in is made only while community_champions is on.
+-- Each established member also follows the new mobile member (Acceptance Nia Mobile), whose video reaction the hosted
+-- run records through the app (SP-PRODUCT-005 real video picture in picture), so it reaches their Home.
+-- All of it is marked as test data and removed with the accounts. Its check also prints, read only, whether the founder
+-- has recorded a notice version covering the leaderboard ("SP005 CHAMPIONS NOTICE: awaiting", "recorded" or
+-- "not-applied"; ops.champions_privacy_versions, never its contents), which the workflow hands to the hosted run.
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
 \set SHOW_CONTEXT never
@@ -119,8 +135,34 @@ begin
     raise exception 'refused: this database''s launch founder is not the staging founder account (STAGING_FOUNDER_ACCOUNT_ID); acceptance accounts are for staging only';
   end if;
 
-  if current_setting('sa.purpose') not in ('ux13', 'pkga', 'pkgbf') then
-    raise exception 'refused: -v purpose must be ux13 (the default), pkga or pkgbf';
+  if current_setting('sa.purpose') not in ('ux13', 'pkga', 'pkgbf', 'sp005') then
+    raise exception 'refused: -v purpose must be ux13 (the default), pkga, pkgbf or sp005';
+  end if;
+  if current_setting('sa.purpose') = 'sp005' then
+    -- Ready for the SP-PRODUCT-005 screenshots: its migrations applied and tx-0.3 active. No switch is required (the
+    -- before set is taken with them off), and none is changed.
+    if pg_catalog.to_regprocedure('public.app_activity_feed(timestamptz,integer)') is null
+       or pg_catalog.to_regprocedure('public.app_member_post_counts(uuid)') is null
+       or pg_catalog.to_regprocedure('public.app_champions_period(text)') is null
+       or pg_catalog.to_regprocedure('public.app_my_points_by_source()') is null
+       or pg_catalog.to_regprocedure('public.app_champions_set_show(boolean)') is null
+       or not exists (select 1 from ops.feature_switches f where f.feature = 'live_points') then
+      raise exception 'refused: not ready for the SP-PRODUCT-005 hosted screenshots: the SP-PRODUCT-005 migrations (20270129000000, 20270129200000, 20270129400000) are not all applied here';
+    end if;
+    -- The earlier member switches the seed itself writes through (topics, interests, feedback), never changed here.
+    select pg_catalog.string_agg(x.f, ', ' order by x.o) into v_off
+    from unnest(array['creator_profiles', 'ux13_my_interests', 'ux13_feedback']) with ordinality as x(f, o)
+    where not ops.feature_on(x.f);
+    if v_off is not null then
+      v_problems := v_problems || ('switches the seed needs are off: ' || v_off);
+    end if;
+    select v.release into v_release from taxonomy.versions v where v.id = taxonomy.active_version();
+    if v_release is distinct from 'tx-0.3' then
+      v_problems := v_problems || ('the active taxonomy is ' || coalesce(v_release, 'none') || ', not tx-0.3');
+    end if;
+    if pg_catalog.cardinality(v_problems) > 0 then
+      raise exception 'refused: not ready for the SP-PRODUCT-005 hosted screenshots: %', pg_catalog.array_to_string(v_problems, '; ');
+    end if;
   end if;
   if current_setting('sa.purpose') = 'pkgbf' then
     -- Ready for the Package B to F hosted checks: the five migrations, the four member switches on, tx-0.3 active.
@@ -238,8 +280,7 @@ create function pg_temp.ux_post(p_author uuid, p_body text, p_hours numeric, p_t
 declare
   v_id uuid;
 begin
-  v_id := (pg_temp.sa_get(p_author, pg_catalog.format('select public.app_create_post(%L, gen_random_uuid())',
-             p_body || ' (Staging acceptance test data, removed after each run.)')) #>> '{}')::uuid;
+  v_id := pg_temp.sa_post(p_author, p_body || ' (Staging acceptance test data, removed after each run.)');
   update social.posts set created_at = pg_catalog.now() - pg_catalog.make_interval(mins => (p_hours * 60)::integer)
   where id = v_id and author_id = p_author;
   if pg_catalog.cardinality(p_topics) > 0 then
@@ -306,6 +347,8 @@ declare
   p uuid;
   first_dark uuid;
   fb uuid;
+  grace_latest uuid;
+  r jsonb;
 begin
   if current_setting('sa.mode') <> 'seed' then
     return;
@@ -325,7 +368,7 @@ begin
 
   -- Their posts, over the last day (newest first on Home): the Clique's two unseen, the followed creators' nine,
   -- football and recipes posts in between for the suggestions.
-  perform pg_temp.ux_post(clique, 'Grace: rehearsal notes from tonight', 1, array['top.home_cooking']);
+  grace_latest := pg_temp.ux_post(clique, 'Grace: rehearsal notes from tonight', 1, array['top.home_cooking']);
   perform pg_temp.ux_post(clique, 'Grace: the choir''s new song list', 7, '{}');
   for k in 1 .. 3 loop
     perform pg_temp.ux_post(followed[k], 'Followed creator ' || k || ': morning update', 0.5 + k, '{}');
@@ -346,6 +389,26 @@ begin
       perform pg_temp.sa_get(reposter, pg_catalog.format('select public.app_repost(%L)', p));
     end if;
   end loop;
+  if current_setting('sa.purpose') = 'sp005' and ops.feature_on('reactions') then
+    -- SP-PRODUCT-005 (sp005 only, while reactions is on): Maya reacts to Grace's latest post, in writing, through her own
+    -- function, newest on Home, so Home, the reaction card and her profile's Reactions show a reaction.
+    -- v8.3 (20270131970000): reactions are videos, so where her function refuses a written reaction
+    -- (reaction_video_required) it is written as a stored written reaction would be (still removed with the accounts).
+    r := pg_temp.sa_try(reposter, pg_catalog.format('select public.app_create_reaction(%L, %L, gen_random_uuid())', grace_latest,
+           'Maya: this is exactly how our rehearsals go! (Staging acceptance test data, removed after each run.)'));
+    if jsonb_typeof(r) = 'object' and r ->> 'error' = 'reaction_video_required' then
+      insert into social.posts (author_id, body, client_request_id)
+      values (reposter, 'Maya: this is exactly how our rehearsals go! (Staging acceptance test data, removed after each run.)', gen_random_uuid())
+      returning id into p;
+      insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+      select p, reposter, x.id, x.author_id from social.posts x where x.id = grace_latest;
+    elsif jsonb_typeof(r) = 'object' then
+      raise exception 'Maya''s reaction: %', r ->> 'error';
+    else
+      p := (r #>> '{}')::uuid;
+    end if;
+    update social.posts set created_at = pg_catalog.now() - interval '15 minutes' where id = p and author_id = reposter;
+  end if;
 
   -- The first "dark mode" idea (followed-1), which each established member's later one duplicates.
   first_dark := pg_temp.ux_feedback(followed[1], 'feature', 'Please add a dark mode for reading at night');
@@ -365,12 +428,15 @@ begin
     perform pg_temp.sa_get(m, $q$select public.app_set_my_interests(array['top.football', 'top.home_cooking'], false, true)$q$);
     perform pg_temp.ux_post(m, 'Ama: my first post here', 20, '{}');
     p := pg_temp.ux_post(m, 'Ama: Saturday''s match and the dinner after', 4, array['top.football', 'top.home_cooking']);
-    if current_setting('sa.purpose') = 'pkgbf' then
+    if current_setting('sa.purpose') = 'pkgbf' or (current_setting('sa.purpose') = 'sp005' and ops.feature_on('conversations')) then
       -- Grace comments on it (Packages D and E): a notification and a conversation for the member to answer.
       perform pg_temp.sa_get(clique, pg_catalog.format('select public.app_add_comment(%L, %L, gen_random_uuid())', p,
                                                        'Grace: what a match! Which dish did you cook after? (Staging acceptance test data.)'));
     end if;
-    perform pg_temp.sa_get(m, $q$select public.app_champions_set_show(true)$q$);
+    -- (sp005 takes the before set too, so there only while community_champions is on; it is never turned on here.)
+    if current_setting('sa.purpose') <> 'sp005' or ops.feature_on('community_champions') then
+      perform pg_temp.sa_get(m, $q$select public.app_champions_set_show(true)$q$);
+    end if;
     -- Feedback: a duplicate of the first dark mode idea (linked), one accepted, one verified (never recognised here).
     fb := pg_temp.ux_feedback(m, 'feature', 'Dark mode would make evening reading easier');
     update ops.feedback set created_at = pg_catalog.now() - interval '1 day' where id = fb;
@@ -386,6 +452,17 @@ begin
     perform pg_temp.ux_onboarded(m);
     perform pg_temp.sa_get(m, $q$select public.app_set_my_interests(array['top.football'], false, true)$q$);
   end loop;
+  if current_setting('sa.purpose') = 'sp005' then
+    -- SP-PRODUCT-005 real video picture in picture (sp005 only): each established member follows the new mobile member
+    -- (Acceptance Nia Mobile), whose video reaction the hosted run records through the app, so it reaches their Home as
+    -- Maya's does. Through the member's own function, dated as their other follows; removed with the accounts.
+    select u.id into p from auth.users u where u.email = 'acceptance-ux13-new-mobile@staging-acceptance.invalid';
+    foreach vp in array array['mobile', 'desktop'] loop
+      select u.id into m from auth.users u where u.email = 'acceptance-ux13-established-' || vp || '@staging-acceptance.invalid';
+      perform pg_temp.sa_get(m, pg_catalog.format('select public.app_follow(%L, %L)', p, 'search'));
+      update social.follows set followed_at = pg_catalog.now() - interval '3 days' where follower_id = m and creator_id = p;
+    end loop;
+  end if;
   perform pg_temp.sa_gate(false);
 end $$;
 
@@ -416,11 +493,23 @@ select :'mode' = 'seed' as sa_seeded \gset
 \if :sa_seeded
 \echo 'STAGING ACCEPTANCE UX13 ACCOUNTS: SEEDED' :sa_after 'accounts (@staging-acceptance.invalid; the password is not shown)'
 \else
-select :'purpose' = 'pkga' as sa_pkga, :'purpose' = 'pkgbf' as sa_pkgbf \gset
+select :'purpose' = 'pkga' as sa_pkga, :'purpose' = 'pkgbf' as sa_pkgbf, :'purpose' = 'sp005' as sa_sp005 \gset
 \if :sa_pkga
 \echo 'STAGING ACCEPTANCE PACKAGE A: READY (Package A applied, my_split_tabs, membership_interest, repost_mutes and creator_profiles on, tx-0.3 active)'
 \elif :sa_pkgbf
 \echo 'STAGING ACCEPTANCE PACKAGES B TO F: READY (the five migrations applied, reactions, conversations, activity_centre and pilot_split on, tx-0.3 active)'
+\elif :sa_sp005
+\echo 'STAGING ACCEPTANCE SP-PRODUCT-005: READY (the SP-PRODUCT-005 migrations applied, tx-0.3 active; no switch required or changed)'
+-- Read only, for the hosted run (the workflow hands it on as SP005_CHAMPIONS_NOTICE): whether the founder has recorded
+-- a privacy notice version covering the leaderboard (20270129550000). Until then nobody can read a Champions board, and
+-- the run reports "awaiting the founder's notice version". Only the state is printed, never the versions.
+select pg_catalog.to_regclass('ops.champions_privacy_versions') is not null as sa_cpv \gset
+\if :sa_cpv
+select case when exists (select 1 from ops.champions_privacy_versions) then 'recorded' else 'awaiting' end as sa_champions_notice \gset
+\else
+\set sa_champions_notice 'not-applied'
+\endif
+\echo 'SP005 CHAMPIONS NOTICE:' :sa_champions_notice
 \else
 \echo 'STAGING ACCEPTANCE UX13: READY (every v1.3 switch on, tx-0.3 active, Home measurement healthy)'
 \endif

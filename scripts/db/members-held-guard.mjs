@@ -32,6 +32,12 @@
 //       migration only dynamically (read with pg_get_constraintdef and widened):
 //       released later, a static list would drop its values on member Production.
 //
+//   R5  a reviewed superseding migration (REVIEWED_SUPERSEDING_MIGRATIONS) is the one exception to R1 and R2 for
+//       the objects its entry names: while it is released, every held migration it supersedes must stay held
+//       (released after it on member Production, the held one would fail on an object that exists or replace a
+//       definition), and every object an entry names must be one R1 or R2 would otherwise report. An object a released
+//       superseding migration defines under its entries counts as released for later independent migrations (R2).
+//
 // A held migration released before another held one it depends on is a pushed
 // migration newer than a held one, so members-subset.sh requires it to be listed
 // as independent and R1 to R4 apply to it: releasing 20270104100000 without
@@ -105,6 +111,82 @@ export const REVIEWED_REDEFINITION_USES = [
   ['ops.connections', '20261225000000', 'the held function is the 20261210000000 one with one extra condition excluding social.official_account (held only): without it nothing is excluded and the answer is the same'],
 ]
 
+// Values a held migration adds to a shared check constraint that a released migration may still contain as the
+// same word in another role (R2), each reviewed: the released migration never uses the word in the held
+// migration's constraint, so member Production, without the held migration, behaves the same. Each entry:
+// [value, released version, held version, reason]. Adding an entry is a reviewed change, like the list above.
+export const REVIEWED_VALUE_USES = [
+  ['feedback_recognition', '20270126000000', '20270126400000', 'in 20270126000000 the word is the name of the feature switch it adds itself to ops.feature_switches (created off); 20270126400000 adds the same word as a point action to sim.point_rules. No released migration reads or writes a point rule or ledger entry with that action'],
+  ['feedback_recognition', '20270126900000', '20270126400000', 'in 20270126900000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270126900000 never reads or writes'],
+  ['feedback_recognition', '20270127100000', '20270126400000', 'in 20270127100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127100000 never reads or writes'],
+  ['feedback_recognition', '20270127200000', '20270126400000', 'in 20270127200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127200000 never reads or writes'],
+  ['feedback_recognition', '20270127300000', '20270126400000', 'in 20270127300000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127300000 never reads or writes'],
+  ['feedback_recognition', '20270127400000', '20270126400000', 'in 20270127400000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127400000 never reads or writes'],  ['feedback_recognition', '20270127700000', '20270126400000', 'in 20270127700000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127700000 never reads or writes'],
+  ['feedback_recognition', '20270127800000', '20270126400000', 'in 20270127800000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127800000 never reads or writes'],
+  ['feedback_recognition', '20270127900000', '20270126400000', 'in 20270127900000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127900000 never reads or writes'],
+  ['feedback_recognition', '20270128000000', '20270126400000', 'in 20270128000000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128000000 never reads or writes'],
+  ['feedback_recognition', '20270128100000', '20270126400000', 'in 20270128100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128100000 never reads or writes'],
+  ['feedback_recognition', '20270128200000', '20270126400000', 'in 20270128200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128200000 never reads or writes'],
+  ['feedback_recognition', '20270128300000', '20270126400000', 'in 20270128300000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128300000 never reads or writes'],
+  ['feedback_recognition', '20270128500000', '20270126400000', 'in 20270128500000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128500000 never reads or writes'],
+  ['feedback_recognition', '20270128600000', '20270126400000', 'in 20270128600000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270128600000 never reads or writes'],
+  ['feedback_recognition', '20270129000000', '20270126400000', 'in 20270129000000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129000000 never reads or writes'],
+  ['feedback_recognition', '20270129200000', '20270126400000', 'in 20270129200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129200000 never reads or writes'],
+  ['feedback_recognition', '20270129800000', '20270126400000', 'in 20270129800000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129800000 never reads or writes'],
+  ['feedback_recognition', '20270130500000', '20270126400000', 'in 20270130500000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270130500000 never reads or writes'],
+  ['feedback_recognition', '20270131700000', '20270126400000', 'in 20270131700000 the word is read only: as a sim.points_ledger action counted when present in the counted entries of 20270126500000 (created only where they never existed), and as the name of a source category (overall) seeded as 20270130100000 seeds it; 20270126400000 adds the same word as a point action to sim.point_rules, and without it no released function writes a ledger entry with that action, so nothing is counted. 20270131700000 never reads or writes a point rule'],
+  ['feedback_recognition', '20270131100000', '20270126400000', 'in 20270131100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270131100000 never reads or writes'],
+  ['feedback_recognition', '20270131980000', '20270126400000', 'in 20270131980000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features (20270131100000\'s body word for word, plus comment_photos); 20270126400000 adds the same word as a point action to sim.point_rules, which 20270131980000 never reads or writes'],
+]
+
+// Uses of an object only a held migration creates (R2) inside one function's body that a later released migration
+// replaces, each reviewed and checked: the superseding migration is released in the same set, is the newest migration
+// that defines the function, and uses the object only behind an existence guard; outside that function's body the
+// released migration does not use the object at all. Applying the set in order, member Production never keeps the
+// unguarded body, and the features that read it stay off until the set is applied. Each entry:
+// [object, released version, held version, function, superseding version, reason]. Adding an entry is a reviewed
+// change, like the lists above.
+export const REVIEWED_SUPERSEDED_USES = [
+  ['sim.video_attention_policy', '20270126900000', '20270126800000', 'public.app_earning_rules', '20270127600000', 'Package A reads the PTS-2 video playback limit in app_earning_rules; 20270127600000, released with it, replaces the function to read the limit only when PTS-2 exists (null without it) and leaves every other value the same'],
+]
+
+// Forward migrations that supersede held migrations on member Production (R1, R2), each reviewed. A superseding
+// migration carries, copied exactly, the parts of older held migrations that member Production needs when those held
+// migrations cannot be released as they are (they depend on held migrations that must not be released). Every object
+// it shares with them is created only where absent, or replaced by its identical text, so on any database where the
+// held migrations ran (Staging) it changes nothing; on member Production it creates them. A held migration it
+// supersedes can then never be released there after it as it is: R5 refuses any release of it while the superseding
+// migration is released, so releasing it later is its own reviewed change (a new forward migration, and this entry
+// changed). Each entry: [superseding version, held version, the objects R1 or R2 would report, reason]. Adding an
+// entry is a reviewed change, like the lists above.
+export const REVIEWED_SUPERSEDING_MIGRATIONS = [
+  ['20270131700000', '20270126500000', ['ops.champions_excluded', 'public.app_champions', 'public.app_champions_set_show', 'sim.champions_configure', 'sim.champions_counted_entries',
+    'sim.champions_month_of', 'sim.champions_refresh', 'sim.champions_review_week', 'sim.champions_settings', 'sim.champions_totals', 'sim.champions_week_holds',
+    'sim.champions_week_of', 'social.champion_preferences'],
+  'v8.1 Champions for member Production (founder: "Prepare Champions", Dec 25, 2026): 20270126500000 is older than migrations member Production has, so it could only be pushed out of order, which the release workflow does not do; 20270131700000 carries it exactly (tables, and the counted entries and refresh, only where they never existed; the other functions in their identical text)'],
+  ['20270131700000', '20270129400000', ['sim.champions_refresh'],
+  'v8.1 Champions: 20270131700000 creates the refresh of 20270126500000 only where no refresh exists; it never replaces the one 20270129400000 writes (Staging). 20270129400000 itself needs the held, economic 20270129300000 (sim.split_journey_entries reads sim.loyalty_live_settings and sim.loyalty_live_shares), so it cannot reach member Production'],
+  ['20270131700000', '20270129550000', ['champions_privacy_version_events_no_truncate', 'champions_privacy_version_events_no_update', 'ops.champions_privacy_version_events',
+    'ops.champions_privacy_versions', 'ops.set_champions_privacy_versions', 'public.app_champions', 'sim.champions_board', 'sim.champions_privacy_approved'],
+  'v8.1 Champions: the approved privacy notice gate and rounding (founder decisions Dec 18, 2026) for the Weekly, Monthly and All-time board, copied exactly; 20270129550000 cannot be applied without 20270129400000 (it drops two of its functions and comments on app_champions_period)'],
+  ['20270131700000', '20270130000000', ['sim.champions_counted_entries', 'sim.champions_refresh'],
+  'v8.1 Champions: 20270131700000 creates the counted entries and refresh of 20270126500000 only where they never existed and wraps the counted entries as 20270130100000 does; it never replaces the economic 20270130000000 definitions (Staging). Releasing 20270130000000 on member Production after it would replace the referral filter: its own reviewed change'],
+  ['20270131700000', '20270130100000', ['champions_source_category_events_no_truncate', 'champions_source_category_events_no_update', 'ops.set_champions_source_category',
+    'sim.champions_counted_entries', 'sim.champions_source_categories', 'sim.champions_source_category_events'],
+  'v8.1 Champions: referral points on no board (founder decision Dec 18, 2026), 20270130100000 sections 1 to 3 copied exactly (tables and the rename only where absent); the rest of 20270130100000 needs 20270129400000 and 20270129550000'],
+  ['20270131700000', '20270131400000', ['champions_board_fields_events_no_truncate', 'champions_board_fields_events_no_update', 'ops.champions_board_fields', 'ops.champions_board_fields_events',
+    'ops.set_champions_board_fields', 'public.app_champions_opt_in', 'public.app_champions_set_show', 'sim.champions_board', 'sim.champions_opt_in_wording', 'sim.champions_row_extras',
+    'social.champion_preferences.opt_in_wording'],
+  'v8.1 Champions: photos, interests and the recorded opt-in wording (founder decisions Dec 25, 2026) for the Weekly, Monthly and All-time board, copied exactly; the rest of 20270131400000 rebuilds the period and category boards of held migrations'],
+  ['20270131800000', '20270131200000', ['public.app_reactions_feed', 'public.app_top_reactions', 'social.reaction_media_json', 'social.reaction_rank_counted', 'social.reaction_visible_to'],
+  'v8.1 reactions for member Production (v8.1 Home, released with the Champions release): 20270131200000 word for word (create became create or replace); 20270131200000 cannot be released as it is: its language sql social.reaction_rank_counted needs ops.champions_excluded when created (only the held 20270126500000 creates it; on member Production 20270131700000 does), and once 20270131700000 is applied it would be older than an applied migration'],
+]
+
+// The code without the body of one function (every "create [or replace] function <fn>(" and the dollar-quoted body after it).
+export function withoutFunctionBody(code, fn) {
+  return code.replace(new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${esc(fn)}\\s*\\([\\s\\S]*?\\$([a-z_]*)\\$[\\s\\S]*?\\$\\1\\$`, 'g'), ' ')
+}
+
 // The code that can use an object: lower case, without comments of either kind (-- and COMMENT ON ... IS '...').
 const usesCode = (sql) => stripComments(sql).toLowerCase().replace(/\bcomment\s+on\s+[^;']*?\s+is\s+'(?:[^']|'')*'\s*;/g, '')
 // Names assembled from string pieces ('social.' || 'official_account') are joined before matching.
@@ -155,11 +237,23 @@ function lists(root) {
   return { held, independent }
 }
 
+// Why a reviewed superseded use does not hold (a string), or null when it does.
+function supersededProblem({ code, n, v, fn, sv, independent, sqlOf, fp, files }) {
+  if (!independent.includes(sv)) return `${sv} is not released in the same set`
+  if (!(sv > v)) return `${sv} is not newer than ${v}`
+  if (unguardedUse(withoutFunctionBody(code, fn), n)) return `${v} uses ${n} outside ${fn}`
+  const newest = files.map((f) => f.slice(0, 14)).filter((x) => fp.get(x).creates.has(fn) || fp.get(x).replaces.has(fn)).pop()
+  if (newest !== sv) return `the newest migration defining ${fn} is ${newest}, not ${sv}`
+  const scode = usesCode(sqlOf.get(sv))
+  if (unguardedUse(scode, n)) return `${sv} uses ${n} with no existence guard`
+  return null
+}
+
 /**
  * Every hold rule problem in the repository (or copy) at root, as strings; [] when none.
  * Uses root/scripts/db/members-subset.sh for the validated held and independent lists.
  */
-export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES } = {}) {
+export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES, reviewedSuperseded = REVIEWED_SUPERSEDED_USES, reviewedSuperseding = REVIEWED_SUPERSEDING_MIGRATIONS } = {}) {
   const { held, independent } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -169,6 +263,17 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
   const baseNames = new Set(base.flatMap((v) => [...fp.get(v).creates, ...fp.get(v).replaces, ...fp.get(v).schemas, ...fp.get(v).columns.map((c) => `${c.table}.${c.column}`)]))
   const baseText = base.map((v) => stripComments(sqlOf.get(v)).toLowerCase()).join('\n')
   const problems = []
+  // R5: the reviewed superseding entries that apply (the superseding migration released) and the objects they cover.
+  const superseding = reviewedSuperseding.filter(([sv]) => independent.includes(sv))
+  const covered = (v, h, n) => superseding.some(([sv, hv, objs]) => sv === v && hv === h && objs.includes(n))
+  const usedCover = new Set()
+  // What a released superseding migration provides on member Production: each object its entries name that it defines
+  // itself. A later independent migration may use those (R2) as it may use any released object.
+  const provided = new Map()
+  for (const [sv, , objs] of superseding) {
+    const sf = fp.get(sv)
+    for (const n of objs) if (sf && (sf.creates.has(n) || sf.replaces.has(n)) && !(provided.get(n) < sv)) provided.set(n, sv)
+  }
   for (const v of independent) {
     const sql = sqlOf.get(v)
     const code = usesCode(sql)
@@ -179,12 +284,28 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
       const older = h < v
       const hDefined = new Set([...hf.creates, ...hf.replaces, ...hf.altered, ...hf.dropped, ...hf.columns.map((c) => `${c.table}.${c.column}`)])
       // R1: redefining what an older held migration defines.
-      if (older) for (const n of mineDefined) if (hDefined.has(n)) problems.push(`R1 ${v} redefines ${n}, which the older held ${h} defines or replaces`)
+      if (older) for (const n of mineDefined) {
+        if (!hDefined.has(n)) continue
+        if (covered(v, h, n)) { usedCover.add(`${v} ${h} ${n}`); continue }
+        problems.push(`R1 ${v} redefines ${n}, which the older held ${h} defines or replaces`)
+      }
       // R2: using what only a held migration (any age) creates.
       for (const n of hf.creates) {
         if (!n.includes('.') || baseNames.has(n) || mine.creates.has(n)) continue
+        if (provided.has(n) && provided.get(n) < v) continue
         const u = unguardedUse(code, n)
-        if (u) problems.push(`R2 ${v} uses ${n}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
+        if (!u) continue
+        // A superseding migration's use of an object it defines itself (create or replace), reviewed (R5).
+        if (covered(v, h, n) && mineDefined.has(n)) { usedCover.add(`${v} ${h} ${n}`); continue }
+        const sup = reviewedSuperseded.find(([obj, uv, hv]) => obj === n && uv === v && hv === h)
+        if (sup) {
+          const [, , , fn, sv] = sup
+          const why = supersededProblem({ code, n, v, fn, sv, independent, sqlOf, fp, files })
+          if (!why) continue
+          problems.push(`R2 ${v} uses ${n} with no existence guard, which only the held ${h} creates, and the reviewed superseding entry does not hold: ${why}`)
+          continue
+        }
+        problems.push(`R2 ${v} uses ${n}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
       }
       for (const s of hf.schemas) {
         if (baseNames.has(s) || mine.schemas.has(s)) continue
@@ -200,6 +321,7 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
       }
       for (const l of hf.literals) {
         if (baseText.includes(`'${l}'`)) continue
+        if (reviewedValues.some(([val, uv, hv]) => val === l && uv === v && hv === h)) continue
         if (code.includes(`'${l}'`)) problems.push(`R2 ${v} uses the value '${l}', which only the held ${h} adds (a feature switch or a widened check constraint value)`)
       }
       if (!older) continue
@@ -217,6 +339,12 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
       for (const [c] of mine.constraints) if (hf.constraints.has(c) && !hf.constraints.get(c)) problems.push(`R4 ${v} rewrites the constraint ${c}, which the older held ${h} rewrites statically: released later, it would drop ${v}'s values on member Production`)
     }
   }
+  // R5: while a superseding migration is released, each held migration it supersedes stays held; each entry names
+  // only objects R1 or R2 would report.
+  for (const [sv, hv, objs] of superseding) {
+    if (!held.includes(hv)) problems.push(`R5 ${sv} supersedes ${hv} on member Production, so ${hv} must stay held while ${sv} is released (releasing it is its own reviewed change)`)
+    for (const n of objs) if (!usedCover.has(`${sv} ${hv} ${n}`)) problems.push(`R5 the reviewed superseding entry ${sv} ${hv} names ${n}, which R1 and R2 do not report`)
+  }
   return problems
 }
 
@@ -226,7 +354,7 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
  * other are released together. Using an existing object another held migration only replaces is not
  * counted (R3 covers it).
  */
-export function heldDependencies(root) {
+export function heldDependencies(root, { reviewedValues = REVIEWED_VALUE_USES } = {}) {
   const { held } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql'))
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -237,7 +365,7 @@ export function heldDependencies(root) {
       const f = footprint(sqlOf.get(a))
       return [...f.creates].filter((n) => n.includes('.')).some((n) => unguardedUse(code, n))
         || [...f.schemas].some((s) => unguardedUse(code, s, true))
-        || [...f.literals].some((l) => code.includes(`'${l}'`))
+        || [...f.literals].some((l) => code.includes(`'${l}'`) && !reviewedValues.some(([val, uv, hv]) => val === l && uv === b && hv === a))
     })
   }
   return out

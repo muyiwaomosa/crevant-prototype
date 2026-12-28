@@ -10,8 +10,10 @@ import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
 import { forgetPostLists } from './loadCache'
 import { rememberPostStyle } from './postStyle'
+import { rememberPostExtras } from './postExtras'
 import { isPlain, type TextStyle } from './textStyle'
 import { rememberPublished } from './recentPosts'
+import { UploadBadge } from './uploadBadge'
 
 /**
  * Publishing that doesn't hold the member on the composer (SP-UX-002
@@ -43,7 +45,23 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
   if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
+  if (post.extras) await saveExtras(api, id, post.extras)
   return id
+}
+
+/**
+ * Splitpost v8.1: the post's skin and story are saved once the post exists (app_set_post_extras), like the style. If
+ * that call fails, the post stands as published: Auto, without its story.
+ */
+async function saveExtras(api: AppApi, postId: string, extras: { skin: string | null; story: string | null }) {
+  const story = extras.story?.trim() || null
+  if ((!extras.skin && !story) || !api.setPostExtras) return
+  try {
+    await api.setPostExtras(postId, extras.skin, story)
+    rememberPostExtras(api, postId, { skin: extras.skin, story })
+  } catch {
+    // Auto with no story is always a correct way to show a post.
+  }
 }
 
 /**
@@ -67,6 +85,8 @@ export type PublishDraft = {
   labels: PostLabels
   photo: { blob: Blob; width: number; height: number } | null
   video: VideoTask | null
+  /** v8.3: the video's chosen Thumbnail, kept when the post goes back to the composer. */
+  cover?: Blob | null
 }
 
 type Entry = {
@@ -120,7 +140,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const list = useRef<Entry[]>([])
   const draft = useRef<PublishDraft | null>(null)
   const sync = () => setEntries([...list.current])
-  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), create: (p) => createMemberPost(api, p) }), [api])
+  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg), create: (p) => createMemberPost(api, p) }), [api])
 
   const dismiss = useCallback((job: PublishJob) => {
     const e = list.current.find((x) => x.job === job)
@@ -174,6 +194,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
         labels: job.input.labels ?? NO_LABELS,
         photo: job.input.photo && e.photoSize ? { blob: job.input.photo.blob, ...e.photoSize } : null,
         video: job.input.video ?? null,
+        cover: job.input.video ? (job.input.cover ?? null) : null,
       }
       dismiss(job)
     },
@@ -205,36 +226,6 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
 
   const store = useMemo<Store>(() => ({ deps, start, attach, dismiss, entries, edit, peekDraft, clearDraft }), [deps, start, attach, dismiss, entries, edit, peekDraft, clearDraft])
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
-}
-
-// ---------------------------------------------------------------------------
-// The slim Cobalt line.
-
-/**
- * A 4px Cobalt line. With a measured value it fills to that value; without
- * one it is indeterminate (a soft travelling segment, or a still, faint line
- * with reduced motion). It never shows a number of its own.
- */
-export function ProgressLine({ value, label, className }: { value: number | null; label: string; className?: string }) {
-  const pct = value === null ? null : Math.round(Math.max(0, Math.min(1, value)) * 100)
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={pct === null ? undefined : 0}
-      aria-valuemax={pct === null ? undefined : 100}
-      aria-valuenow={pct ?? undefined}
-      data-testid="publishing-progress"
-      data-indeterminate={pct === null ? 'true' : 'false'}
-      className={clsx('relative h-1 w-full overflow-hidden rounded-full bg-brand-100', className)}
-    >
-      {pct === null ? (
-        <div className="absolute inset-y-0 left-0 w-full rounded-full bg-brand-600/35 motion-safe:w-2/5 motion-safe:bg-brand-600 motion-safe:animate-publish" />
-      ) : (
-        <div className="h-full rounded-full bg-brand-600 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out" style={{ width: `${pct}%` }} />
-      )}
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -274,7 +265,7 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
       data-testid="publishing-row"
       data-phase={s.phase}
     >
-      <Thumb entry={entry} />
+      <Thumb entry={entry} busy={!live && !failed} progress={s.progress} label={copy.title} />
       <div className="min-w-0 flex-1">
         <p role={failed ? 'alert' : 'status'} className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
           {live && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />}
@@ -282,7 +273,6 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
         </p>
         {copy.detail && <p className="mt-0.5 text-meta leading-snug text-ink-600">{copy.detail}</p>}
         {!copy.detail && caption && !live && <p className="mt-0.5 truncate text-meta text-ink-600">{caption}</p>}
-        {!live && !failed && <ProgressLine value={s.progress} label={copy.title} className="mt-2" />}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {live && s.postId && (
@@ -324,7 +314,24 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
   )
 }
 
-function Thumb({ entry }: { entry: Entry }) {
+/**
+ * The post's thumbnail. While the post is publishing, the Splitpost badge sits on it
+ * and shows the progress (founder decision, Dec 17: the logo shows uploads everywhere).
+ */
+function Thumb({ entry, busy, progress, label }: { entry: Entry; busy: boolean; progress: number | null; label: string }) {
+  return (
+    <span className="relative grid size-11 shrink-0 place-items-center">
+      <ThumbImage entry={entry} />
+      {busy && (
+        <span className="absolute inset-0 grid place-items-center rounded-xl bg-ink-900/45" data-testid="publishing-badge">
+          <UploadBadge value={progress} label={label} size={36} tone="dark" />
+        </span>
+      )}
+    </span>
+  )
+}
+
+function ThumbImage({ entry }: { entry: Entry }) {
   const kind = entry.job.snapshot.kind
   const box = 'relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl'
   if (kind === 'photo' && entry.preview) return <img src={entry.preview} alt="" className={clsx(box, 'object-cover')} data-testid="publishing-thumb" />

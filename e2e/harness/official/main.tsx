@@ -7,6 +7,10 @@
 // top of Home, the Official badge on the profile, and the Control Center
 // panel. Sample people and numbers only; nothing is sent anywhere.
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './harness.css'

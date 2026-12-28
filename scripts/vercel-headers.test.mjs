@@ -125,7 +125,7 @@ test('www.splitpost.ca may talk only to the Production (waitlist) project and Pr
   assert.equal(appValue.includes(STAGING) || appValue.includes(PRODUCTION), false, 'app.splitpost.ca never reaches staging or the waitlist project')
 })
 
-test('the three rules are otherwise identical: the same policy apart from connect-src, img-src and media-src, the same other headers', () => {
+test('the three rules are otherwise identical: the same policy apart from connect-src, img-src and media-src, the same other headers apart from the approved camera and microphone difference', () => {
   const [elsewhere, site, app] = securityRules
   // Profile pictures and photos (Builds 5.2b, 5.3): the member app loads
   // images from its own project. Previews: staging; app.splitpost.ca: the
@@ -142,9 +142,55 @@ test('the three rules are otherwise identical: the same policy apart from connec
   const without = (rule) => ({ ...cspOf(rule), 'connect-src': null, 'img-src': null, 'media-src': null })
   assert.deepEqual(without(site), without(elsewhere))
   assert.deepEqual(without(app), without(elsewhere))
-  const others = (rule) => rule.headers.filter((x) => x.key !== 'Content-Security-Policy')
+  // Every other header is identical, Permissions-Policy included once its approved camera and microphone entries are
+  // set aside (checked on their own in the next test).
+  const others = (rule) => rule.headers.filter((x) => x.key !== 'Content-Security-Policy').map((x) =>
+    x.key === 'Permissions-Policy' ? { ...x, value: withoutCapture(x.value) } : x)
   assert.deepEqual(others(site), others(elsewhere))
   assert.deepEqual(others(app), others(elsewhere))
+})
+
+// Permissions-Policy as a map of feature to allowlist, e.g. { camera: '(self)', usb: '()' }.
+const permissionsOf = (rule) => {
+  const header = rule.headers.filter((x) => x.key === 'Permissions-Policy')
+  assert.equal(header.length, 1, 'exactly one Permissions-Policy header per rule')
+  return Object.fromEntries(header[0].value.split(',').map((d) => d.trim()).filter(Boolean).map((d) => {
+    const at = d.indexOf('=')
+    return [d.slice(0, at).trim(), d.slice(at + 1).trim()]
+  }))
+}
+const CAPTURE = ['camera', 'microphone']
+function withoutCapture(value) {
+  return value.split(',').map((d) => d.trim()).filter((d) => !CAPTURE.includes(d.split('=')[0].trim())).join(', ')
+}
+
+test('camera and microphone (SP-PRODUCT-004 Capture): Staging, previews and app.splitpost.ca allow them for the site itself only; www.splitpost.ca still blocks them', () => {
+  const [elsewhere, site, app] = securityRules
+  // Staging and previews: first party only. Never * or another origin, so no embedded frame can use them.
+  assert.equal(permissionsOf(elsewhere).camera, '(self)')
+  assert.equal(permissionsOf(elsewhere).microphone, '(self)')
+  // Member Production: the same first-party allowance (founder approval for the combined 004 release, Dec 16, 2026).
+  assert.equal(permissionsOf(app).camera, '(self)')
+  assert.equal(permissionsOf(app).microphone, '(self)')
+  // (self) would also reach a same-origin frame, so wherever the camera is allowed no same-origin frame can load
+  // (frame-src names only Cloudflare's check, never 'self' or a wildcard) and no page can be framed at all.
+  for (const rule of [elsewhere, app]) {
+    assert.deepEqual(cspOf(rule)['frame-src'], ['https://challenges.cloudflare.com'], `${rule.source}: frame-src`)
+    assert.deepEqual(cspOf(rule)['frame-ancestors'], ["'none'"], `${rule.source}: frame-ancestors`)
+  }
+  // The public site has no camera and stays blocked.
+  assert.equal(permissionsOf(site).camera, '()')
+  assert.equal(permissionsOf(site).microphone, '()')
+})
+
+test('every other permission is blocked in all three rules, and none is ever opened to another origin', () => {
+  for (const rule of securityRules) {
+    const policy = permissionsOf(rule)
+    for (const feature of ['geolocation', 'payment', 'usb']) assert.equal(policy[feature], '()', `${rule.source}: ${feature}`)
+    for (const [feature, allow] of Object.entries(policy)) {
+      assert.ok(allow === '()' || (allow === '(self)' && CAPTURE.includes(feature)), `${rule.source}: ${feature}=${allow}`)
+    }
+  }
 })
 
 test('the projects in the policy are the ones in config/supabase-projects.json, once recorded', () => {

@@ -6,6 +6,7 @@ import { LIMITS, type Comment, type Post } from './api'
 import { useAppApi } from './AppApiContext'
 import { useRecognize, type Confirmed } from './recognition'
 import { ErrorNote, MemberAvatarLink, MemberLink, TextComposer, When } from './components'
+import { commentText } from './commentPhotos'
 
 /**
  * Inline commenting (SP-UX-001 UX-07). The comment control on a card opens
@@ -99,7 +100,7 @@ export function InlineComments({ post, id, onCount }: { post: Post; id: string; 
                 <p className="truncate text-caption text-sp-muted">
                   {c.isMine ? <b className="text-sp-ink">You</b> : <MemberLink member={c.author} className="text-caption font-bold text-sp-ink" />} · <When iso={c.createdAt} />
                 </p>
-                <p className="m-0 whitespace-pre-wrap break-words text-sp-ink">{c.body}</p>
+                <p className="m-0 whitespace-pre-wrap break-words text-sp-ink">{commentText(c.body)}</p>
                 {confirmed[c.id] && (
                   <p className="mt-0.5 inline-flex items-center gap-1 text-caption font-bold text-success motion-safe:animate-fade" data-testid="comment-confirmed">
                     <Check className="size-3.5" strokeWidth={2.5} aria-hidden="true" />

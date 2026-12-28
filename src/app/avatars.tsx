@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { UploadBadge } from './uploadBadge'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Camera, ImageOff, ImagePlus, Minus, Plus } from 'lucide-react'
 import { Avatar, Modal, buttonClass, useToast, type AvatarRing } from '../components/ui'
@@ -386,7 +387,12 @@ export function AvatarEditor({ open, onClose, hasPicture }: { open: boolean; onC
 
         <div aria-live="polite" data-testid="avatar-editor-status">
           {busy === 'reading' && <Spinner label="Opening your photo…" />}
-          {busy === 'saving' && <Spinner label={PICTURE_UPLOADING} />}
+          {busy === 'saving' && (
+            <div className="flex items-center gap-3" role="status">
+              <UploadBadge value={null} label={PICTURE_UPLOADING} size={44} testId="picture-progress" />
+              <span className="text-sm font-semibold text-ink-800">{PICTURE_UPLOADING}</span>
+            </div>
+          )}
           {busy === 'removing' && <Spinner label="Removing your profile picture…" />}
         </div>
         {problem && <Message tone="error">{problem}</Message>}

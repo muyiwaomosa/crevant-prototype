@@ -1,0 +1,93 @@
+{
+  "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
+  "rpcs": {
+    "app_home_page": {
+      "migration": "20270126100000_ux13_home_measurement.sql",
+      "note": "SP-UX-002 v1.3 S1 part 2 (Home coverage measurement). homeFeed falls back to app_home_feed_page, unchanged, when it is missing. Tests: src/app/api.test.ts 'Home, one entry per original post'."
+    },
+    "app_discover_creators": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.discoverCreators returns null when missing: Creators to Discover falls back to the People cards (app_discover_people_cards) without the New creator badge or filters. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_topic_catalog": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover / ux13_my_interests (off). ux13Topics.topicCatalog returns null when missing: My Interests says it is not available yet, Discover shows no topic tiles and the topic pages say the topic is not available. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). ux13Topics.myInterests returns null when missing: My Interests says it is not available yet and topic pages show no Add to My Interests. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_set_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). Called only from My Interests and the topic pages, which offer it only after app_my_interests answered; throws not_available when missing. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_topic_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.topicPosts returns null when missing (the topic page shows its empty state). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_popular_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.popularPosts returns null when missing (Popular Posts shows nothing). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_search_all": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.searchAll returns null when missing (the search says No results). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_champions": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
+    },
+    "app_champions_set_show": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
+    },
+    "app_post_topics": {
+      "migration": "20270126000000_ux13_groundwork.sql",
+      "note": "SP-UX-002 v1.3 S1, behind ux13_post_layout (off). postTopics returns {} when missing, so posts show no tags. Tests: src/app/api.postTopics.test.ts."
+    },
+    "app_home_show_fewer": {
+      "migration": "20270126600000_ux13_home_recommendations.sql",
+      "note": "SP-UX-002 v1.3 S5, behind ux13_home_suggestions (off). homeShowFewer returns false when missing; the menu item only shows on suggestion rows, which app_home_page returns only with this migration. Tests: src/app/api.homeSuggestions.test.ts."
+    },
+    "app_founder_home_measurement": {
+      "migration": "20270126100000_ux13_home_measurement.sql",
+      "note": "SP-UX-002 v1.3 coverage (AC-10-2). founderHomeMeasurement returns null when missing, and the Control Center's Home recommendations panel leaves the coverage lines out. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
+    },
+    "app_founder_home_recommendations": {
+      "migration": "20270126600000_ux13_home_recommendations.sql",
+      "note": "SP-UX-002 v1.3 S5. founderHomeRecommendations returns null when missing, and the Control Center's Home recommendations panel renders nothing. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
+    },
+    "app_founder_waitlist_overview": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_decide": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing (founderWaitlist null). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_forget": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_my_feedback": {
+      "migration": "20270126000000_ux13_groundwork.sql",
+      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off). myFeedback returns null when missing or switched off, so My feedback shows 'not available' and the My Split entry renders nothing. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_link": {
+      "migration": "20270126000000_ux13_groundwork.sql",
+      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off); founder only. founderLinkFeedback throws not_available when missing, shown as a message in the founder's tools, which render only while the switch is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognise": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderRecogniseFeedback throws not_available when missing; the founder's recognition form renders only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognition_reverse": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderReverseFeedbackRecognition throws not_available when missing; shown only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_my_feedback_recognition": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    }
+  }
+}

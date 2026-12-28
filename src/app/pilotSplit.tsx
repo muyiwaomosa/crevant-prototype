@@ -237,7 +237,7 @@ function PilotBody({ data }: { data: PilotSplit }) {
                   <span className="line-clamp-2 text-meta text-ink-900">{p.excerpt || 'Your post'}</span>
                   <span className="text-meta text-ink-600">
                     <span className="font-semibold text-ink-900">{cp(p.points)}</span> · {pts.format(p.reads)} {p.reads === 1 ? 'read' : 'reads'}
-                    {p.reactionPoints > 0 ? ` · ${cp(p.reactionPoints)} from takes` : ''}
+                    {p.reactionPoints > 0 ? ` · ${cp(p.reactionPoints)} from reactions` : ''}
                   </span>
                 </Link>
               </li>

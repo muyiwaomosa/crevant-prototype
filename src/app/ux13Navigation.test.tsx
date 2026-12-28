@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -144,10 +146,12 @@ const auth = {
 } as unknown as SupabaseClient
 
 let here = ''
+let hereKey = ''
 let go: (n: number) => void = () => undefined
 function Probe() {
   const l = useLocation()
   here = l.pathname + l.search
+  hereKey = l.key
   const navigate = useNavigate()
   go = (n) => navigate(n)
   return null
@@ -401,6 +405,40 @@ describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
   })
 })
 
+describe('Tablet rail (SP-PRODUCT-004 tablet concept, design_v2)', () => {
+  it('on: a narrow rail from 700px with the same five destinations, Create as the round button; the floating bar hides there', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app', api)
+    const rail = await screen.findByTestId('tablet-rail')
+    expect(rail.getAttribute('aria-label')).toBe('Main')
+    expect(rail.className).toMatch(/\bhidden\b.*\btab:grid\b.*\bdesk:hidden\b/)
+    const links = within(rail).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
+    expect(links[2].className).toMatch(/rounded-full/)
+    expect(links[0].getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('member-bar').className).toMatch(/\btab:hidden\b/)
+    expect(screen.getByTestId('member-grid').className).toMatch(/\btab:grid-cols-\[88px_minmax\(0,1fr\)\]/)
+  })
+
+  it('off: no tablet rail, and the floating bar is exactly as before', async () => {
+    const { api } = makeApi({})
+    renderAt('/app', api)
+    const bar = await screen.findByTestId('member-bar')
+    expect(screen.queryByTestId('tablet-rail')).toBeNull()
+    expect(bar.className).not.toMatch(/tab:/)
+  })
+
+  it('the tablet offsets in designV2.css match the classes they move', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/designV2.css'), 'utf8')
+    const sources = ['src/components/ui.tsx', 'src/app/education.tsx', 'src/app/media.tsx', 'src/app/tour.tsx'].map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n')
+    for (const cls of ['bottom-[calc(env(safe-area-inset-bottom)+92px)]', 'bottom-[calc(env(safe-area-inset-bottom)+104px)]']) {
+      expect(sources).toContain(cls)
+      expect(css).toContain('.' + cls.replace(/[[\]()+]/g, (c) => '\\' + c))
+    }
+  })
+})
+
 describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
   const creators = [
     { id: '00000000-0000-4000-8000-000000000051', username: 'kofi', displayName: 'Kofi Asante', isNewCreator: true, postingTopics: [] },
@@ -445,6 +483,31 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
     expect(within(rail()).queryByTestId('side-creators')).toBeNull()
   })
 
+  it('design_v2 (SP-PRODUCT-004 desktop concept, Dec 15): "Creators for you", four people in Discover\'s order, even with ux13_discover off; never on Discover', async () => {
+    for (const discover of [false, true]) {
+      const { api } = makeApi({ ...LAYOUT, designV2: true, ux13Discover: discover }, { ux13Topics: topicsApi() })
+      renderAt('/app', api)
+      const card = await within(await screen.findByTestId('context-rail')).findByTestId('side-creators')
+      expect(within(card).getByText('Creators for you')).toBeTruthy()
+      expect(within(card).queryByText('Creators to Discover')).toBeNull()
+      expect(within(card).getAllByTestId('side-creator').map((r) => within(r).getByText(/^[A-Z][a-z]+ [A-Z][a-z]+$/).textContent)).toEqual([
+        'Kofi Asante',
+        'Ebere Nwosu',
+        'Sofia Reyes',
+        'Tunde Bello',
+      ])
+      const more = within(card).getByTestId('side-creators-more')
+      expect(more.getAttribute('href')).toBe(discover ? '/app/discover/creators' : '/app/discover')
+      expect(more.textContent).toBe(discover ? 'See all' : 'See more in Discover')
+      cleanup()
+      clearLoadCache()
+    }
+    const { api } = makeApi({ ...LAYOUT, designV2: true }, { ux13Topics: topicsApi() })
+    renderAt('/app/discover', api)
+    await act(async () => {})
+    expect(within(rail()).queryByTestId('side-creators')).toBeNull()
+  })
+
   it('off: no card with ux13_layout off, nor while ux13_discover is off', async () => {
     for (const switches of [{ ux13Discover: true }, LAYOUT]) {
       const { api } = makeApi(switches, { ux13Topics: topicsApi() })
@@ -455,6 +518,30 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
       cleanup()
       clearLoadCache()
     }
+  })
+})
+
+describe('Settings, Appearance (SP-PRODUCT-004 dark mode)', () => {
+  afterEach(() => {
+    window.localStorage.removeItem('splitpost.theme')
+    document.documentElement.removeAttribute('data-theme')
+  })
+  it('design_v2 on: Theme offers Match device (chosen), Light and Dark; choosing Dark turns the app dark on this device', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app/settings', api)
+    const section = await screen.findByTestId('settings-appearance')
+    const group = within(section).getByRole('group', { name: 'Theme' })
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['system', 'light', 'dark'])
+    expect((within(group).getByRole('radio', { name: /Match device/ }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(within(group).getByRole('radio', { name: /^Dark/ }))
+    await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('dark'))
+    expect(window.localStorage.getItem('splitpost.theme')).toBe('dark')
+  })
+  it('design_v2 off: no Appearance section', async () => {
+    const { api } = makeApi({})
+    renderAt('/app/settings', api)
+    await screen.findByTestId('settings-list')
+    expect(screen.queryByTestId('settings-appearance')).toBeNull()
   })
 })
 
@@ -563,7 +650,7 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
     expect(links[1].textContent).toContain('Creator2')
     expect(links[1].textContent).toContain('has more than 9 new posts')
     expect(within(links[1]).getByTestId('unseen-badge').textContent).toBe('9+')
-    expect(within(links[1]).getByTestId('clique-ring').className).toMatch(/border-sp-secondary/)
+    expect(within(links[1]).getByTestId('clique-ring').className).toMatch(/border-accent-2\b/)
     expect(within(links[2]).getByTestId('clique-ring').className).toMatch(/border-transparent/)
     expect(within(strip).queryByTestId('clique-hint')).toBeNull()
   })
@@ -574,6 +661,220 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
     await screen.findByTestId('home-feed')
     await act(async () => {})
     expect(screen.queryByTestId('clique-row')).toBeNull()
+  })
+})
+
+describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits', () => {
+  const V2 = { ...LAYOUT, designV2: true }
+
+  it('no heading; Fine Frame portraits newest post first (seen or not), members with no posts after, names beneath; Manage Clique last with a sliders icon (second review: replacing Add to Clique); a dot while unseen', async () => {
+    const none = { ...rel(4, true), latestPostAt: null }
+    const { api } = makeApi(V2, {
+      // c1 posted 1h ago, c2 2h ago, c3 3h ago (but has an unseen post from 30 minutes ago), c4 never; c5 is followed only.
+      relationships: async () => [none, rel(2, true), rel(3, true), rel(1, true), rel(5, false)],
+      unseenCreators: async () => [{ ...rel(3, true), unseenCount: 12, latestUnseenAt: ago(0.5) }, { ...rel(2, true), unseenCount: 1, latestUnseenAt: ago(2) }] as never,
+    })
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    await waitFor(() => expect(within(strip).getAllByTestId('unseen-dot')).toHaveLength(2))
+    expect(strip.dataset.design).toBe('porcelain')
+    expect(within(strip).queryByRole('heading')).toBeNull()
+    const links = within(strip).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/clique'])
+    // Named in full to assistive technology; the first name shown beneath the picture.
+    expect(links[0].textContent).toContain('Creator3')
+    expect(within(strip).getByRole('link', { name: /^Creator3 Person has more than 9 new posts$/ })).toBe(links[0])
+    expect(within(strip).getByRole('link', { name: /^Creator1 Person has nothing new$/ })).toBe(links[1])
+    expect(within(strip).getByRole('link', { name: /^Creator2 Person has 1 new post$/ })).toBe(links[2])
+    expect(links.slice(0, 4).map((a) => a.getAttribute('data-unseen'))).toEqual(['true', 'false', 'true', 'false'])
+    // Each card carries the time it is ordered by (newest first; none for a member with no posts).
+    const times = links.slice(0, 4).map((a) => a.getAttribute('data-latest'))
+    expect(times[3]).toBe('')
+    expect(times.slice(0, 3).every((t) => t && !Number.isNaN(Date.parse(t)))).toBe(true)
+    expect(Date.parse(times[0]!)).toBeGreaterThan(Date.parse(times[1]!))
+    expect(Date.parse(times[1]!)).toBeGreaterThan(Date.parse(times[2]!))
+    expect(within(links[1]).queryByTestId('unseen-dot')).toBeNull()
+    for (const a of links.slice(0, 4)) {
+      expect(a.dataset.testid).toBe('clique-portrait')
+      // SP-PRODUCT-007 Cobalt (Dec 23, final): slightly smaller, 76 by 92 (was 84 by 108).
+      expect(a.className).toMatch(/\bw-\[4\.75rem\]/)
+      // Fine Frame: a rectangular portrait with softly rounded corners, a thin cobalt frame and an inset, all from the
+      // theme's tokens (never a hard-coded colour); the first name beneath it, not over the picture. Cobalt: a finer
+      // 1.5px frame and a 3px white inset (the card surface).
+      const frame = within(a).getByTestId('clique-frame')
+      expect(frame.className).toMatch(/\bh-\[5\.75rem\]/)
+      expect(frame.className).toMatch(/\brounded-\[14px\]/)
+      expect(frame.className).toMatch(/\bborder-\[1\.5px\]/)
+      expect(frame.className).not.toMatch(/\bborder-2\b/)
+      expect(frame.className).toMatch(/\bborder-accent-edge\b/)
+      expect(frame.className).toMatch(/\bbg-surface-card\b/)
+      expect(frame.className).toMatch(/\bp-\[3px\]/)
+      // Initials (no picture): the soft blue tile with the cobalt serif letter, never the warm tints.
+      const avatar = frame.querySelector('[data-avatar]') as HTMLElement
+      expect(avatar.className).toMatch(/data-\[avatar=initials\]:bg-avatar-soft!/)
+      expect(avatar.className).toMatch(/data-\[avatar=initials\]:text-on-avatar-soft!/)
+      expect(avatar.parentElement!.className).toMatch(/\bbg-avatar-soft\b/)
+      expect(frame.getAttribute('style')).toBeNull()
+      expect(frame.nextElementSibling!.textContent).toMatch(/^Creator\d$/)
+      expect(frame.contains(a.querySelector('.text-on-media'))).toBe(false)
+      expect(a.querySelector('.from-scrim')).toBeNull()
+    }
+    expect(within(links[0]).getByTestId('clique-frame').nextElementSibling!.textContent).toBe('Creator3')
+    const manage = links[4]
+    expect(manage.dataset.testid).toBe('clique-manage')
+    expect(manage.textContent).toBe('Manage Clique')
+    expect(manage.dataset.full).toBe('false')
+    expect(manage.className).not.toMatch(/\bborder-dashed\b/)
+    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bborder-accent-edge\b/)
+    expect(within(manage).getByTestId('clique-manage-icon')).toBeTruthy()
+    expect(within(strip).queryByText('Add to Clique')).toBeNull()
+    expect(within(strip).queryByText('Edit Clique')).toBeNull()
+    // Keyboard: every card and the slot is a link in order (Tab reaches each), with a visible focus style.
+    for (const a of links) expect(a.className).toMatch(/focus-visible:outline/)
+    expect(within(strip).queryByTestId('clique-hint')).toBeNull()
+  })
+
+  it('an empty Clique: the hint line, then Manage Clique (still last)', async () => {
+    const { api } = makeApi(V2)
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    const items = [...within(strip).getByTestId('clique-strip').children]
+    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-manage'])
+    expect(within(strip).getByRole('link', { name: 'Manage Clique' }).getAttribute('href')).toBe('/app/clique')
+  })
+
+  it('a full Clique: Manage Clique still opens the existing management (where members are replaced within the limit)', async () => {
+    const { api } = makeApi(V2, { relationships: async () => [rel(1, true), rel(2, true)], cliqueLimit: async () => 2 } as never)
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    const manage = await within(strip).findByTestId('clique-manage')
+    await waitFor(() => expect(manage.dataset.full).toBe('true'))
+    expect(manage.textContent).toBe('Manage Clique')
+    expect(manage.getAttribute('href')).toBe('/app/clique')
+  })
+
+  it('header Option A (second review): Activity, Insights and Settings, left to right, each 44px; no Search on Home', async () => {
+    const { api } = makeApi({ ...V2, activityCentre: true, activityCentreAvailable: true }, { activitySummary: async () => ({ fresh: 2, unreadReplies: 0 }) } as never)
+    renderAt('/app', api)
+    const header = await screen.findByTestId('member-header')
+    // The Porcelain header replaces the ux13 one once the switches are read: wait for it (and its bell) first.
+    await waitFor(() => expect(header.querySelector('[data-testid="header-actions"][data-design="signature"] [data-testid="header-activity"]')).not.toBeNull())
+    const end = header.querySelector<HTMLElement>('[data-testid="header-actions"][data-design="signature"]')!
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-activity', 'header-insights', 'header-settings'])
+    expect(within(end).getByTestId('header-activity').getAttribute('href')).toBe('/app/activity')
+    expect(within(end).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
+    for (const el of end.querySelectorAll('a')) expect(el.className).toMatch(/\bsize-11\b/)
+    await waitFor(() => expect(within(end).getByTestId('activity-badge').textContent).toBe('2'))
+    expect(within(header).queryByTestId('header-search')).toBeNull()
+    expect(within(header).queryByRole('link', { name: 'Search' })).toBeNull()
+  })
+
+  it('with ux13_navigation, Back returns the strip to where it was scrolled', async () => {
+    const left = new WeakMap<Element, number>()
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
+    Object.defineProperty(Element.prototype, 'scrollLeft', { configurable: true, get() { return left.get(this) ?? 0 }, set(v: number) { left.set(this, v) } })
+    try {
+      const { api } = makeApi({ ...V2, ...NAV }, { relationships: async () => [rel(1, true), rel(2, true), rel(3, true)] })
+      renderAt('/app', api)
+      const row = await screen.findByTestId('clique-strip')
+      await within(row).findAllByTestId('clique-portrait')
+      row.scrollLeft = 140
+      fireEvent.scroll(row)
+      fireEvent.click(within(row).getAllByTestId('clique-portrait')[1])
+      await waitFor(() => expect(here).toBe('/app/catch-up/c2'))
+      act(() => go(-1))
+      await waitFor(() => expect(here).toBe('/app'))
+      const back = await screen.findByTestId('clique-strip')
+      await waitFor(() => expect(back.scrollLeft).toBe(140))
+    } finally {
+      if (desc) Object.defineProperty(Element.prototype, 'scrollLeft', desc)
+    }
+  })
+})
+
+describe('SP-PRODUCT-007B (Porcelain): Home tapped again returns to the top in place', () => {
+  const V2 = { ...LAYOUT, designV2: true }
+  const homeLinks = () => screen.getAllByRole('link', { name: 'Home' }).filter((a) => a.closest('nav[aria-label="Main"]'))
+
+  it('every navigation (bar, tablet rail, desktop rail): no navigation, no refetch, the same posts (not remounted), scrolled smoothly to the top', async () => {
+    const { api, calls } = makeApi(V2)
+    renderAt('/app', api)
+    await screen.findByText('A post on Home')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const article = screen.getByText('A post on Home').closest('article')!
+    const links = homeLinks()
+    // The bar, the tablet rail and the desktop rail each render Home.
+    expect(links).toHaveLength(3)
+    const key = hereKey
+    const fetched = calls.homeFeed
+    for (const a of links) {
+      scrollPageTo(1200)
+      const spy = vi.mocked(window.scrollTo)
+      spy.mockClear()
+      fireEvent.click(a)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'smooth' })
+      expect(window.scrollY).toBe(0)
+      expect(here).toBe('/app')
+      expect(hereKey).toBe(key)
+    }
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(calls.homeFeed).toBe(fetched)
+    expect(screen.getAllByText('A post on Home')).toHaveLength(1)
+    expect(screen.getByText('A post on Home').closest('article')).toBe(article)
+  })
+
+  it('under reduced motion it jumps to the top at once', async () => {
+    const had = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (q: string) => ({ matches: q.includes('prefers-reduced-motion: reduce'), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    })
+    try {
+      const { api } = makeApi(V2)
+      renderAt('/app', api)
+      await screen.findByText('A post on Home')
+      scrollPageTo(800)
+      vi.mocked(window.scrollTo).mockClear()
+      fireEvent.click(homeLinks()[0])
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
+      expect(window.scrollY).toBe(0)
+    } finally {
+      if (had) Object.defineProperty(window, 'matchMedia', had)
+      else delete (window as { matchMedia?: unknown }).matchMedia
+    }
+  })
+
+  it('from another page Home is an ordinary link; a modified click (new tab) is left to the browser', async () => {
+    const { api } = makeApi(V2)
+    renderAt('/app/discover', api)
+    await screen.findAllByRole('link', { name: 'Home' })
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })
+    // On Discover: Home navigates to /app as before.
+    fireEvent.click(homeLinks()[0])
+    await waitFor(() => expect(here).toBe('/app'))
+    await screen.findByText('A post on Home')
+    // On Home, a modified click is not taken over (no scroll, not prevented by the app).
+    vi.mocked(window.scrollTo).mockClear()
+    // Read whether the app prevented it after every handler ran, then stop jsdom's own navigation (not implemented).
+    let prevented: boolean | null = null
+    const after = (e: Event) => {
+      prevented = e.defaultPrevented
+      e.preventDefault()
+    }
+    window.addEventListener('click', after)
+    try {
+      homeLinks()[0].dispatchEvent(modified)
+    } finally {
+      window.removeEventListener('click', after)
+    }
+    expect(prevented).toBe(false)
+    expect(window.scrollTo).not.toHaveBeenCalled()
   })
 })
 
@@ -664,3 +965,39 @@ describe('useLoad list cache (for other streams)', () => {
   })
 
 })
+
+describe('Clique membership duration (SP-PRODUCT-004, design_v2)', () => {
+  const graceRel = (since: string): Relationship => ({ ...rel(0, true), id: CREATOR.id, username: CREATOR.username, displayName: CREATOR.displayName, cliqueAddedAt: since })
+  const inClique = { member: async (u: string) => (u === CREATOR.username ? { ...member(CREATOR), followedByMe: true, inMyClique: true } : member(ME)) }
+
+  it("another creator's profile says how long they have been in your Clique, only with design_v2 on and only while they are in it", async () => {
+    const since = new Date(Date.now() - 200 * 24 * 3600_000).toISOString()
+    const { api } = makeApi({ ...LAYOUT, designV2: true }, { ...inClique, relationships: async () => [graceRel(since)] } as never)
+    renderAt('/app/u/grace', api)
+    const line = await screen.findByTestId('profile-clique-since')
+    expect(line.textContent).toMatch(/^In your Clique since [A-Z][a-z]+( \d{4})?$/)
+    cleanup()
+    clearLoadCache()
+
+    for (const [switches, over] of [
+      [LAYOUT, { ...inClique, relationships: async () => [graceRel(since)] }],
+      [{ ...LAYOUT, designV2: true }, { relationships: async () => [graceRel(since)] }],
+    ] as const) {
+      const { api: other } = makeApi(switches, over as never)
+      renderAt('/app/u/grace', other)
+      await screen.findByTestId('profile-header')
+      await act(async () => {})
+      expect(screen.queryByTestId('profile-clique-since')).toBeNull()
+      cleanup()
+      clearLoadCache()
+    }
+  })
+
+  it('the Clique page uses the same wording with design_v2 on', async () => {
+    const { api } = makeApi({ designV2: true }, { relationships: async () => [graceRel(new Date(Date.now() - 2 * 24 * 3600_000).toISOString())] })
+    renderAt('/app/clique', api)
+    // Listed under My Clique and again under Following.
+    expect((await screen.findAllByTestId('clique-since')).map((x) => x.textContent)).toEqual(['Added this week', 'Added this week'])
+  })
+})
+

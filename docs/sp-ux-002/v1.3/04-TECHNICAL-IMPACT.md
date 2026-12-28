@@ -122,7 +122,7 @@ Reviewed against the prototype and today's app. The primary navigation (Home, Di
 * A founder-only award record (`sim.recognition_awards`: member, feedback id, amount, approved_by, approved_at, reason) written from the review page. The points job reads this record, never `ops.feedback`, so feedback stays private. Every award is audited.
 * A new point action `feedback_recognition` in `sim.point_rules` with `redeemable = false` and amount 50, so the redemption and fan pool calculations skip it by the same rule they already apply. No balance that is or could become reward-eligible changes.
 * Caps in settings: 1 per member per calendar month, 3 per member during the pilot; duplicates credited to the first verified submission only; sample, test and team accounts refused by the existing guards.
-* Rewards Rules 1.5-interim ([exact text, pack §4](06-FINAL-APPROVAL-PACK.md#4-exact-rewards-rules-15-interim-amendments)) adds sections 1A and 1B and amends sections 1, 2, 9 and 11. The switch stays off until you separately authorize publication and that version is accepted.
+* Rewards Rules 1.6-interim ([exact text, pack §4](06-FINAL-APPROVAL-PACK.md#4-exact-rewards-rules-16-interim-amendments)) adds sections 1A and 1B and amends sections 1, 2, 9 and 11. The switch stays off until you separately authorize publication and that version is accepted.
 * Issued recognition points **count** in Community Champions (final decision), which reads them from the ledger without changing `redeemable = false`, so they stay non-redeemable.
 
 ## 9. Community Champions (7.3; decision 9, reversal R2)
@@ -142,7 +142,7 @@ Reviewed against the prototype and today's app. The primary navigation (Home, Di
   * The function returns only display name, position and counted points. No earnings or simulated amounts, referral detail, viewing signals, interests or relationship information leave the database.
   * Database tests cover each case (opt-out, block, blocked-by, deletion, restriction) on the very next call, without a refresh, with stale totals rows deliberately present. They also check that direct table access is refused. These are acceptance criteria AC-7.3-P1 to P7 in [07-TRACEABILITY.md](07-TRACEABILITY.md).
 * Fraud safeguards: reversed rows drop out at the next refresh; a week above a configurable multiple of the member's median week is held for founder review before appearing.
-* Policy: dated notes now sit on the five prohibitions; the exact Member Privacy Notice 1.4-interim text is in [pack §5](06-FINAL-APPROVAL-PACK.md#5-exact-member-privacy-notice-amendment).
+* Policy: dated notes now sit on the five prohibitions; the exact Member Privacy Notice 1.5-interim text is in [pack §5](06-FINAL-APPROVAL-PACK.md#5-exact-member-privacy-notice-amendment).
 
 ## 10. Metrics (section 10)
 

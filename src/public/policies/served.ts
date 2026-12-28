@@ -1,5 +1,6 @@
-import { MEMBER_POLICY_DOCUMENTS, hasPlaceholders, policyHeader, type PolicyDocument, type PolicyKey } from './registry'
+import { MEMBER_POLICY_DOCUMENTS, hasPlaceholders, isReviewVersion, policyHeader, type PolicyDocument, type PolicyKey } from './registry'
 import { POLICIES_PUBLISHED } from './published'
+import reviewTexts from 'virtual:crevant-policy-review-texts'
 import { completePolicySet, type ApprovedPolicy } from './approved'
 
 /**
@@ -25,6 +26,14 @@ import { completePolicySet, type ApprovedPolicy } from './approved'
  * texts are shown, and the versions sent are exactly those shown.
  * scripts/check-policy-versions.mjs (CI) fails when a version that can be
  * required has no text in the bundle.
+ *
+ * Staging review versions (1.5-review; scripts/policy-review.mjs) follow the
+ * same rule, from their own folder (docs/policies/interim-1.0/review), which is
+ * bundled only in a Staging build (POLICY_REVIEW_BUILD, vite.config.ts). A review version is
+ * served only from that folder, a published version never from it, and only
+ * when exactly that version is asked for: so a review text is offered only
+ * while the Staging database requires it, and never on member Production,
+ * whose build carries none.
  */
 
 /** The folder of earlier published texts, kept as published. */
@@ -35,10 +44,26 @@ export const ARCHIVED_POLICY_TEXTS: Record<string, () => Promise<string>> = POLI
   ? (import.meta.glob('/docs/policies/interim-1.0/archive/*.md', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>)
   : {}
 
+/** The folder of Staging review texts (never published). */
+export const POLICY_REVIEW_DIR = 'docs/policies/interim-1.0/review'
+
+/**
+ * Loaders for the Staging review texts, by path (/docs/...). Only a Staging build has any: vite.config.ts provides
+ * the module as a glob of the review folder there (scripts/policy-review.mjs, POLICY_REVIEW_BUILD) and as an empty map
+ * in every other build, so no review text is in their bundle at all. Empty while unpublished.
+ */
+export const REVIEW_POLICY_TEXTS: Record<string, () => Promise<string>> = POLICIES_PUBLISHED ? reviewTexts : {}
+
 /** Where the archived text of a document's version is kept: the current file's name, then the version. */
 export function archivedPolicyFile(doc: PolicyDocument, version: string): string {
   const name = doc.file.slice(doc.file.lastIndexOf('/') + 1).replace(/\.md$/, '')
   return `${POLICY_ARCHIVE_DIR}/${name}-${version}.md`
+}
+
+/** Where the Staging review text of a document's review version is kept: the current file's name, then the version. */
+export function reviewPolicyFile(doc: PolicyDocument, version: string): string {
+  const name = doc.file.slice(doc.file.lastIndexOf('/') + 1).replace(/\.md$/, '')
+  return `${POLICY_REVIEW_DIR}/${name}-${version}.md`
 }
 
 /** The address of one version of a document. The current version keeps the document's own address. */
@@ -46,8 +71,21 @@ export function policyVersionPath(doc: PolicyDocument, version: string): string 
   return `${doc.path}/${encodeURIComponent(version)}`
 }
 
-/** An archived text as an offered document, only if its header states exactly this version and it is publishable. */
+/**
+ * An archived text as an offered document, only if its header states exactly this version and it is publishable.
+ * The archive keeps published texts only: a Staging review version is never served from it.
+ */
 export function archivedPolicy(doc: PolicyDocument, version: string, text: unknown): ApprovedPolicy | null {
+  if (isReviewVersion(version)) return null
+  if (typeof text !== 'string' || !text.trim() || hasPlaceholders(text)) return null
+  const header = policyHeader(text)
+  if (!header || header.version !== version) return null
+  return { ...doc, path: policyVersionPath(doc, version), ...header, text }
+}
+
+/** A Staging review text as an offered document: only a review version, its header stating exactly it, publishable. */
+export function reviewPolicy(doc: PolicyDocument, version: string, text: unknown): ApprovedPolicy | null {
+  if (!isReviewVersion(version)) return null
   if (typeof text !== 'string' || !text.trim() || hasPlaceholders(text)) return null
   const header = policyHeader(text)
   if (!header || header.version !== version) return null
@@ -69,13 +107,26 @@ export function offeredVersions(policies: ApprovedPolicy[]): Record<string, stri
   return Object.fromEntries(policies.map((p) => [p.key, p.version]))
 }
 
-/** One document at one version from this build: the current text, else the archived one. */
+/**
+ * One document at one version from this build: the current text, else the archived one; a Staging review version
+ * only from the review texts (a Staging build's only).
+ */
 export async function servedPolicy(
   doc: PolicyDocument,
   version: string,
   current: ApprovedPolicy[] | null = completePolicySet(),
   archived: Record<string, () => Promise<string>> = ARCHIVED_POLICY_TEXTS,
+  review: Record<string, () => Promise<string>> = REVIEW_POLICY_TEXTS,
 ): Promise<ApprovedPolicy | null> {
+  if (isReviewVersion(version)) {
+    const load = review[`/${reviewPolicyFile(doc, version)}`]
+    if (!load) return null
+    try {
+      return reviewPolicy(doc, version, await load())
+    } catch {
+      return null
+    }
+  }
   const now = current?.find((p) => p.key === doc.key)
   if (now && now.version === version) return now
   const load = archived[`/${archivedPolicyFile(doc, version)}`]
@@ -95,6 +146,7 @@ export async function offerPolicies(
   required: RequiredVersions | null,
   current: ApprovedPolicy[] | null = completePolicySet(),
   archived: Record<string, () => Promise<string>> = ARCHIVED_POLICY_TEXTS,
+  review: Record<string, () => Promise<string>> = REVIEW_POLICY_TEXTS,
 ): Promise<PolicyOffer> {
   if (!current) return { state: 'none' }
   if (!required) return { state: 'offer', policies: current }
@@ -104,7 +156,7 @@ export async function offerPolicies(
   for (const doc of MEMBER_POLICY_DOCUMENTS) {
     const version = required[doc.key as PolicyKey]
     // A document that isn't required (the database requires all four or none, so not expected): the current text.
-    const p = typeof version === 'string' ? await servedPolicy(doc, version, current, archived) : current.find((c) => c.key === doc.key) ?? null
+    const p = typeof version === 'string' ? await servedPolicy(doc, version, current, archived, review) : current.find((c) => c.key === doc.key) ?? null
     if (p) policies.push(p)
     else missing.push(doc.key)
   }

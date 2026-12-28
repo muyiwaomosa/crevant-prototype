@@ -40,7 +40,8 @@ begin
      or to_regprocedure('ops.record_mentions(text, uuid, uuid, text)') is null
      or to_regprocedure('public.app_mention_suggestions(text, integer)') is null
      or not exists (select 1 from ops.feature_switches where feature = 'mentions')
-     or (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal) <> 2 then
+     or (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal
+           and tgrelid in ('social.posts'::regclass, 'social.comments'::regclass)) <> 2 then
     raise exception 'refused: expected objects are missing (20270127900000 mentions), so the database is not in the state this rollback was written for';
   end if;
   if exists (select 1 from supabase_migrations.schema_migrations where version > '20270127900000') then

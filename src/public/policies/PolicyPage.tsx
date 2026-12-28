@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Spinner } from '../auth/AuthUi'
 import { completePolicySet, type ApprovedPolicy } from './approved'
-import type { PolicyDocument } from './registry'
-import { ARCHIVED_POLICY_TEXTS, servedPolicy } from './served'
+import { isReviewVersion, type PolicyDocument } from './registry'
+import { ARCHIVED_POLICY_TEXTS, REVIEW_POLICY_TEXTS, servedPolicy } from './served'
 import { PolicyText, inline, policyTitle } from './PolicyText'
 
 /**
@@ -28,6 +28,12 @@ export function PolicyPage({ policy, backTo = '/' }: { policy: ApprovedPolicy; b
         <p className="mt-2 text-sm text-ink-500">
           Version {policy.version}, effective {policy.effectiveDate}
         </p>
+        {isReviewVersion(policy.version) && (
+          // Only a Staging build carries review texts (served.ts); this says so on the page itself.
+          <p data-testid="policy-review-label" className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+            Staging review text. Not published.
+          </p>
+        )}
         <div className="mt-6">
           <PolicyText markdown={policy.text} />
         </div>
@@ -49,21 +55,23 @@ export function PolicyVersionPage({
   backTo = '/',
   current = completePolicySet(),
   archived = ARCHIVED_POLICY_TEXTS,
+  review = REVIEW_POLICY_TEXTS,
 }: {
   doc: PolicyDocument
   backTo?: string
   current?: ApprovedPolicy[] | null
   archived?: Record<string, () => Promise<string>>
+  review?: Record<string, () => Promise<string>>
 }) {
   const { version = '' } = useParams()
   const [found, setFound] = useState<{ version: string; policy: ApprovedPolicy | null } | null>(null)
   useEffect(() => {
     let live = true
-    void servedPolicy(doc, version, current, archived).then((policy) => live && setFound({ version, policy }))
+    void servedPolicy(doc, version, current, archived, review).then((policy) => live && setFound({ version, policy }))
     return () => {
       live = false
     }
-    // `current` and `archived` are fixed for the page.
+    // `current`, `archived` and `review` are fixed for the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, version])
   if (!found || found.version !== version)

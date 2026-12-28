@@ -28,7 +28,9 @@
 'use strict'
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 const J = require('./lib/stakeholder.cjs').journey('Wave 2 integrated journey', 'Wave2-Integrated-Journey-42-pass')
+let photosOpened = false
 const { APP, API, RUN, flat, sleep, check, step, sql, sqlEventually, person, emailLink, founderAccount, idOf } = J
 
 const SHOTS = process.env.SHOTS_DIR || ''
@@ -261,8 +263,12 @@ async function body(browser) {
     await picker.getByTestId('tag-options').getByRole('button', { name, exact: true }).click()
   }
   async function compose(body, pick, who = C, author = c) {
+    // SP-PRODUCT-007 (visual first): each post has a photo; its caption is the body (closed again on exit).
+    openPhotos(sql)
+    photosOpened = true
     await who.page.goto(`${APP}/app/new`)
     await who.page.getByLabel('Write a post').fill(body)
+    await attachPhoto(who.page)
     const picker = who.page.getByTestId('subject-picker')
     if (pick) await pick(picker)
     await who.page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -436,6 +442,10 @@ async function body(browser) {
   const card = M.page.locator('[data-testid="post"]', { hasText: `W2 read home ${RUN}` }).first()
   await card.waitFor({ timeout: 15000 })
   await card.scrollIntoViewIfNeeded()
+  // SP-PRODUCT-007 (visual first): C's earlier posts now carry photos, and a photo card shows more of itself on screen
+  // than this short text post, so the reading tracker's leader (the most of its height in view) would be a photo. M
+  // reads this one with focus on it (the tracker's own rule: its page, then focus, then the most in view).
+  await card.locator('a[href], button').first().focus()
   await beActive(M.page, 10)
   const a1 = await awardEventually(m, r1)
   check('Home: the read qualified and the award was issued, base 4, loyalty-eb2', a1 === 'issued:-:4+0:loyalty-eb2', a1 || 'no award')
@@ -673,6 +683,7 @@ J.run(async (browser) => {
 
 // Put the database back for later journeys (as loyalty-reading-journey.e2e.cjs does), whatever happened.
 process.on('exit', () => {
+  if (photosOpened) { try { closePhotos(sql) } catch (e) { console.log(`restore photos: ${String(e.message).split('\n')[0]}`) } }
   if (!state) return
   const safe = (q) => { try { sql(q) } catch (e) { console.log(`restore: ${String(e.message).split('\n')[0]}`) } }
   if (state.signalId) safe(`insert into sim.loyalty_signal_resolutions (signal_id, outcome, reason, resolved_by) values (${state.signalId}, 'cleared', '${ACTOR}: cleared', '${ACTOR}') on conflict (signal_id) do nothing`)

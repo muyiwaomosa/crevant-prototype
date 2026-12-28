@@ -57,7 +57,13 @@ LAST_FOUNDATION=20261121000000
 ACTIVATION=20261122000000
 GATE=20261129000000
 
-all() { local f; for f in supabase/migrations/*.sql; do basename "$f"; done; }
+# The migration file names, one per line, listed once: the folder doesn't change while this runs, and listing it
+# afresh with one basename process per file, inside loops over the held and independent lists, made every call
+# take about a minute on a runner (plan run 50651142307). Same names, same order, same "*.sql" when the folder is empty.
+ALL_MIGRATIONS=""
+for _f in supabase/migrations/*.sql; do ALL_MIGRATIONS+="${_f##*/}"$'\n'; done
+unset _f
+all() { printf '%s' "$ALL_MIGRATIONS"; }
 HELD_FILE=supabase/members-held-migrations.txt
 INDEPENDENT_FILE=supabase/members-independent-migrations.txt
 words_or_none() { if [ -n "$1" ]; then tr '\n' ' ' <<<"$1" | sed 's/ $//'; else echo none; fi; }
@@ -108,11 +114,20 @@ unheld() { local h; h="$(held)"; all | cut -c1-14 | { if [ -n "$h" ]; then grep 
 foundation() { all | awk -v a="$FIRST" -v b="$LAST_FOUNDATION" '{v=substr($0,1,14)} v>=a && v<=b'; }
 
 verify() {
-  local m sum
+  local m sum line
+  # Every approved line, read once, matched whole (as grep -qxF did per migration).
+  local -A approved=() sums=()
+  while IFS= read -r line || [ -n "$line" ]; do approved["$line"]=1; done < supabase/approved-migrations.sha256
+  # Every migration's checksum, from one sha256sum call. Names are checked first, in order, below.
+  local names=() ; for m in $(all); do [[ "$m" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]] && names+=("supabase/migrations/$m"); done
+  if [ ${#names[@]} -gt 0 ]; then
+    while IFS= read -r line; do sums["${line#*  supabase/migrations/}"]="${line%%  *}"; done < <(sha256sum "${names[@]}")
+  fi
   for m in $(all); do
     [[ "$m" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]] || fail "Malformed migration name: $m"
-    sum="$(sha256sum "supabase/migrations/$m" | cut -d' ' -f1)"
-    grep -qxF "$sum  supabase/migrations/$m" supabase/approved-migrations.sha256 || fail "Migration not approved with this checksum: $m"
+    sum="${sums[$m]:-}"
+    [ -n "$sum" ] || fail "Migration not approved with this checksum: $m"
+    [ -n "${approved["$sum  supabase/migrations/$m"]:-}" ] || fail "Migration not approved with this checksum: $m"
   done
   local f_list; f_list="$(foundation)"
   [ "$(head -1 <<<"$f_list" | cut -c1-14)" = "$FIRST" ] || fail "The foundation set must start at $FIRST."

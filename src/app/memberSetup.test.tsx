@@ -17,6 +17,12 @@ import type { TaxonomyNode } from './api/taxonomy'
 import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, relevantGroupsFirst, topicLimit, topicLimitProblem } from './preferencesModel'
 import { TUNE_AFTER_VISITS } from './progressive'
 
+// The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it (visual first: a post has a photo).
+vi.mock('./photoPrep', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./photoPrep')>()),
+  preparePhoto: vi.fn(async () => ({ blob: new Blob(['jpeg'], { type: 'image/jpeg' }), preview: 'blob:preview', width: 1600, height: 1067 })),
+}))
+
 /**
  * SP-MVP-EXT-001, 08-UX-PREVIEWS revision 3: Make Splitpost yours, What you
  * share and the interest limit, and (SP-ACT-001 R1.10) first run and the
@@ -376,6 +382,61 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
     expect(calls).toContainEqual(['setIntroduction', ['learn_explore', 'connect']])
     expect(progressText()).toBe('Step 3 of 5: Your interests')
+  })
+
+  it('design_v2 (onboarding concept): the interests step asks "What do you want to see more of?", Continue first and full width, Skip still there', async () => {
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true }, onboarded: false, prefs: fakePrefs([], { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you want to see more of?'))
+    expect(screen.getByTestId('interests-intro').textContent).toBe('Pick a few.')
+    expect(screen.getByText('You can always change these later.')).toBeTruthy()
+    const go = screen.getByTestId('interests-continue')
+    expect(go.className).toMatch(/\bw-full\b/)
+    expect(go.className).toMatch(/\border-first\b/)
+    expect(screen.getByTestId('interests-skip-bottom')).toBeTruthy()
+  })
+
+  it('design_v3 (v8.3, the concept board): photo tiles, the founder\'s line, at least three before Continue, "Skip for now" kept', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true, designV3: true }, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    const setup = await screen.findByTestId('first-run-interests')
+    await waitFor(() => expect(setup.getAttribute('data-look')).toBe('v8'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
+    expect(screen.getByTestId('interests-intro').textContent).toBe('Pick at least three. We use them for Discover and your first Clique ideas.')
+    expect(within(setup).getByText(/^Step 3 of 5/)).toBeTruthy()
+    // The board's screen: no progress bar, no bottom skip; the tiles are the same toggle buttons.
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByTestId('interests-skip-bottom')).toBeNull()
+    expect(screen.getByTestId('interests-skip-top').textContent).toBe('Skip for now')
+    await screen.findByRole('button', { name: 'Gaming' })
+    expect(screen.getByRole('button', { name: 'Gaming' }).getAttribute('data-tile')).toBe('true')
+    const go = () => screen.getByTestId('interests-continue') as HTMLButtonElement
+    expect(go().textContent).toBe('Continue · 0 picked')
+    expect(go().disabled).toBe(true)
+    press('Food')
+    press('Gaming')
+    expect(go().textContent).toBe('Continue · 2 picked')
+    expect(go().disabled).toBe(true)
+    expect(screen.getByText('Pick 1 more to continue.')).toBeTruthy()
+    press('Music')
+    expect(go().textContent).toBe('Continue · 3 picked')
+    expect(go().disabled).toBe(false)
+    fireEvent.click(go())
+    await waitFor(() => expect(calls.find((c) => c[0] === 'saveDetails')).toBeTruthy())
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toHaveLength(3)
+  })
+
+  it('design_v3: "Skip for now" still leaves with fewer than three, saving what was picked', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true, designV3: true }, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    await screen.findByRole('button', { name: 'Gaming' })
+    press('Gaming')
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await waitFor(() => expect(calls.find((c) => c[0] === 'saveDetails')).toBeTruthy())
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toEqual(['gaming'])
   })
 
   it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
@@ -988,7 +1049,11 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
 
   it('the intent prompt on Create never blocks composing or publishing: a post goes out while it is open and unanswered', async () => {
     const { api, calls } = makeApi({ features: ALL_ON })
-    ;(api as unknown as { createPost: AppApi['createPost'] }).createPost = async (body: string) => {
+    // SP-PRODUCT-007 (visual first): an original post has a photo, so photos are on and the post carries one.
+    const photoApi = api as unknown as Pick<AppApi, 'photoStatus' | 'uploadPhoto' | 'createPhotoPost'>
+    photoApi.photoStatus = async () => true
+    photoApi.uploadPhoto = async () => ({ uploadId: 'u1', width: 1600, height: 1067 })
+    photoApi.createPhotoPost = async (body: string) => {
       calls.push(['createPost', body])
       return 'p-new'
     }
@@ -999,6 +1064,8 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     // The prompt comes after the composer, so it never sits between the member and Publish.
     expect(box.compareDocumentPosition(intent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.change(box, { target: { value: 'Posting without answering anything' } })
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(screen.queryByTestId('composer-needs-media')).toBeNull())
     const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement
     expect(publish.disabled).toBe(false)
     fireEvent.click(publish)

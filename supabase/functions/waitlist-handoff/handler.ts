@@ -12,6 +12,9 @@
 //   {"action":"withdrawals","since":iso|null}          -> {"withdrawals":[...]}
 //   {"action":"forget","ids":[uuid,...]}               -> {"deleted":n}
 //   {"action":"forget_email","email":"..."}            -> {"deleted":0|1}
+//   {"action":"details","ids":[uuid,...]}              -> {"details":[...]}   (SP-PRODUCT-005A: the application
+//        answers of entries already handed off and still eligible, by id, never the address)
+//   {"action":"summary"}                               -> {"summary":{...}}  (SP-PRODUCT-005A: counts only)
 // Every answer is shape-checked; nothing unexpected is passed on.
 
 export interface HandoffDeps {
@@ -25,6 +28,10 @@ export interface HandoffDeps {
   withdrawals(since: string | null): Promise<unknown>
   forget(ids: string[]): Promise<unknown>
   forgetEmail(email: string): Promise<unknown>
+  /** waitlist_api.handoff_application_details (20270129100000). */
+  details(ids: string[]): Promise<unknown>
+  /** waitlist_api.handoff_recruitment_summary (20270129100000). */
+  summary(): Promise<unknown>
 }
 
 export interface HandoffRequest {
@@ -72,6 +79,53 @@ export function checkApplicants(raw: unknown): unknown[] {
     }
   }
   return raw
+}
+
+// SP-PRODUCT-005A: exactly the application answers, by id; never an address.
+export const DETAIL_KEYS = ['waitlist_id', 'country', 'participation', 'content_interests', 'motivation', 'feedback_willing', 'audience_size',
+  'publishing_frequency', 'creator_profile_url', 'heard_via']
+
+export function checkDetails(raw: unknown): unknown[] {
+  if (!Array.isArray(raw) || raw.length > 500) throw new Error('unexpected details')
+  for (const r of raw) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) throw new Error('unexpected details')
+    const o = r as Record<string, unknown>
+    const keys = Object.keys(o)
+    if (keys.length !== DETAIL_KEYS.length || keys.some((k) => !DETAIL_KEYS.includes(k)) || typeof o.waitlist_id !== 'string' || !UUID.test(o.waitlist_id)) {
+      throw new Error('unexpected details')
+    }
+    for (const k of DETAIL_KEYS.filter((k) => k !== 'waitlist_id' && k !== 'content_interests')) {
+      const v = o[k]
+      if (v !== null && (typeof v !== 'string' || v.length > 300)) throw new Error('unexpected details')
+    }
+    if (!Array.isArray(o.content_interests) || o.content_interests.some((i) => typeof i !== 'string' || !/^[a-z]{1,20}$/.test(i))) throw new Error('unexpected details')
+  }
+  return raw
+}
+
+// SP-PRODUCT-005A: the recruitment counts. Numbers, or objects of short codes to numbers; nothing else.
+export const SUMMARY_COUNTS = ['total', 'pending_verification', 'verified', 'verified_applications', 'verified_legacy', 'awaiting_review', 'handed_off',
+  'invited', 'declined', 'from_creator_links']
+export const SUMMARY_DISTRIBUTIONS = ['participation', 'audience_size', 'publishing_frequency', 'platform', 'country', 'content_interests',
+  'feedback_willing', 'source', 'heard_via']
+const COUNT = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+export function checkSummary(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('unexpected summary')
+  const o = raw as Record<string, unknown>
+  for (const [k, v] of Object.entries(o)) {
+    if (SUMMARY_COUNTS.includes(k)) {
+      if (!COUNT(v)) throw new Error('unexpected summary')
+    } else if (SUMMARY_DISTRIBUTIONS.includes(k)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('unexpected summary')
+      const d = Object.entries(v as Record<string, unknown>)
+      if (d.length > 300 || d.some(([c, n]) => !/^[A-Za-z0-9_-]{1,40}$/.test(c) || !COUNT(n))) throw new Error('unexpected summary')
+    } else {
+      throw new Error('unexpected summary')
+    }
+  }
+  if (!SUMMARY_COUNTS.every((k) => k in o) || !SUMMARY_DISTRIBUTIONS.every((k) => k in o)) throw new Error('unexpected summary')
+  return o
 }
 
 export async function handleHandoff(req: HandoffRequest, deps: HandoffDeps): Promise<HandoffReply> {
@@ -139,6 +193,13 @@ export async function handleHandoff(req: HandoffRequest, deps: HandoffDeps): Pro
         if (out !== 0 && out !== 1) throw new Error('unexpected forget_email')
         return json(200, { deleted: out })
       }
+      case 'details': {
+        const list = ids(body.ids)
+        if (!list) return json(400, { status: 'invalid' })
+        return json(200, { details: checkDetails(await deps.details(list)) })
+      }
+      case 'summary':
+        return json(200, { summary: checkSummary(await deps.summary()) })
       default:
         return json(400, { status: 'invalid' })
     }

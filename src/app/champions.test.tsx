@@ -145,21 +145,21 @@ describe('SP-UX-002 v1.3 S7: the Champions page', () => {
     expect(within(entry).getByTestId('split-champions-teaser').textContent).toBe('See who’s helping the community most')
     cleanup()
     renderAt(api, '/app/split/champions')
-    const toggle = await screen.findByRole('switch', { name: 'Show me in Community Champions' })
+    const toggle = await screen.findByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByTestId('champions-me').textContent).toContain('You’re hidden from rankings')
-    expect(within(screen.getByTestId('champions-list')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1ANAdaeze N.212', '2MHMarcus H.188'])
+    expect(within(screen.getByTestId('champions-list')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1ANAdaeze N.≈ 212 CPabout 212 Connection Points', '2MHMarcus H.≈ 188 CPabout 188 Connection Points'])
   })
 
   it('opting in and out shows at once, each time read fresh from the server (AC-7.3-P7)', async () => {
     const { api, champions, setShowInChampions } = server()
     renderAt(api, '/app/split/champions')
-    const toggle = await screen.findByRole('switch', { name: 'Show me in Community Champions' })
+    const toggle = await screen.findByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
     fireEvent.click(toggle)
     await waitFor(() => expect(screen.getByTestId('champions-me').textContent).toBe('#3You36 verified points this week'))
     expect(setShowInChampions).toHaveBeenLastCalledWith(true)
     expect(screen.getByTestId('champions-list').textContent).toContain('You Me')
-    fireEvent.click(screen.getByRole('switch', { name: 'Show me in Community Champions' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }))
     await waitFor(() => expect(screen.getByTestId('champions-me').textContent).toContain('You’re hidden from rankings'))
     expect(screen.getByTestId('champions-list').textContent).not.toContain('You Me')
     expect(setShowInChampions).toHaveBeenLastCalledWith(false)
@@ -176,7 +176,7 @@ describe('SP-UX-002 v1.3 S7: the Champions page', () => {
     writeLoadCache(api, 'champions:week', { period: 'week', showInChampions: false, me: null, rows: [{ position: 1, displayName: 'Stale', points: 1 }] })
     state.blocked.add('Marcus H.')
     renderAt(api, '/app/split/champions')
-    await waitFor(() => expect(screen.getByTestId('champions-list').textContent).toBe('1ANAdaeze N.212'))
+    await waitFor(() => expect(screen.getByTestId('champions-list').textContent).toBe('1ANAdaeze N.≈ 212 CPabout 212 Connection Points'))
     expect(screen.queryByText('Stale')).toBeNull()
     expect(champions).toHaveBeenCalledTimes(2)
   })
@@ -194,6 +194,12 @@ describe('SP-UX-002 v1.3 S7: the Champions page', () => {
     await waitFor(() => expect(champions).toHaveBeenCalledTimes(4))
     fireEvent.click(screen.getByRole('button', { name: 'How rankings work' }))
     expect(screen.getByTestId('champions-how').textContent).toContain('Members who switch this off are skipped, and the ranks close up.')
+    // Founder decision (Dec 18): the Counts line never says referral points count, and names no weekly Boost.
+    const counts = screen.getByTestId('champions-counts').textContent ?? ''
+    expect(counts).toMatch(/^Counts: confirmed Clique points from qualified views/)
+    expect(counts).not.toMatch(/referral/i)
+    expect(counts).not.toMatch(/boost|weekly bonus/i)
+    expect(screen.getByTestId('champions-how').textContent).toContain('Referral points never count on any board')
   })
 
   it('shows nothing while the switch is off', async () => {

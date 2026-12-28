@@ -1,0 +1,77 @@
+/*
+ * SP-PRODUCT-006A (Signature), SP-PRODUCT-007 (Porcelain): the tokens for Discover, Saved and the shared mosaic grid.
+ * Scoped to .sig (set on each screen's root). Porcelain replaces Signature in place: every --sig-* variable points at a
+ * shared design_v2 token (designV2.css for light, designV2Dark.css for dark), so these screens follow the one palette
+ * in both themes and hold no colour of their own.
+ *
+ * Contrast (WCAG 2.2 AA) is checked in mosaicGrid.test.tsx by resolving each variable through the shared tokens, in
+ * light and dark. Mint (accent-2) only ever carries ink (on-accent-2), never white text.
+ */
+.sig {
+  /* The primary fill (buttons, cobalt tiles) and its pressed state; white (on-accent) text on it. */
+  --sig-cobalt: var(--color-accent-fill);
+  --sig-cobalt-pressed: var(--color-accent-fill-hover);
+  --sig-on-cobalt: var(--color-on-accent);
+  /* The connection colour (seafoam in Porcelain) and the ink it carries. */
+  --sig-mint: var(--color-accent-2);
+  --sig-ink: var(--color-on-accent-2);
+  /* The band behind a screen's title and search continues the app header: its cobalt surface (SP-PRODUCT-007 Cobalt,
+     Dec 23, final) with the header's white text. */
+  --sig-band: var(--color-surface-header);
+  --sig-on-band: var(--color-on-header);
+  --sig-surface: var(--color-surface-card);
+  --sig-ground: var(--color-surface-page);
+  --sig-soft: var(--color-sp-topic-chip);
+  --sig-line: var(--color-border);
+  --sig-text: var(--color-text-primary);
+  --sig-muted: var(--color-text-secondary);
+  /* The accent as text and icons (links, the active tab and filter mark), readable on cards in both themes. */
+  --sig-accent: var(--color-accent-edge);
+  /* Tiles: the placeholder while a picture loads, and the neutral video tile. */
+  --sig-placeholder: var(--color-sp-topic-chip);
+  --sig-video-tile: var(--color-ink-200);
+  /* The light chips on tiles (video, reaction, unsave), over media in both themes. */
+  --sig-chip: var(--color-on-media);
+  --sig-chip-text: var(--color-surface-media);
+  --sig-focus: var(--color-accent-edge);
+  /* The search field on the band: a raised surface with the primary text. */
+  --sig-field-bg: var(--color-surface-elevated);
+  --sig-field-text: var(--color-text-primary);
+  --sig-field-muted: var(--color-text-secondary);
+}
+
+/* The tiles' text treatments: cobalt with white text, mint with ink text, soft with ink text (soft white in dark). */
+.sig-tone-cobalt {
+  background: var(--sig-cobalt);
+  color: var(--sig-on-cobalt);
+}
+.sig-tone-mint {
+  background: var(--sig-mint);
+  color: var(--sig-ink);
+}
+.sig-tone-soft {
+  background: var(--sig-soft);
+  color: var(--sig-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sig-tile-media {
+    transition: transform 180ms ease-out;
+  }
+  .sig-tile:hover .sig-tile-media {
+    transform: scale(1.02);
+  }
+}
+
+/* SP-PRODUCT-007 Cobalt: on the cobalt band the search field's focus ring is white (a cobalt ring would vanish there),
+   and the band's icon buttons (Saved's Back) lift in translucent white. */
+.sig [data-sig-band] {
+  --sig-on-band: var(--color-on-header);
+  --sig-focus: var(--color-header-focus);
+}
+.sig [data-sig-band] .sig-band-icon:hover {
+  background-color: var(--color-header-hover);
+}
+.sig [data-sig-band] .sig-band-icon:focus-visible {
+  outline-color: var(--color-header-focus);
+}

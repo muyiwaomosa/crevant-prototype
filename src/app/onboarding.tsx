@@ -229,7 +229,11 @@ export function peekFeatures(api: AppApi): Features | null | undefined {
 /** The switches as the server reports them: undefined while loading, null before the migration or when unreachable. */
 export function useFeaturesState(): Features | null | undefined {
   const api = useAppApi()
-  const [f, setF] = useState<Features | null | undefined>(undefined)
+  // v8.3 Back (founder, Dec 26): once the switches are in, a screen mounting again (Back to Home, say) renders with them
+  // in its first frame. Starting from undefined drew every screen first with every switch off (the classic layout) and
+  // then switched: the page shrank for a moment, the browser pulled the scroll position to the top, and Back lost the
+  // member's place. Before the first answer this is undefined, exactly as before.
+  const [f, setF] = useState<Features | null | undefined>(() => peekFeatures(api))
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -252,7 +256,8 @@ export function useFeaturesState(): Features | null | undefined {
 /** Which features are on; everything is assumed on while loading or before the migration. The server enforces each switch itself. */
 export function useFeatures(): Features {
   const api = useAppApi()
-  const [f, setF] = useState<Features | null>(null)
+  // As useFeaturesState: the answer already in for this account is used in the first frame.
+  const [f, setF] = useState<Features | null>(() => peekFeatures(api) ?? null)
   useEffect(() => {
     let live = true
     loadFeatures(api).then((x) => live && setF(x))

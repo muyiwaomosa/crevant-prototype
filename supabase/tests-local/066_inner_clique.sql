@@ -64,10 +64,11 @@ end $$;
 commit;
 
 -- ---------------------------------------------------------------------------
--- 2. Unlimited follows; an Inner Clique of at most 25 (no limit once
---    20261201000000 is applied).
+-- 2. Unlimited follows; an Inner Clique of at most 25 (no limit from
+--    20261201000000 until 20270128700000 restores it).
 begin;
-select set_config('test.clique_unlimited', (to_regclass('social.mutes') is not null)::text, true);
+-- Unlimited only between 20261201000000 and 20270128700000 (SP-PRODUCT-004 restores the 25 limit).
+select set_config('test.clique_unlimited', (to_regclass('social.mutes') is not null and to_regprocedure('social.clique_limit()') is null)::text, true);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000801","role":"authenticated"}', true);
 set local role authenticated;
 do $$

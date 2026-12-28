@@ -97,6 +97,9 @@ function FollowList({ member, kind }: { member: Member; kind: FollowListKind }) 
   }, [rows, done])
 
   const own = member.isMe
+  // Loaded once for the whole list. Until it is known (undefined), and if it can't be
+  // known (null), no row offers Follow: your own row must never show one, even briefly.
+  const ownId = useOwnId()
   const title = kind === 'followers' ? 'Followers' : 'Following'
   const other: FollowListKind = kind === 'followers' ? 'following' : 'followers'
   if (missing) return <Unavailable own={member.isMe} />
@@ -160,7 +163,7 @@ function FollowList({ member, kind }: { member: Member; kind: FollowListKind }) 
       {rows !== null && rows.length > 0 && (
         <ul className={clsx(cardClass, 'divide-y divide-hairline overflow-hidden')} aria-label={title}>
           {rows.map((r) => (
-            <FollowRow key={r.id} entry={r} />
+            <FollowRow key={r.id} entry={r} ownId={ownId} />
           ))}
         </ul>
       )}
@@ -176,13 +179,12 @@ function FollowList({ member, kind }: { member: Member; kind: FollowListKind }) 
   )
 }
 
-function FollowRow({ entry }: { entry: FollowListEntry }) {
+function FollowRow({ entry, ownId }: { entry: FollowListEntry; ownId: string | null | undefined }) {
   const api = useAppApi()
-  const { profile } = useOwnId()
   const [following, setFollowing] = useState(entry.followedByMe)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const self = profile === entry.id
+  const canFollow = typeof ownId === 'string' && ownId !== entry.id
   async function toggle() {
     if (busy) return
     setBusy(true)
@@ -209,7 +211,7 @@ function FollowRow({ entry }: { entry: FollowListEntry }) {
         </p>
         {error !== null && <ErrorNote error={error} />}
       </div>
-      {!self && (
+      {canFollow && (
         <button
           type="button"
           onClick={toggle}
@@ -226,11 +228,12 @@ function FollowRow({ entry }: { entry: FollowListEntry }) {
   )
 }
 
-/** The signed-in member's id (to leave the Follow button off your own row). */
-function useOwnId(): { profile: string | null } {
+/** The signed-in member's id (to leave the Follow button off your own row): undefined while loading, null if unknown. */
+function useOwnId(): string | null | undefined {
   const api = useAppApi()
   const me = useLoad(() => api.me().catch(() => null), [api])
-  return { profile: me.data?.id ?? null }
+  if (me.loading) return undefined
+  return me.data?.id ?? null
 }
 
 function ListSkeleton({ rowsOnly = false }: { rowsOnly?: boolean }) {

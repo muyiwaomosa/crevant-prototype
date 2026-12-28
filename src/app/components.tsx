@@ -1,8 +1,8 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -15,24 +15,35 @@ import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
 import { ConfirmSheet } from './confirm'
+import { ReplaceSheet, isCliqueFull } from './cliqueLimit'
 import { forgetPublished } from './recentPosts'
 import { PictureAvatar } from './avatars'
 import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
-import { PostViewsButton } from './postInsights'
+import { TopComments } from './topComments'
+import { ConversationSheet } from './conversationSheet'
+import { useConversationsOn } from './conversations'
+import { PostViewsButton, fmtCount } from './postInsights'
 import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
-import { PostReactionLines, ReactionInset, takePath, takesPath, usePostReaction, useReactionsOn } from './reactions'
-import { V2Icons } from './designV2Icons'
-import { useDesignV2On } from './designV2'
-import { formatTextPost } from './textPostFormat'
+import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
+import { ReactToThis, useVideoReactionsOpen } from './reactionChooser'
+import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
+import { ReactionPostView } from './reactionCard'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { V8HomeCard } from './v8/HomeCard'
+import { V8HomeReactionCard } from './v8/HomeReactionCard'
+import { useHomeCards } from './v8/homeShared'
+import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
+import type { Mark } from './textStyle'
 import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
+import { V8PostPage } from './v8/otherPost'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -274,14 +285,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const [likes, setLikes] = useState(post.likeCount)
   const [comments, setComments] = useState(post.commentCount)
   const [busy, setBusy] = useState(false)
-  // design_v2: the heart pops once each time the member likes (never on load, never with reduced motion).
-  const [pop, setPop] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const ownMenuButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
-  const [commentsOpen, toggleComments] = useInlineComments(post.id)
+  const [commentsOpen, toggleComments, closeComments] = useInlineComments(post.id)
   const commentsId = useId()
   useEffect(() => setBody(post.body), [post.body])
   useEffect(() => setComments(post.commentCount), [post.commentCount])
@@ -289,11 +298,38 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
   const v2 = useDesignV2On()
+  // Premium redesign, PR A (design_v3): in a list, a photo post is a full-width 28px card with the name and caption over
+  // a soft scrim and the main actions on the picture; top comments as quiet lines under it.
+  const v3 = useDesignV3On()
+  // v8 redesign (design_v3), Home only: the card is a colour block (v8/HomeCard.tsx). Null anywhere but Home's feed.
+  const homeCards = useHomeCards()
+  // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
+  const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
   const reaction = usePostReaction(post.id)
-  const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
-  // VISUAL-BASELINE.md: a text post in a list is set by its length and first line break (textPostFormat.ts).
-  const editorial = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
+  // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
+  const conversationsOn = useConversationsOn()
+  const commentSheet = v2 && conversationsOn && linkToPost
+  // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
+  // the comments view above. Hidden while that view is open (it shows them all). Only with design_v3 on: with it off
+  // the card is exactly as before (no top comments and no comments read for them).
+  const topComments = v3 && linkToPost && !commentsOpen && comments > 0 && (
+    <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} quiet={v3} />
+  )
+  const commentsView = commentSheet ? (
+    <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
+  ) : (
+    <InlineComments post={post} id={commentsId} onCount={setComments} />
+  )
+  // Minimalist feed (founder direction, Dec 16): with design_v2 a post in a list is drawn flat on the page ground, its
+  // photo or video presented as on Production (byline, media, caption, topics, actions), separated by a fine divider.
+  const flat = v2 && linkToPost
+  // SP-PRODUCT-006A: the media comes before the caption whenever design_v2 is on (and, as before, with ux13_post_layout);
+  // only with both off does the caption come first.
+  const mediaFirst = layout || v2
+  // A text post keeps the editorial treatment only where its creator styled it (creator_styling); otherwise it reads
+  // as plain text at body size.
+  const styleCandidate = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -312,7 +348,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     setError(null)
     setLiked(next)
     setLikes((n) => n + (next ? 1 : -1))
-    if (next) setPop((n) => n + 1)
     try {
       await (next ? api.like(post.id) : api.unlike(post.id))
     } catch (e) {
@@ -379,48 +414,41 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       testId="delete-post"
     />
   )
-  /**
-   * Design v6: Like, Comment and React. On a photo they stand in a column over the picture (white, count under the
-   * heart); on a text card they lead the action row.
-   */
-  const over = 'grid min-h-11 w-11 content-center justify-items-center gap-0.5 rounded-xl text-caption font-semibold leading-none text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.45))] focus-visible:outline-2 focus-visible:outline-white disabled:opacity-100'
-  const likeButton = (onMedia: boolean) => (
+  const likeButton = (
     <button
       type="button"
       onClick={toggleLike}
       disabled={busy}
       aria-pressed={liked}
       title={liked ? 'Unlike' : 'Like'}
-      className={onMedia ? over : clsx(actionClass, 'disabled:opacity-100', liked && 'text-danger!')}
+      className={clsx(actionClass, liked && 'text-danger')}
       data-testid="like-action"
     >
-      <span key={pop} className={clsx('block', pop > 0 && liked && 'motion-safe:animate-pop')}>
-        <V2Icons.heart filled={liked} className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
-      </span>
+      <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
       <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
       {likes > 0 && (
-        <span className="tabular-nums">
-          {likes}
+        <>
+          <span className="tabular-nums">{count(likes)}</span>
           <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
-        </span>
+        </>
       )}
     </button>
   )
-  const commentButton = (onMedia: boolean) => (
+  const commentButton = (
     <button
       type="button"
       onClick={toggleComments}
       aria-expanded={commentsOpen}
-      aria-controls={commentsOpen ? commentsId : undefined}
+      aria-haspopup={commentSheet ? 'dialog' : undefined}
+      aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
       title="Comment"
-      className={onMedia ? over : clsx(actionClass, commentsOpen && 'text-brand-600!')}
+      className={clsx(actionClass, commentsOpen && 'text-brand-600')}
       data-testid="comment-toggle"
     >
-      <V2Icons.comment className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       {comments > 0 ? (
         <>
-          {/* Under a photo the count is written out just below the picture. */}
-          <span className={onMedia ? 'sr-only' : 'tabular-nums'}>{comments}</span>
+          <span className="tabular-nums">{count(comments)}</span>
           <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
         </>
       ) : (
@@ -429,61 +457,189 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </button>
   )
 
-  // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
-  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
-  const reactLink = (onMedia: boolean) =>
-    takeAllowed && (
-      <Link to={takePath(post.id)} title="Add your take" className={onMedia ? over : actionClass} data-testid="add-take">
-        <V2Icons.react className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
-        <span className="sr-only">Add your take</span>
-      </Link>
-    )
-  // The rest of what a card can do, kept but quiet; Repost is one tap here, because React has its own place.
-  const quietActions = (
-    <>
-      <RepostButton post={post} takeInMenu={false} />
-      <ShareAction post={post} />
-      <SaveButton post={post} />
-      {post.isMine && <PostViewsButton post={post} />}
-    </>
-  )
-  const takes = reaction?.takes ?? 0
-  const takesLink = takes > 0 && (
-    <Link to={takesPath(post.id)} className="inline-flex min-h-10 items-center text-meta font-medium text-sp-muted hover:underline" data-testid="post-takes-link">
-      {takes === 1 ? '1 take' : `${takes} takes`}
-    </Link>
-  )
+  // React to this where reactions are on, the server allows one here, and the post is not your own (Repost is one tap: Dec 17).
+  // Founder decision (Dec 27): a new reaction is a video, so React is offered only while video posts are open.
+  const videoReactions = useVideoReactionsOpen()
+  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine && videoReactions
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
-  const creatorStyle = usePostStyle(post.id, body, editorial)
+  const creatorStyle = usePostStyle(post.id, body, styleCandidate)
+  const editorial = styleCandidate && creatorStyle !== null
+  // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
+  // on text, photo and video posts, on those terms. Since Dec 17 it is the only way in: the repost menu is gone.
+  // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
+  // SP-PRODUCT-005B (reaction_identity): with the switch on, the pill gives way to the Splitpost reaction icon in the
+  // action row, with a one-time tip beneath the row. Approved reaction design (Dec 18): the row reads Like, Comment,
+  // React, Repost, Share, Save, spread evenly across the width; React keeps its cobalt and mint, the others stay neutral.
+  const identityOn = useReactionIdentityOn()
+  const markTipSeen = useMarkReactionTipSeen()
+  const reactAction = identityOn ? (
+    takeAllowed && <ReactionIconTip />
+  ) : (
+    takeAllowed && <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
+  )
+  const reactIcon = identityOn && takeAllowed && (
+    <ReactionIconButton postId={post.id} authorName={post.author.displayName} media={post.media} onUse={markTipSeen} />
+  )
+  // With the switch on the row is 44px tall from the start (no shift when the icon arrives), and every control in it
+  // has a 44px target.
+  const actionRowClass = identityOn && identityRowClass
+  // SP-PRODUCT-005B (approved reaction design): a reaction post is the Signature Split Card or the immersive
+  // presentation (reactionCard.tsx), so it is recognised at a glance; ordinary posts keep their neutral card.
+  const identityReaction = identityOn ? (reaction?.reaction ?? null) : null
+  const permalink = linkToPost ? (
+    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+      <When iso={post.createdAt} />
+    </Link>
+  ) : (
+    <When iso={post.createdAt} />
+  )
+  const commentControl = linkToPost ? (
+    commentButton
+  ) : (
+    // The post's own page: the comments are below, so the count is a label, not a button.
+    <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
+      <span className="tabular-nums">{count(comments)}</span>
+      <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
+    </span>
+  )
 
-  if (editorial) {
-    const f = formatTextPost(body)
-    const cs = creatorStyle
-    // Text in a segment, with the creator's emphasis when they chose some.
-    const words = (text: string, from = 0) =>
-      cs && cs.marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text, from)} marks={cs.marks} /> : <LinkedText text={text} />
-    const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
-    const reading = 'whitespace-pre-wrap break-words text-subhead leading-[1.55] text-pretty text-sp-ink'
+  // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
+  // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
+  if (v3 && !linkToPost && !editorial && !officialWelcome) {
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} embed={!identityReaction} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
+
+  // v8.1 (design_v3), Home only: a reaction post is a colour block too (v8/HomeReactionCard.tsx), with the same
+  // reaction view, controls, menus, sheets and tracking as below; inside an original's reactions strip it is opened
+  // inline on the strip's colour.
+  if (identityReaction && homeCards && v3 && linkToPost) {
     return (
-      <div
-        className={clsx('relative rounded-card px-5 pb-2.5 pt-4 shadow-card', cs ? SURFACE[cs.background] : 'bg-card')}
-        data-testid="post-editorial"
-        data-format={f.kind}
-        data-surface={cs ? cs.background : undefined}
-        data-align={cs ? cs.align : undefined}
-      >
-        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial">
+      <V8HomeReactionCard
+        post={post}
+        reaction={identityReaction}
+        body={body}
+        editing={editing}
+        watch={watch}
+        menu={menus('below')}
+        when={permalink}
+        views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
+        inClique={post.authorInMyClique}
+        like={likeButton}
+        comment={commentControl}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+            {!layout && <PostViewsButton post={post} />}
+          </>
+        }
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+            {layout && <PostTags tags={tags} className="mt-2.5" />}
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+          </>
+        }
+      />
+    )
+  }
+
+  if (identityReaction) {
+    return (
+      <PostFrame flat={flat} v3={v3}>
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="reaction">
           {repostLine}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-          <header className="flex items-center gap-2.5">
-            <MemberAvatarLink member={post.author} size={36} />
-            {/* 24px lines: the name and the time are links, one above the other (WCAG 2.5.8). */}
-            <div className="-my-1 min-w-0 flex-1 [&_a]:inline-block [&_a]:min-w-6">
-              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body font-semibold leading-6 text-sp-ink">
+          <ReactionPostView
+            post={post}
+            reaction={identityReaction}
+            body={body}
+            editing={editing}
+            menu={menus('below')}
+            when={permalink}
+            views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
+            inClique={post.authorInMyClique}
+          />
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          {layout && <PostTags tags={tags} className="mt-2.5" />}
+          {!v2 && <LoyaltyCardLine post={post} />}
+          {deleteSheet}
+          {/* One shared interaction row beneath the whole reaction. */}
+          <footer className={clsx('-mx-2 mt-2 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
+            {likeButton}
+            {commentControl}
+            {reactIcon}
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+            {!layout && <PostViewsButton post={post} />}
+          </footer>
+          {reactAction}
+          {/* SP-PRODUCT-007B-C (Porcelain): the loyalty line, quiet, below the actions. */}
+          {v2 && <LoyaltyCardLine post={post} subtle />}
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {topComments}
+          {linkToPost && commentsOpen && commentsView}
+        </article>
+      </PostFrame>
+    )
+  }
+
+  if (editorial) {
+    const cs = creatorStyle!
+    return (
+      <div
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', SURFACE[cs.background])}
+        data-testid="post-editorial"
+        data-surface={cs.background}
+        data-align={cs.align}
+      >
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+            <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
+            <div className="min-w-0">
+              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-subhead font-extrabold leading-tight text-sp-ink [&>a]:font-extrabold">
                 <MemberLink member={post.author} />
+                {post.authorInMyClique && (
+                  <Chip tone="clique" className="h-5 px-1.5">
+                    Clique
+                  </Chip>
+                )}
               </p>
-              <p className="truncate text-meta leading-6 text-sp-muted">
-                {post.authorInMyClique && 'Clique · '}
+              <p className="truncate text-meta leading-normal text-sp-muted">
+                {profilePath(post.author) && (
+                  <>
+                    <MemberUsername member={post.author} /> ·{' '}
+                  </>
+                )}
                 <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
                 </Link>
@@ -492,43 +648,30 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </div>
             {menus('below')}
           </header>
-          <div className={clsx('mt-3.5', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
-            {f.kind === 'statement' && (
-              <p
-                data-statement={f.size}
-                className="whitespace-pre-wrap break-words font-display font-bold tracking-[-0.025em] text-pretty text-sp-ink"
-              >
-                {words(f.text)}
-              </p>
-            )}
-            {f.kind === 'headline' && (
-              <>
-                <p className="whitespace-pre-wrap break-words font-display text-title-lg font-bold leading-[1.2] tracking-[-0.025em] text-pretty text-sp-ink">
-                  {words(f.headline)}
-                </p>
-                <p className={clsx('mt-2.5', reading)}>{words(f.rest, headlineAt)}</p>
-              </>
-            )}
-            {f.kind === 'reading' && <p className={reading}>{words(f.text)}</p>}
+          {/* SP-PRODUCT-007B-C (Porcelain): the creator keeps their background, alignment and emphasis; the size follows
+              the same three tiers as every other text post. */}
+          <div className={clsx('mt-4', cs.align === 'center' && 'text-center')}>
+            <PostText body={body} marks={cs.marks} collapsible={linkToPost} />
           </div>
-          <PostReactionLines post={post} look="v2" />
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
-          <footer className="-mx-2 mt-2.5 flex flex-wrap items-center justify-between" data-testid="post-actions">
-            <span className="flex items-center">
-              {likeButton(false)}
-              {commentButton(false)}
-              {reactLink(false)}
-            </span>
-            <span className="flex items-center">{quietActions}</span>
+          <footer className={clsx('-mx-2 mt-3 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
+            {likeButton}
+            {commentButton}
+            {reactIcon}
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
           </footer>
-          {takesLink && <div className="-mt-1">{takesLink}</div>}
-          <LoyaltyCardLine post={post} />
+          {reactAction}
+          <LoyaltyCardLine post={post} subtle />
+          <PostReactionLines post={post} />
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
             </div>
           )}
-          {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+          {topComments}
+          {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         </article>
@@ -536,88 +679,114 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     )
   }
 
-  if (immersive) {
+  if (homeCards && v3 && linkToPost && !officialWelcome && !editing) {
     return (
-      <div data-testid="post-immersive">
-        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
-          {(repostLine || post.suggestion) && (
-            <div className="px-1 pb-0.5" data-testid="immersive-context">
+      <V8HomeCard
+        post={post}
+        body={body}
+        watch={watch}
+        tags={tags}
+        like={likeButton}
+        comment={commentButton}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+          </>
+        }
+        menu={menus('below')}
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
               {repostLine}
               {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-            </div>
-          )}
-          <div className="relative">
-            <PostPhoto post={post} bleed maxRatio={4 / 3} />
-            <ReactionInset post={post} />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-2 rounded-b-card bg-[linear-gradient(rgb(10_10_14/0),rgb(10_10_14/0.55)_40%,rgb(10_10_14/0.82))] pb-4 pl-5 pr-3 pt-[72px]">
-              <div className="min-w-0 flex-1 text-white [&_a]:pointer-events-auto">
-                <header className="flex min-w-0 items-center gap-2">
-                  <MemberAvatarLink member={post.author} size={28} />
-                  {/* A long name keeps its line; the time then goes under it. */}
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body font-bold leading-6 [&_a]:truncate [&_a]:font-bold [&_a]:text-white [&_span]:text-white">
-                    <MemberLink member={post.author} />
-                  </p>
-                  <p className="shrink-0 text-meta leading-6 text-white/85 [&_a]:inline-block [&_a]:min-w-6">
-                    {post.authorInMyClique && 'Clique · '}
-                    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
-                      <When iso={post.createdAt} />
-                    </Link>
-                  </p>
-                  </div>
-                </header>
+            </>
+          )
+        }
+        below={
+          <>
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          </>
+        }
+      />
+    )
+  }
+
+  if (v3 && flat && post.media?.kind === 'photo' && !officialWelcome && !editing) {
+    return (
+      <PostFrame flat={flat} v3>
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="v3-media">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <div className="sp3-media" data-testid="v3-media-card">
+            <PostPhoto post={post} bleed />
+            <div className="sp3-scrim" data-testid="v3-scrim">
+              <div className="sp3-scrim-text">
+                <p className="sp3-byline">
+                  <MemberAvatarLink member={post.author} size={28} ring={post.authorInMyClique ? 'clique' : 'none'} />
+                  <b className="min-w-0 truncate">
+                    <MemberLink member={post.author} short className="text-white" />
+                  </b>
+                  <span className="sp3-byline-meta">
+                    {post.authorInMyClique ? 'Clique · ' : ''}
+                    {permalink}
+                  </span>
+                </p>
                 {body !== '' && (
-                  <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-subhead font-semibold leading-[23px] tracking-[-0.01em] text-white [&_a]:text-white [&_a]:underline" data-testid="post-caption">
+                  <p className="sp3-caption" data-testid="post-caption">
                     <LinkedText text={body} />
                   </p>
                 )}
               </div>
-              <div className="pointer-events-auto -mb-1 grid shrink-0 gap-0.5" data-testid="post-actions">
-                {likeButton(true)}
-                {commentButton(true)}
-                {reactLink(true)}
+              <div className="sp3-acts" data-testid="v3-media-actions">
+                {likeButton}
+                {commentButton}
+                {reactIcon}
               </div>
             </div>
           </div>
-          <div className="flex items-start gap-2 pl-1" data-testid="post-below">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-              {comments > 0 && (
-                <button
-                  type="button"
-                  onClick={toggleComments}
-                  aria-expanded={commentsOpen}
-                  aria-controls={commentsOpen ? commentsId : undefined}
-                  className="inline-flex min-h-10 items-center text-meta font-medium text-sp-muted hover:underline"
-                  data-testid="view-comments"
-                >
-                  {comments === 1 ? '1 comment' : `${comments} comments`}
-                </button>
-              )}
-              {takesLink}
+          <PostTags tags={tags} className="mt-2.5" />
+          <footer className="sp3-row mt-1" data-testid="post-actions">
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+            <PostViewsButton post={post} />
+            <span className="flex-1" />
+            {menus('above')}
+          </footer>
+          {reactAction}
+          <LoyaltyCardLine post={post} subtle />
+          <PostReactionLines post={post} />
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
             </div>
-            <div className="-mr-2 flex shrink-0 items-center [&_[aria-expanded]>svg]:text-sp-muted">
-              {quietActions}
-              <div data-testid="immersive-menu" className="[&>div]:m-0">
-                {menus('above')}
-              </div>
-            </div>
-          </div>
-          <div className="space-y-2 px-1 pb-1 empty:hidden" data-testid="immersive-below">
-            {tags.length > 0 && <PostTags tags={tags} />}
-            <LoyaltyCardLine post={post} />
-            <PostReactionLines post={post} look="v2" />
-            {error !== null && <ErrorNote error={error} />}
-            {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
-          </div>
+          )}
+          {topComments}
+          {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         </article>
-      </div>
+      </PostFrame>
     )
   }
 
   return (
-    <Card className="px-4 pb-1.5 pt-3.5">
+    <PostFrame flat={flat} v3={v3}>
       <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
@@ -626,11 +795,18 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
         {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-        <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+        {/* SP-PRODUCT-006A (design_v2, Signature): avatar, the name in bold with its badges, the time on the right before
+            the menu; @username and the post's meta stay on the line below. */}
+        <header className={clsx('grid items-center gap-2.5', v2 ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]')} data-design={v2 ? 'signature' : undefined}>
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
           <div className="min-w-0">
-            <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-body leading-normal [&>a]:font-[650] [&>span]:font-[650]">
+            <p
+              className={clsx(
+                'flex min-w-0 flex-wrap items-center gap-1.5 leading-normal',
+                v2 ? 'text-subhead leading-tight [&>a]:font-extrabold [&>span]:font-extrabold [&>a]:tracking-[-0.01em]' : 'text-body [&>a]:font-[650] [&>span]:font-[650]',
+              )}
+            >
               <MemberLink member={post.author} />
               {post.authorInMyClique && (
                 <Chip tone="clique" className="h-5 px-1.5">
@@ -641,10 +817,24 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <p className="truncate text-meta leading-normal text-sp-muted">
               {profilePath(post.author) && (
                 <>
-                  <MemberUsername member={post.author} /> ·{' '}
+                  <MemberUsername member={post.author} />
+                  {!v2 && ' · '}
                 </>
               )}
               {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
+              {!v2 &&
+                (linkToPost ? (
+                  <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                    <When iso={post.createdAt} />
+                  </Link>
+                ) : (
+                  <When iso={post.createdAt} />
+                ))}
+              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
+            </p>
+          </div>
+          {v2 && (
+            <span className="whitespace-nowrap text-meta text-sp-muted" data-testid="post-time">
               {linkToPost ? (
                 <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
@@ -652,9 +842,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               ) : (
                 <When iso={post.createdAt} />
               )}
-              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
-            </p>
-          </div>
+            </span>
+          )}
           {!post.isMine && (
             <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
               {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
@@ -670,7 +859,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </OverflowMenu>
           )}
         </header>
-        {layout ? (
+        {mediaFirst ? (
           <>
             {officialWelcome ? (
               <>
@@ -688,20 +877,23 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                 ) : (
                   <PostVideo post={post} overlay={<PostViewsButton post={post} placement="media" />} />
                 )}
-                {body !== '' && !editing && (
-                  <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink" data-testid="post-caption">
-                    <LinkedText text={body} />
-                  </p>
-                )}
+                {body !== '' && !editing && <PostCaption body={body} collapsible={v2 && linkToPost} />}
               </>
             ) : (
               !editing && (
-                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-paper px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
-                  {body !== '' && (
-                    <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
-                      <LinkedText text={body} />
-                    </p>
-                  )}
+                <div
+                  className={clsx('flex flex-col gap-3', flat ? 'mt-2' : 'mt-3 rounded-media border border-card-edge bg-surface-inset px-3.5 pb-3 pt-3.5')}
+                  data-testid="post-text-panel"
+                >
+                  {body !== '' &&
+                    (v2 ? (
+                      // SP-PRODUCT-007B-C (Porcelain): every text post in three sizes by length and wrapping.
+                      <PostText body={body} collapsible={linkToPost} />
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
+                        <LinkedText text={body} />
+                      </p>
+                    ))}
                   <PostViewsButton post={post} placement="panel" />
                 </div>
               )
@@ -728,8 +920,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             {post.media?.kind === 'video' && <PostVideo post={post} />}
           </>
         )}
-        {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
-        <LoyaltyCardLine post={post} />
+        {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). SP-PRODUCT-007B-C (Porcelain):
+            with design_v2 it is a quiet line below the actions instead (after the row). */}
+        {!v2 && <LoyaltyCardLine post={post} />}
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
         <PostReactionLines post={post} />
         {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
@@ -744,7 +937,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           returnFocus={ownMenuButton}
           testId="delete-post"
         />
-        <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
+        <footer className={clsx('-mx-2 mt-2 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
           {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
             type="button"
@@ -752,14 +945,14 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             disabled={busy}
             aria-pressed={liked}
             title={liked ? 'Unlike' : 'Like'}
-            className={clsx(actionClass, liked && 'text-danger!')}
+            className={clsx(actionClass, liked && 'text-danger')}
             data-testid="like-action"
           >
-            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+            <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
             <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
             {likes > 0 && (
               <>
-                <span className="tabular-nums">{likes}</span>
+                <span className="tabular-nums">{count(likes)}</span>
                 <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
               </>
             )}
@@ -769,16 +962,17 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               type="button"
               onClick={toggleComments}
               aria-expanded={commentsOpen}
-              aria-controls={commentsOpen ? commentsId : undefined}
+              aria-haspopup={commentSheet ? 'dialog' : undefined}
+              aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
               title="Comment"
-              className={clsx(actionClass, commentsOpen && 'text-brand-600!')}
+              className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
             >
-              <MessageSquare className="size-5" aria-hidden="true" />
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
               {/* Named "2 comments" (or "Comment") from what is visible (WCAG 2.5.3). */}
               {comments > 0 ? (
                 <>
-                  <span className="tabular-nums">{comments}</span>
+                  <span className="tabular-nums">{count(comments)}</span>
                   <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
                 </>
               ) : (
@@ -788,26 +982,217 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           ) : (
             // The post's own page: the comments are below, so the count is a label, not a button.
             <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
-              <MessageSquare className="size-5" aria-hidden="true" />
-              <span className="tabular-nums">{comments}</span>
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">{count(comments)}</span>
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>
           )}
+          {/* SP-PRODUCT-005B: React, third (approved design), never on your own post nor where it isn't allowed. */}
+          {reactIcon}
           <RepostButton post={post} />
           <ShareAction post={post} />
           <SaveButton post={post} />
-          {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
-          {!layout && <PostViewsButton post={post} />}
+          {/* With the media first (ux13_post_layout or design_v2), the eye is on the media (or the text panel), never twice. */}
+          {!mediaFirst && <PostViewsButton post={post} />}
         </footer>
+        {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
+        {reactAction}
+        {v2 && <LoyaltyCardLine post={post} subtle />}
         {error !== null && (
           <div className="mt-2">
             <ErrorNote error={error} />
           </div>
         )}
-        {linkToPost && commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+        {topComments}
+        {linkToPost && commentsOpen && commentsView}
       </article>
-    </Card>
+    </PostFrame>
   )
+}
+
+/** About six lines of caption under a photo or video before "Read more" (SP-PRODUCT-006A). */
+const CAPTION_LINES = 6
+
+/**
+ * A photo or video post's caption. SP-PRODUCT-006A (design_v2, in a list): longer than about six lines it is clamped,
+ * with a "Read more" button that expands it in place (and "Show less" to fold it again). Mentions and links stay
+ * live; on the post's own page the caption is always whole.
+ */
+function PostCaption({ body, collapsible }: { body: string; collapsible: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!collapsible || open || !el) return
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 1)
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(check)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [collapsible, open, body])
+  const clamped = collapsible && !open
+  return (
+    <>
+      <p
+        ref={ref}
+        id={id}
+        className={clsx('mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink', clamped && 'line-clamp-6')}
+        style={clamped ? { WebkitLineClamp: CAPTION_LINES } : undefined}
+        data-testid="post-caption"
+        data-clamped={clamped && long ? 'true' : undefined}
+      >
+        <LinkedText text={body} />
+      </p>
+      {collapsible && (long || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((o) => !o)}
+          className="-ml-1 inline-flex min-h-11 items-center rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
+          data-testid="caption-more"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** The element's line height in pixels (a unitless line height is resolved against its font size). */
+function lineHeightPx(el: HTMLElement): number {
+  const s = window.getComputedStyle(el)
+  const lh = parseFloat(s.lineHeight)
+  if (!(lh > 0)) return 0
+  return s.lineHeight.endsWith('px') ? lh : lh * (parseFloat(s.fontSize) || 0)
+}
+
+/**
+ * SP-PRODUCT-007B-C (Porcelain, design_v2): a text post's words, in one of three sizes (textPostFormat.ts): short
+ * statements in the display face at 30-36px, medium posts at 20-24px, long prose at 17-19px. The length picks the
+ * first size; if the words then wrap past that size's line budget (a narrow screen, text zoom, long words) they step
+ * down a size, measured as drawn, and are measured again when the width changes. Paragraphs and line breaks are kept,
+ * links and @handles stay live, the creator's own emphasis (creator_styling marks) is drawn where there is some, and the
+ * text stays selectable. In a list, long prose is clamped with "Read more", which opens it in place: the words above
+ * stay where they are, so the reader keeps their position, and "Show less" brings the post's top back into view.
+ */
+export function PostText({ body, marks, collapsible }: { body: string; marks?: Mark[]; collapsible: boolean }) {
+  const text = body.trim()
+  const base = textTier(text)
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  const [fit, setFit] = useState<{ text: string; tier: TextTier }>({ text, tier: base })
+  const tier = fit.text === text ? fit.tier : base
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  const clamped = collapsible && tier === 'long' && !open
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      if (clamped) setLong(el.scrollHeight > el.clientHeight + 1)
+      const lh = lineHeightPx(el)
+      if (lh > 0 && overBudget(tier, Math.round(el.scrollHeight / lh))) setFit({ text, tier: stepDown(tier) })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    let width = el.clientWidth
+    const watch = new ResizeObserver(() => {
+      const now = el.clientWidth
+      const wider = now > width + 1
+      width = now
+      // More room (rotation, a wider window, zoom out): start again from the length's own size.
+      if (wider && tier !== base) setFit({ text, tier: base })
+      else measure()
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [text, tier, base, clamped])
+  const toggle = () => {
+    const closing = open
+    setOpen(!open)
+    if (!closing) return
+    // Folding again: if the post's top has scrolled away, bring it back rather than leave the reader further down.
+    requestAnimationFrame(() => {
+      const el = ref.current
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' })
+    })
+  }
+  return (
+    <>
+      <p
+        ref={ref}
+        id={id}
+        className={clsx('scroll-mt-24 select-text whitespace-pre-wrap break-words text-pretty text-sp-ink', TIER_CLASS[tier], clamped && 'line-clamp-10')}
+        style={clamped ? { WebkitLineClamp: LONG_CLAMP_LINES } : undefined}
+        data-testid="post-caption"
+        data-tier={tier}
+        data-clamped={clamped && long ? 'true' : undefined}
+      >
+        {marks && marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text)} marks={marks} /> : <LinkedText text={text} />}
+      </p>
+      {collapsible && tier === 'long' && (long || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={toggle}
+          className="-ml-1 inline-flex min-h-11 items-center self-start rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
+          data-testid="caption-more"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (design_v2): space between all six actions at every width (4px, 3px under 360px). Under 360px the
+ * actions with a count ("2,148") draw closer to their icon, lose their side padding and set the count a step smaller,
+ * so the row fits 320px with nothing touching, no smaller icons and every action kept (each still a 44px target).
+ */
+const v2RowClass =
+  'gap-1 max-[359.98px]:gap-[3px] max-[359.98px]:[&_.tabular-nums]:text-caption max-[359.98px]:[&_[data-testid=like-action]]:gap-0.5 max-[359.98px]:[&_[data-testid=like-action]]:px-0 max-[359.98px]:[&_[data-testid^=comment-]]:gap-0.5 max-[359.98px]:[&_[data-testid^=comment-]]:px-0 max-[359.98px]:[&_[data-testid=repost-action]]:gap-0.5 max-[359.98px]:[&_[data-testid=repost-action]]:px-0'
+
+/**
+ * SP-PRODUCT-005B: the action row with reaction_identity on: 44px tall, its controls spread evenly across the width
+ * (Like, Comment, React, Repost, Share, Save), each with a 44px target (Save's is in content.tsx).
+ */
+const identityRowClass =
+  'min-h-11 justify-between [&_[data-testid=save-button]]:min-h-11 [&_[data-testid=save-button]]:min-w-11 [&>a]:min-h-11 [&>a]:min-w-11 [&>button]:min-h-11 [&>button]:min-w-11 [&>span]:min-h-11 [&>span]:min-w-11 [&_[data-testid=repost-action]]:min-h-11 [&_[data-testid=repost-action]]:min-w-11 [&_[data-testid=share-action]]:min-h-11 [&_[data-testid=share-action]]:min-w-11'
+
+/**
+ * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
+ * ground and a fine divider below it, so nothing sits in a card within a card.
+ */
+function PostFrame({ flat, children, v3 = false }: { flat: boolean; children: ReactNode; v3?: boolean }) {
+  if (!flat) return <Card className="px-4 pb-1.5 pt-3.5">{children}</Card>
+  // Premium redesign (design_v3): posts in a list are spaced on the ivory ground, not divided.
+  if (v3)
+    return (
+      <div className="px-1 pb-5 pt-1" data-testid="post-flat" data-design="v3">
+        {children}
+      </div>
+    )
+  return (
+    <div className="border-b border-hairline px-3 pb-2 pt-3" data-testid="post-flat">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * React to this (founder decision, Dec 16): a full-width, fully rounded cobalt pill with white bold text and a plus,
+ * 44px tall. The fill is --color-accent-fill (the official cobalt in light; a lifted cobalt in dark, designV2Dark.css,
+ * so the pill keeps 3:1 against the navy page and white text keeps 4.5:1), with the accent edge and a focus ring in
+ * the accent edge colour (cobalt in light, #5a7dcb in dark).
+ */
+export function reactToThisClass(): string {
+  return 'flex h-11 w-full items-center justify-center gap-2 rounded-full border border-accent-edge bg-accent-fill text-subhead font-bold text-on-accent transition-colors hover:bg-accent-fill-hover focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
 }
 
 /**
@@ -822,6 +1207,15 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
   const tags = usePostTopics(post.id, true)
   const kind = post.media?.kind
   const first = tags[0]?.label
+  // SP-PRODUCT-005B2 (reaction_identity): a reaction's preview carries the Splitpost reaction mark, as its profile tile
+  // does, and the card's name says it is a reaction.
+  const identity = useReactionIdentityOn()
+  const isReaction = Boolean(usePostReaction(post.id, identity)?.reaction)
+  const mark = isReaction && (
+    <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-surface-card/90 shadow-sm" aria-hidden="true" data-testid="preview-reaction-mark">
+      <SplitpostReactionIcon className="size-[18px]" />
+    </span>
+  )
   return (
     <article
       aria-label={`Post by ${post.author.displayName}`}
@@ -834,6 +1228,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
           <div className="absolute bottom-2 left-2">
             <PostViewsButton post={post} placement="preview" />
           </div>
+          {mark}
         </div>
       ) : (
         <div className="relative h-[200px] overflow-hidden bg-paper px-3.5 pb-11 pt-3.5" data-testid="preview-media">
@@ -841,6 +1236,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
           <div className="absolute bottom-2 left-2">
             <PostViewsButton post={post} placement="preview-text" />
           </div>
+          {mark}
         </div>
       )}
       {/* FA-02 (founder acceptance, Dec 10): every preview the same size, text, photo or video, with or without a caption
@@ -861,7 +1257,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
       <Link
         to={`/app/post/${post.id}`}
         state={linkState}
-        aria-label={`Open post by ${post.author.displayName}`}
+        aria-label={isReaction ? `Open reaction by ${post.author.displayName}` : `Open post by ${post.author.displayName}`}
         className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         data-testid="post-preview-link"
       />
@@ -965,8 +1361,9 @@ export function OverflowMenu({
       {open && (
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
+          data-testid="overflow-menu"
           className={clsx(
-            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-card p-1.5 text-left shadow-sheet ring-1 ring-hairline motion-safe:animate-fade',
+            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >
@@ -988,6 +1385,13 @@ export function TextComposer({
   counter = true,
   autoFocus = false,
   variant = 'default',
+  leading,
+  tray,
+  allowEmpty = false,
+  requestKey = '',
+  locked = false,
+  formRef,
+  quietError,
 }: {
   label: string
   placeholder: string
@@ -1001,6 +1405,19 @@ export function TextComposer({
   autoFocus?: boolean
   /** inline: the preview's .composer under a card (14px, radius 14, a 64px box). */
   variant?: 'default' | 'inline'
+  /** Splitpost v8.3 (photos in comments; each optional, nothing changes without them): a control before the text box. */
+  leading?: ReactNode
+  /** Shown above the text box (the photo tray). */
+  tray?: ReactNode
+  /** Sending with no words is allowed (a photo-only comment). */
+  allowEmpty?: boolean
+  /** Part of what the request id is for (the attached photo): a new photo gets a new request id. */
+  requestKey?: string
+  /** Sending is paused (a photo still being prepared). */
+  locked?: boolean
+  formRef?: Ref<HTMLFormElement>
+  /** An error the caller already shows (the photo tray's): no second message under the box. */
+  quietError?: (err: unknown) => boolean
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -1031,19 +1448,21 @@ export function TextComposer({
     })
   }
 
+  const empty = length === 0 && !allowEmpty
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (sending.current || length === 0 || over) return
+    if (sending.current || empty || over || locked) return
     sending.current = true
     setBusy(true)
     setError(null)
-    if (!request.current || request.current.text !== text) request.current = { text, id: newRequestId() }
+    const key = `${requestKey}\u0000${text}`
+    if (!request.current || request.current.text !== key) request.current = { text: key, id: newRequestId() }
     try {
       await onSubmit(text, request.current.id)
       request.current = null
       setText('')
     } catch (err) {
-      setError(err)
+      setError(quietError?.(err) ? null : err)
     } finally {
       sending.current = false
       setBusy(false)
@@ -1051,10 +1470,12 @@ export function TextComposer({
   }
 
   return (
-    <form onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'}>
+    <form ref={formRef} onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'} data-photo={tray ? 'tray' : undefined}>
+      {tray && <div className="sp-composer-tray" data-testid="composer-tray">{tray}</div>}
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
+      {leading}
       <textarea
         ref={box}
         id={id}
@@ -1085,7 +1506,7 @@ export function TextComposer({
             {over ? `That's longer than ${max.toLocaleString('en-US')} characters. Shorten it to send.` : ''}
           </span>
         )}
-        <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
+        <button type="submit" disabled={busy || empty || over || locked} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
           {busy ? 'Sending…' : submitLabel}
         </button>
       </div>
@@ -1112,6 +1533,8 @@ export function RelationshipButtons({
   source = 'other',
   compact = false,
   cliqueTone = 'apricot',
+  variant = 'default',
+  extra,
 }: {
   member: { id: string; displayName: string; followedByMe: boolean; inMyClique: boolean }
   /** Called after a change succeeds, with the new state (lists may refresh, or keep it locally). */
@@ -1123,8 +1546,15 @@ export function RelationshipButtons({
   source?: FollowSource
   /** One small button for a recommendation row: Follow, then Join Clique, then In your Clique. */
   compact?: boolean
-  /** Join Clique's colour: the Clique's apricot (default), or seafoam with cobalt text on a profile (founder directive A, D). */
+  /** Join Clique's colour: the Clique's apricot (default), or seafoam with dark type on a profile (founder directive A, D). */
   cliqueTone?: 'apricot' | 'seafoam'
+  /**
+   * SP-PRODUCT-006A (Signature profile): Follow, "+ Clique" and the extra control (Support) as one row of equal
+   * buttons. Same actions, limits and eligibility as the default: the Clique only takes creators you follow.
+   */
+  variant?: 'default' | 'signature'
+  /** The Signature row's third button (the Support prototype on Staging); nothing elsewhere. */
+  extra?: ReactNode
 }) {
   const api = useAppApi()
   const progressed = useProgressFeedback()
@@ -1150,6 +1580,8 @@ export function RelationshipButtons({
   // The official Splitpost account (server designation, officialContext): Follow or Unfollow only.
   // It can't be in a Clique; the server refuses it too (ops.official_not_a_creator).
   const official = useIsOfficial(member.id)
+  // v8 redesign (design_v3): the profile's row says "Add to Clique" in full, with the people icon (same action).
+  const v8 = useDesignV3On()
 
   async function run(action: () => Promise<void>, next: { followedByMe: boolean; inMyClique: boolean }, message: string | null, followed = false) {
     if (inFlight.current) return
@@ -1175,14 +1607,22 @@ export function RelationshipButtons({
     }
   }
 
-  const addToClique = (className: string) => official ? null : (
+  // SP-PRODUCT-004: a full Clique (the database's clique_full) opens the replacement sheet instead of an error.
+  const [replacing, setReplacing] = useState(false)
+  const addToClique = (className: string, content?: ReactNode, testId?: string) => official ? null : (
     <button
       type="button"
       disabled={busy}
+      data-testid={testId}
       onClick={() =>
         run(
           async () => {
-            await api.cliqueAdd(member.id)
+            try {
+              await api.cliqueAdd(member.id)
+            } catch (e) {
+              if (isCliqueFull(e)) setReplacing(true)
+              throw e
+            }
             // Server-confirmed goal progress, when the goals are on; otherwise the plain confirmation below.
             void progressed('clique_creators', 'Added to your Clique')
           },
@@ -1192,7 +1632,11 @@ export function RelationshipButtons({
       }
       className={className}
     >
-      <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+      {content ?? (
+        <>
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+        </>
+      )}
     </button>
   )
   const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
@@ -1209,6 +1653,132 @@ export function RelationshipButtons({
       testId="remove-clique"
     />
   )
+  const replaceSheet = replacing ? (
+    <ReplaceSheet
+      adding={member}
+      onClose={() => setReplacing(false)}
+      onReplaced={async (out, from) => {
+        setError(null)
+        setState({ followedByMe: true, inMyClique: true })
+        setNotice(
+          `Added to your Clique in place of ${out.displayName}, who you still follow.` +
+            (from ? ` ${name} can start earning Connection Points when your next Clique slot opens on ${from}.` : ''),
+        )
+        try {
+          await onChange({ followedByMe: true, inMyClique: true })
+        } catch {
+          // The replacement succeeded; a failed refresh shouldn't undo what is shown.
+        }
+      }}
+    />
+  ) : null
+  if (variant === 'signature') {
+    const sig = 'sig-btn w-full'
+    return (
+      <div className="space-y-2">
+        {removeSheet}
+        {replaceSheet}
+        <div className="grid auto-cols-fr grid-flow-col gap-2" data-testid="signature-relationship-row">
+          {state.followedByMe ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.unfollow(member.id), { followedByMe: false, inMyClique: false }, `You unfollowed ${name}.`)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              <Check className="size-4 shrink-0" aria-hidden="true" /> Following<span className="sr-only">{` (${name}, tap to unfollow)`}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.follow(member.id, source), { followedByMe: true, inMyClique: false }, null, true)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              Follow<span className="sr-only">{` ${name}`}</span>
+            </button>
+          )}
+          {official ? null : state.inMyClique ? (
+            <button type="button" disabled={busy} onClick={() => setConfirmClique(true)} className={clsx(sig, 'sig-btn-outline')} data-testid="profile-clique">
+              <Check className="size-4 shrink-0" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
+            </button>
+          ) : state.followedByMe ? (
+            addToClique(
+              clsx(sig, 'sig-btn-outline'),
+              v8 ? (
+                <>
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  Add to Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ),
+              'profile-clique',
+            )
+          ) : (
+            // The Clique only takes creators you follow (the database's not_following): the button stays where the
+            // design puts it and says so, instead of a request the server would refuse.
+            <button
+              type="button"
+              aria-disabled="true"
+              onClick={() => setNotice(`Follow ${name} first, then add them to your Clique.`)}
+              className={clsx(sig, 'sig-btn-outline')}
+              data-testid="profile-clique"
+            >
+              {v8 ? <Users className="size-4 shrink-0" aria-hidden="true" /> : <Plus className="size-4 shrink-0" aria-hidden="true" />}
+              {v8 ? 'Add to Clique' : (
+                <>
+                  <span className="sr-only">Add to </span>Clique
+                </>
+              )}
+              <span className="sr-only">{` (${name}, follow first)`}</span>
+            </button>
+          )}
+          {extra}
+        </div>
+        <div aria-live="polite">
+          {notice && (
+            <p data-testid="relationship-notice" className="flex items-start gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold sig-soft sig-ink">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{notice}</span>
+            </p>
+          )}
+          {prompt && (
+            <div data-testid="follow-confirmation" className="rounded-2xl px-4 py-3 text-sm sig-soft sig-ink">
+              <p className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  You're following <strong>{name}</strong>. Their new posts will appear on Home, newest first. Add them to your Clique to keep them close.
+                </span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {postsHref &&
+                  (postsHref.startsWith('#') ? (
+                    <a href={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </a>
+                  ) : (
+                    <Link to={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </Link>
+                  ))}
+                <button type="button" onClick={() => setJustFollowed(false)} className={buttonClass('ghost', 'sm')}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        {error !== null && <p className="text-caption text-danger">{messageFor(error)}</p>}
+      </div>
+    )
+  }
+
   if (compact)
     return (
       <div className="shrink-0 text-right">
@@ -1240,19 +1810,21 @@ export function RelationshipButtons({
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
         </p>
         {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
         {removeSheet}
+        {replaceSheet}
       </div>
     )
 
   return (
     <div className="space-y-2">
       {removeSheet}
+      {replaceSheet}
       <div className="flex flex-wrap items-center gap-2">
         {state.followedByMe ? (
           <button
@@ -1284,12 +1856,13 @@ export function RelationshipButtons({
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
             </button>
           ) : (
-            // Approved design: Join Clique in the Clique's apricot; on a profile, seafoam with cobalt text.
+            // Approved design: Join Clique in the Clique's apricot; on a profile, seafoam with dark type (on-accent-2,
+            // AA in light and dark; the earlier text-accent lost to secondary's text-ink-800, soft white in dark).
             !prompt &&
             addToClique(
               cliqueTone === 'seafoam'
-                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-brand-600 hover:bg-sp-secondary hover:brightness-95')
-                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'),
+                ? buttonClass('seafoam', size)
+                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'),
             )
           ))}
         {busy && (
@@ -1366,17 +1939,23 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
   )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps)
+  // Only the newest request may answer: when the inputs change while an earlier request is still out (Home asks once
+  // before the switches are known and again after), a slower earlier answer must never replace the newer one.
+  const latest = useRef(0)
   const reload = useCallback(async () => {
     const k = keyRef.current
+    const ticket = ++latest.current
     try {
       const d = await run()
+      if (ticket !== latest.current) return
       setState(d)
       setError(null)
       if (k) writeLoadCache(scope, k, d)
     } catch (e) {
+      if (ticket !== latest.current) return
       setError(e)
     } finally {
-      setLoading(false)
+      if (ticket === latest.current) setLoading(false)
     }
   }, [run, scope])
   useEffect(() => {

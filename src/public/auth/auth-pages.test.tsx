@@ -167,12 +167,27 @@ describe('choosing a password', () => {
 })
 
 describe('sign in', () => {
-  it('has email and password fields and no sign-up option', async () => {
+  it('has email and password fields; Join Splitpost (with an invitation) goes to registration, which still needs one, and the waitlist is offered without (founder decisions Dec 15)', async () => {
     renderAt('/sign-in', makeClient())
     expect(await screen.findByLabelText('Email address')).toBeTruthy()
     expect(screen.getByLabelText('Password')).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/sign up|create (an )?account|register/i)
-    expect(document.body.textContent).toContain("there's no public sign-up")
+    // The approved promise: the brand line and what Splitpost is for.
+    expect(screen.getByTestId('signin-headline').textContent).toBe("Don't just post.Get your split.")
+    expect(document.body.textContent).toContain('Create what you love. Connect with people who value it. Be rewarded for the connections you build.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign in')
+    // No open sign-up: the only way in for someone new is registration, and the disclosure says it needs a link.
+    expect(document.body.textContent).not.toMatch(/sign up/i)
+    expect(screen.getByTestId('signin-new').textContent).toBe("Have an invitation? Join SplitpostDon't have an invitation? Join the waitlist")
+    expect(screen.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')).toBe('/register')
+    expect(screen.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('/join')
+    expect(screen.getByTestId('signin-disclosure').textContent).toBe(
+      "Splitpost is a controlled pilot for adults. Joining needs an invitation or a member's referral link. Simulated earnings are a calculation, not money.",
+    )
+    expect(screen.getByRole('link', { name: 'Forgot password?' }).getAttribute('href')).toBe('/forgot-password')
+    // Without a link, registration explains that an invitation is needed and shows no form.
+    fireEvent.click(screen.getByRole('link', { name: 'Join Splitpost' }))
+    expect(await screen.findByRole('heading', { name: 'You need an invitation link' })).toBeTruthy()
+    expect(document.querySelector('form')).toBeNull()
   })
 
   // SP-ACT-001 R1.4: an unconfirmed address is now explained (see the Release 1 tests). Supabase only
@@ -340,12 +355,38 @@ describe('password reset', () => {
 })
 
 describe('signed-in pages', () => {
-  it('send visitors who are not signed in to sign in, and back afterwards', async () => {
+  it('send visitors who are not signed in to sign in, and back afterwards (classic look; deep links in every look)', async () => {
+    window.localStorage.setItem('splitpost.design-v3-seen', 'off')
     for (const path of ['/app', '/app/account']) {
       renderAt(path, makeClient())
       await waitFor(() => expect(where).toBe(`/sign-in?next=${encodeURIComponent(path)}`))
       cleanup()
     }
+    window.localStorage.removeItem('splitpost.design-v3-seen')
+    // v8.3: deep links still go to sign in and come back.
+    for (const path of ['/app/account', '/app/discover', '/app?tab=x']) {
+      renderAt(path, makeClient())
+      await waitFor(() => expect(where).toBe(`/sign-in?next=${encodeURIComponent(path)}`))
+      expect(screen.queryByTestId('auth-v8-welcome')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('v8.3: the members area\'s front door shows Welcome to a signed-out visitor, with Create account, Sign in and the waitlist line', async () => {
+    renderAt('/app', makeClient())
+    const welcome = await screen.findByTestId('auth-v8-welcome')
+    expect(where).toBe('/app')
+    expect(within(welcome).getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/register')
+    expect(within(welcome).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+    const line = screen.getByTestId('welcome-invite')
+    expect(line.textContent).toBe('Have an invitation? Create account. No invitation? Join the waitlist')
+    expect(within(line).getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('/join')
+    expect(screen.getByText('Simulated points during the pilot. No cash value.')).toBeTruthy()
+    // Sign in is still reachable directly.
+    cleanup()
+    renderAt('/sign-in', makeClient())
+    expect(await screen.findByTestId('signin-headline')).toBeTruthy()
+    expect(where).toBe('/sign-in')
   })
 
   it('home reads only the member\'s own profile and says it is ready', async () => {
@@ -456,7 +497,7 @@ describe('controlled registration through a link (/register/<code>, 202611300000
     expect(screen.getByTestId('policies')).toBeTruthy()
     fill()
     await screen.findByTestId('register-sent')
-    const accepted = { wording: 'policies-v1', terms: '1.1-interim', privacy: '1.3-interim', standards: '1.0-interim', rewards: '1.4-interim' }
+    const accepted = { wording: 'policies-v1', terms: '1.1-interim', privacy: '1.6-interim', standards: '1.0-interim', rewards: '1.5-interim' }
     expect(client.auth.signUp).toHaveBeenCalledWith({
       email: 'new@example.test',
       password: 'a-long-password-1',

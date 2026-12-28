@@ -11,6 +11,10 @@
 //   ?pic=0      Ada (the signed-in member) has no picture yet: initials
 //   ?sp=photo   Ada is on first run's optional photo step
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './harness.css'

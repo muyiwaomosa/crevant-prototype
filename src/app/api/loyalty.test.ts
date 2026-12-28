@@ -157,6 +157,17 @@ describe('Clique loyalty calls (20270110000000, ahead of member Production)', ()
       .toBe('Points boost: you kept up with this creator last week')
   })
 
+  it('explains SP-PRODUCT-005I creator-side entries in their own words (live_points)', () => {
+    const act = toPointsActivity([
+      { source: 'clique_loyalty', id: 21, points: 15, component: 'creator_share', explanation_key: 'creator_share_points' },
+      { source: 'clique_loyalty', id: 22, points: 8, component: 'reaction_share', explanation_key: 'reaction_share_points' },
+    ])
+    expect(act.map((e) => [e.component, e.points, e.explanation])).toEqual([
+      ['creator_share', 15, 'Connection Points from people enjoying your post'],
+      ['reaction_share', 8, 'Connection Points from people enjoying your take'],
+    ])
+  })
+
   it('names Boost status as members see it: Connected, Boost, Boost Plus', () => {
     expect(BOOST_STATUS_LABELS).toEqual({ building: 'Connected', introductory: 'Boost', boosted: 'Boost Plus' })
   })

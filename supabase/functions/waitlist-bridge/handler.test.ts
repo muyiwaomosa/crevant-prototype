@@ -11,7 +11,7 @@ async function sign(id: string, ts: string, body: string) {
 }
 const B = '00000000-0000-4000-8000-0000000000b2'
 
-function world(over: { pending?: Record<string, unknown>; eligible?: string[]; founder?: RpcResult; send?: BridgeDeps['sendEmail']; emailReady?: boolean; handoffDown?: boolean; recordDown?: boolean; replaceCheck?: RpcResult } = {}) {
+function world(over: { pending?: Record<string, unknown>; eligible?: string[]; founder?: RpcResult; send?: BridgeDeps['sendEmail']; emailReady?: boolean; handoffDown?: boolean; recordDown?: boolean; replaceCheck?: RpcResult; needed?: string[]; detailsDown?: boolean } = {}) {
   const calls: string[] = []
   const handoffCalls: Array<Record<string, unknown>> = []
   const pending = { withdrawals_since: '-infinity', forget: [], declined: [], approved: [A, B], may_send: true, ...over.pending }
@@ -25,6 +25,9 @@ function world(over: { pending?: Record<string, unknown>; eligible?: string[]; f
       case 'svc_invitation_replace_check': return over.replaceCheck ?? { ok: true, data: { waitlist_id: A } }
       case 'svc_invitation_replace': return { ok: true, data: { status: 'created', invitation_id: 'inv-new', email: 'a@example.com', code: 'fedcba9876543210' } }
       case 'svc_invitation_delivery_event': return { ok: true, data: true }
+      case 'svc_waitlist_details_needed': return { ok: true, data: over.needed ?? [A, B] }
+      case 'svc_waitlist_application_details': return { ok: true, data: (body.p_rows as unknown[]).length }
+      case 'svc_waitlist_recruitment_summary': return { ok: true, data: true }
       default: return { ok: true, data: 1 }
     }
   })
@@ -43,6 +46,10 @@ function world(over: { pending?: Record<string, unknown>; eligible?: string[]; f
         case 'recheck': return { ok: true as const, data: { eligible: over.eligible ?? [A, B] } }
         case 'forget': return { ok: true as const, data: { deleted: (body.ids as unknown[]).length } }
         case 'forget_email': return { ok: true as const, data: { deleted: 1 } }
+        case 'details':
+          if (over.detailsDown) return { ok: false as const }
+          return { ok: true as const, data: { details: (body.ids as string[]).slice(0, 1).map((id) => ({ waitlist_id: id, country: 'CA', participation: 'creating' })) } }
+        case 'summary': return { ok: true as const, data: { summary: { total: 3, verified: 2 } } }
         default: return { ok: true as const, data: { recorded: true } }
       }
     }),
@@ -176,4 +183,28 @@ describe('the invitation email and where it points', () => {
       handoffUrl: 'https://kpudeppgokpjhvaqrprn.supabase.co/functions/v1/waitlist-handoff', appOrigin: STAGING_APP_ORIGIN })
     expect(bridgeTargets(null, 'https://hmrliwoychnqrbbydorg.supabase.co', refs)).toBeNull()
   })
+  it('recruitment reads the answers of copies without them, by id, then the counts; only for the founder (SP-PRODUCT-005A)', async () => {
+    const w = world()
+    expect((await run(w.deps, 'recruitment', 'member-token')).status).toBe(403)
+    expect(w.calls).toEqual([])
+    const out = await run(w.deps, 'recruitment')
+    expect(out).toEqual({ status: 200, data: { status: 'read', details_requested: 2, details_stored: 1, summary_stored: 1 } })
+    expect(w.handoffCalls).toEqual([{ action: 'details', ids: [A, B] }, { action: 'summary' }])
+    expect(w.calls).toEqual(['svc_waitlist_details_needed', 'svc_waitlist_application_details', 'svc_waitlist_recruitment_summary'])
+    const stored = (w.deps.serviceRpc as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[0] === 'svc_waitlist_application_details')![1]
+    expect(stored).toEqual({ p_ids: [A, B], p_rows: [{ waitlist_id: A, country: 'CA', participation: 'creating' }] })
+    // Nothing to read: only the counts. Import never asks for answers or counts.
+    const none = world({ needed: [] })
+    await run(none.deps, 'recruitment')
+    expect(none.handoffCalls).toEqual([{ action: 'summary' }])
+    const imp = world()
+    await run(imp.deps, 'import')
+    expect(imp.handoffCalls.map((c) => c.action)).not.toContain('details')
+  })
+  it('recruitment stores nothing and marks nothing read when the waitlist does not answer (an older waitlist-handoff)', async () => {
+    const w = world({ detailsDown: true })
+    expect(await run(w.deps, 'recruitment')).toEqual({ status: 502, data: { error: 'waitlist_unreachable' } })
+    expect(w.calls).toEqual(['svc_waitlist_details_needed'])
+  })
+
 })

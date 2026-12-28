@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { UploadBadge } from './uploadBadge'
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Crosshair, ImageOff, Minus, Move, Plus } from 'lucide-react'
 import { Modal, buttonClass, useToast } from '../components/ui'
@@ -695,27 +696,12 @@ function ProgressLine({ label }: { label: string }) {
   )
 }
 
-/** The progress ring (UX-19): preparing, then uploading. The upload itself reports no bytes, so the steps are the progress. */
+/** The progress (UX-19): preparing, then uploading, shown by the Splitpost badge (founder decision, Dec 17). The upload itself
+ * reports no bytes, so the steps are the progress. */
 function ProgressRing({ value, label }: { value: number; label: string }) {
-  const r = 16
-  const c = 2 * Math.PI * r
   return (
-    <div className="flex items-center gap-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={label} data-testid="cover-progress">
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r={r} fill="none" stroke="var(--color-brand-100)" strokeWidth="4" />
-        <circle
-          cx="20"
-          cy="20"
-          r={r}
-          fill="none"
-          stroke="var(--color-brand-600)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${((c * value) / 100).toFixed(1)} ${c.toFixed(1)}`}
-          transform="rotate(-90 20 20)"
-          className="transition-[stroke-dasharray] duration-300 motion-reduce:transition-none"
-        />
-      </svg>
+    <div className="flex items-center gap-3">
+      <UploadBadge value={value / 100} label={label} size={44} testId="cover-progress" />
       <span className="text-sm font-semibold text-ink-800">{label}</span>
     </div>
   )

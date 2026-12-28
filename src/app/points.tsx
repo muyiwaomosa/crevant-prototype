@@ -132,7 +132,7 @@ export function PendingPill({ pending, tone = 'dark', className }: { pending: Pe
     <span
       className={clsx(
         'inline-flex items-center gap-1 rounded-full border border-dashed px-2 py-px text-caption font-semibold',
-        tone === 'dark' ? 'border-paper/60 text-paper/90' : 'border-ink-300 text-ink-700',
+        tone === 'dark' ? 'border-on-header/60 text-on-header/90' : 'border-ink-300 text-ink-700',
         className,
       )}
       data-testid="points-pending"

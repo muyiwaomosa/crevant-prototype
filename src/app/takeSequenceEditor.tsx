@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, Eye, FileVideo, Minus, Plus, RefreshCw, Trash2, Typ
 import { buttonClass } from '../components/ui'
 import { messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
 import { useAppApi } from './AppApiContext'
+import { useMentionField } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
 import { TakeCapture } from './takeCapture'
 import { SequencePlayer, type PlayerOriginal } from './takePlayer'
 import { MAX_PIECES, MAX_TEXT, MODES, inPlaybackOrder, sequenceProblems, type Placement, type ReactionMode, type SequenceProblem } from './takeSequence'
@@ -12,7 +14,8 @@ import { useVideoLinks } from './video'
 
 /**
  * SP-PRODUCT-004 3.3 (take_sequencing): building a sequenced take on the take screen. The member picks a way to react,
- * adds pieces (recorded with the camera, chosen from their files, or written), sets the moments in the original for
+ * adds pieces (recorded with the camera, chosen from their files, or written: a written line only alongside at least one
+ * clip, since a reaction is a video, founder decision Dec 27), sets the moments in the original for
  * pauses and picture in picture, retakes, edits, moves or deletes any piece, previews the whole take as viewers will
  * see it, and publishes. Recording an intro never needs the original to be played first.
  *
@@ -27,7 +30,7 @@ type Draft = { key: string; placement: Placement; atMs?: number; text?: string; 
 const PLACEMENT_NAME: Record<Placement, string> = { before: 'intro', after: 'closing', alongside: 'picture in picture', pause: 'pause comment' }
 const PROBLEM_TEXT: Record<SequenceProblem, string> = {
   empty: 'Add at least one piece.',
-  too_many: `A take has up to ${MAX_PIECES} pieces.`,
+  too_many: `A reaction has up to ${MAX_PIECES} pieces.`,
   needs_one_kind: 'Each piece is a clip or a line of text.',
   text_too_long: `Keep each line to ${MAX_TEXT} characters.`,
   point_needed: 'Choose a moment in the original.',
@@ -36,6 +39,7 @@ const PROBLEM_TEXT: Record<SequenceProblem, string> = {
   pauses_too_close: 'Leave at least a second between pauses.',
   clips_too_long: 'Your clips together can run up to 5 minutes.',
   text_not_allowed: 'Text pieces are not available.',
+  needs_clip: 'Add at least one video clip. A reaction is a video; lines of text go with your clips.',
 }
 
 let seq = 0
@@ -72,9 +76,9 @@ export function TakeSequenceEditor({
   onLive,
 }: {
   original: ReactionOriginal
-  /** Whether the member can record or upload clips now (video posts on); text pieces work either way. */
+  /** Whether the member can record or upload clips now (video posts on). Create shows this editor only while they are. */
   videos: boolean
-  /** live_camera: false hides recording (and Record again); choosing clips from files and text stay. */
+  /** live_camera: false hides recording (and Record again); choosing clips from files stays. */
   camera?: boolean
   onLive: (takeId: string) => void
 }) {
@@ -103,8 +107,19 @@ export function TakeSequenceEditor({
   const problems = sequenceProblems(
     ordered.map((p) => ({ placement: p.placement, ...(p.atMs !== undefined ? { atMs: p.atMs } : {}), ...(p.clip ? { clip: { uploadId: p.key, durationMs: p.clip.durationMs } } : { text: p.text }) })),
     isVideo ? originalMs : 0,
+    { clipRequired: true },
   )
   const busy = phase.kind === 'uploading' || phase.kind === 'posting'
+  // SP-PRODUCT-005 B3: the caption is the reaction's text, so @ offers people as in the composer.
+  const features = useFeaturesState()
+  const captionMention = useMentionField(caption, setCaption, features?.mentions === true && !busy)
+  // SP-PRODUCT-005 B3.5 (sequenced_mentions): the same @ suggestions in a line of text; the server records them with
+  // the reaction (one alert per member however many lines name them).
+  const lineMention = useMentionField(
+    writing?.text ?? '',
+    (text) => setWriting((w) => (w ? { ...w, text } : w)),
+    features?.mentions === true && features?.sequencedMentions === true && writing !== null && !busy,
+  )
   const modeInfo = MODES.find((m) => m.id === mode)!
   const full = pieces.length >= MAX_PIECES
   const pointed = (p: Placement) => p === 'alongside' || p === 'pause'
@@ -230,7 +245,7 @@ export function TakeSequenceEditor({
             controls
             playsInline
             preload="metadata"
-            className="max-h-72 w-full rounded-media bg-ink-900"
+            className="max-h-72 w-full rounded-media bg-surface-media"
             onTimeUpdate={(e) => setMoment(Math.round(e.currentTarget.currentTime * 1000))}
             onSeeked={(e) => setMoment(Math.round(e.currentTarget.currentTime * 1000))}
             data-testid="seq-original-video"
@@ -293,14 +308,20 @@ export function TakeSequenceEditor({
           <label className="text-meta font-semibold text-ink-700">
             {writing.key ? 'Edit your words' : `Your ${PLACEMENT_NAME[writing.placement]}`}
             <textarea
+              ref={lineMention.ref}
               value={writing.text}
               maxLength={MAX_TEXT}
               rows={3}
-              onChange={(e) => setWriting({ ...writing, text: e.target.value })}
+              onChange={(e) => {
+                setWriting({ ...writing, text: e.target.value })
+                lineMention.track(e.target)
+              }}
+              onSelect={(e) => lineMention.track(e.currentTarget)}
               className="mt-1 block w-full rounded-xl border border-hairline bg-card p-2 text-body font-normal text-ink-900"
               data-testid="seq-writing-text"
             />
           </label>
+          {lineMention.suggestions}
           <div className="flex gap-2">
             <button type="button" onClick={saveText} disabled={writing.text.trim() === ''} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="seq-writing-save">
               {writing.key ? 'Save' : 'Add'}
@@ -333,7 +354,7 @@ export function TakeSequenceEditor({
                     <span className="text-caption text-sp-muted">{p.clip ? (p.clip.durationMs > 0 ? `Clip, ${formatDuration(p.clip.durationMs)}` : 'Clip') : 'Text'}</span>
                   </div>
                   {p.clip ? (
-                    <video src={p.clip.url} controls playsInline preload="metadata" className="max-h-48 w-full rounded-xl bg-ink-900" data-testid="seq-piece-clip" />
+                    <video src={p.clip.url} controls playsInline preload="metadata" className="max-h-48 w-full rounded-xl bg-surface-media" data-testid="seq-piece-clip" />
                   ) : (
                     <p className="whitespace-pre-wrap break-words text-body text-sp-ink" data-testid="seq-piece-text">{p.text}</p>
                   )}
@@ -419,18 +440,24 @@ export function TakeSequenceEditor({
 
       <div>
         <label htmlFor={captionId} className="text-meta font-semibold text-ink-700">
-          What's your take about?
+          What's your reaction about?
         </label>
         <textarea
           id={captionId}
+          ref={captionMention.ref}
           value={caption}
           maxLength={2000}
           rows={2}
           readOnly={busy}
-          onChange={(e) => setCaption(e.target.value)}
+          onChange={(e) => {
+            setCaption(e.target.value)
+            captionMention.track(e.target)
+          }}
+          onSelect={(e) => captionMention.track(e.currentTarget)}
           className="mt-1 block w-full rounded-xl border border-hairline bg-card p-2 text-body text-ink-900"
           data-testid="seq-caption"
         />
+        {captionMention.suggestions}
       </div>
 
       {preview && pieces.length > 0 && (
@@ -454,7 +481,7 @@ export function TakeSequenceEditor({
       )}
       {phase.kind === 'posting' && (
         <p role="status" className="text-meta text-ink-700" data-testid="seq-status">
-          Publishing your take…
+          Sharing your reaction…
         </p>
       )}
       {phase.kind === 'failed' && (
@@ -465,7 +492,7 @@ export function TakeSequenceEditor({
 
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || pieces.length === 0 || problems.length > 0} onClick={() => setPreview(true)} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="seq-preview-open">
-          <Eye className="size-4" aria-hidden="true" /> Preview the whole take
+          <Eye className="size-4" aria-hidden="true" /> Preview the whole reaction
         </button>
         <button
           type="button"
@@ -474,7 +501,7 @@ export function TakeSequenceEditor({
           className={clsx(buttonClass('primary', 'sm'), 'ml-auto h-11 px-5')}
           data-testid="seq-publish"
         >
-          {busy ? 'Publishing…' : phase.kind === 'failed' ? 'Try again' : 'Publish take'}
+          {busy ? 'Publishing…' : phase.kind === 'failed' ? 'Try again' : 'Share reaction'}
         </button>
       </div>
       <p className="text-caption text-sp-muted">

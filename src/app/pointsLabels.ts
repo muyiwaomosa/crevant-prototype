@@ -105,3 +105,32 @@ export function entryTags(r: PointsEntry): string[] {
       return []
   }
 }
+
+/** One creator's share of the member's recent points (SP-PRODUCT-004 My Split, per creator). */
+export type CreatorContribution = {
+  username: string
+  displayName: string
+  points: number
+  /** The counted entries behind those points, newest first, as the history returned them. */
+  entries: PointsEntry[]
+}
+
+/**
+ * The member's recent points grouped by the creator each entry names. It reads the same history rows and skips the
+ * same entries as recentSources (waiting for review, not approved), so the two panels always agree; entries with no
+ * creator (referrals, sign-in rewards and the like) stay out, and so does any creator whose recent total is not above
+ * zero. Nothing is worked out afresh: every number is a sum of points the server already recorded.
+ */
+export function recentByCreator(rows: PointsEntry[]): CreatorContribution[] {
+  const by = new Map<string, CreatorContribution>()
+  for (const r of rows) {
+    if (r.status === 'pending_review' || r.status === 'rejected' || !r.creator) continue
+    const c = by.get(r.creator.username) ?? { username: r.creator.username, displayName: r.creator.displayName, points: 0, entries: [] }
+    c.points += r.points
+    c.entries.push(r)
+    by.set(r.creator.username, c)
+  }
+  return [...by.values()]
+    .filter((c) => c.points > 0)
+    .sort((a, b) => b.points - a.points || a.displayName.localeCompare(b.displayName))
+}

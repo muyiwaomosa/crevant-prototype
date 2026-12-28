@@ -28,6 +28,20 @@ export const MEMBER_POLICY_DOCUMENTS: readonly PolicyDocument[] = [
  */
 export const PUBLISHABLE_VERSION = /^[1-9][0-9]{0,3}\.[0-9]{1,4}(-[a-z0-9]{1,16})?$/
 
+/**
+ * A Staging review label (1.5-review): a draft the founder is reviewing on
+ * Staging, never a published version. It is never the current text of a
+ * document (approved.ts), never in the archive of published texts, and its
+ * text is bundled only in a Staging build and offered only while the database
+ * requires exactly that version (served.ts). The same rule as
+ * scripts/policy-review.mjs.
+ */
+export const REVIEW_VERSION = /^[1-9][0-9]{0,3}\.[0-9]{1,4}-review[a-z0-9]{0,10}$/
+
+export function isReviewVersion(version: string): boolean {
+  return REVIEW_VERSION.test(version)
+}
+
 export type PolicyHeader = { version: string; effectiveDate: string }
 
 /** The version and effective date from a text's header line, or null if it isn't publishable. */

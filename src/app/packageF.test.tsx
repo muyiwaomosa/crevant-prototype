@@ -119,7 +119,7 @@ describe('Package F: on', () => {
     expect(screen.getByTestId('pilot-readers').textContent).toBe('Your readers: 1 Growing.')
     const post = screen.getByTestId('pilot-post')
     expect(post.textContent).toMatch(/Bread from scratch/)
-    expect(post.textContent).toMatch(/10 CP · 1 read · 4 CP from takes/)
+    expect(post.textContent).toMatch(/10 CP · 1 read · 4 CP from reactions/)
     expect(within(post).getByRole('link').getAttribute('href')).toBe('/app/post/11111111-1111-4111-8111-111111111111')
   })
 

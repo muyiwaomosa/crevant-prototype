@@ -13,7 +13,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { AtSign, Camera, Clapperboard, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Users, Video, X } from "lucide-react";
+import { UploadBadge } from "./uploadBadge";
+import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -33,9 +34,20 @@ import { ConfirmSheet } from "./confirm";
 import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
+import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
 import { useFeaturesState } from "./onboarding";
+import { useDesignV3On } from "./designV2";
 import { TakeCapture } from "./takeCapture";
-import { LiveCamera } from "./liveCamera";
+import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
+import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
+import { QuickPickTiles } from "./quickPicks";
+// v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
+import { V8ComposePreview, V8QuickPicks, V8SkinPicker, V8StoryField } from "./v8/createV8";
+// Splitpost v8.1 (design_v3, 20270131600000): the post's colour skin and long-form story, where the server keeps them.
+import { STORY_LIMIT, usePostExtrasAvailable } from "./postExtras";
+import type { PostSkinChoice } from "./postSkins";
+import { createPortal, flushSync } from "react-dom";
+import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
 import { StylePanel } from "./stylePanel";
 import { PLAIN, fitMarks, isPlain, shiftMarks, type TextStyle } from "./textStyle";
@@ -51,7 +63,9 @@ import {
   type PublishSnapshot,
   type VideoTaskState,
 } from "./publishing";
-import { ProgressLine, createMemberPost, useJob, usePublishing } from "./publishingStore";
+import { createMemberPost, useJob, usePublishing } from "./publishingStore";
+// v8.3: a video's Thumbnail (its cover), chosen from a frame or a photo; sent to the video's own poster slot.
+import { CoverPicker } from "./coverPicker";
 
 /**
  * Photo posts (Build 5.3).
@@ -209,7 +223,7 @@ export function usePhotosEnabled(): boolean {
 }
 
 /** Links for one post's photo: undefined while loading, null if there are none (or they failed). */
-function usePhotoLinks(postId: string): {
+export function usePhotoLinks(postId: string): {
   links: PhotoLinks | null | undefined;
   retry: () => void;
   failed: () => void;
@@ -234,11 +248,11 @@ function usePhotoLinks(postId: string): {
 // ---------------------------------------------------------------------------
 // A post's photo, and the larger view.
 
-/** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1. */
-export const PHOTO_RATIO_MIN = 4 / 5;
-export const PHOTO_RATIO_MAX = 1.91;
+/** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1 (shared with videos). */
+export const PHOTO_RATIO_MIN = MEDIA_RATIO_MIN;
+export const PHOTO_RATIO_MAX = MEDIA_RATIO_MAX;
 /** The tallest a photo card's box gets: 80% of the screen, and 680px on wide screens (SP-UX-003 UX-04). */
-const PHOTO_MAX_HEIGHT = "min(80vh, 680px)";
+const PHOTO_MAX_HEIGHT = MEDIA_MAX_HEIGHT;
 export function photoFrame(
   width: number | null | undefined,
   height: number | null | undefined,
@@ -246,12 +260,10 @@ export function photoFrame(
   // No usable dimensions (an older or partial record): a calm 4:3 box, the whole photo inside.
   if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
     return { ratio: 4 / 3, clamped: true };
-  const r = width / height;
-  const ratio = Math.min(PHOTO_RATIO_MAX, Math.max(PHOTO_RATIO_MIN, r));
-  return { ratio, clamped: ratio !== r };
+  return mediaFrameRatio(width / height);
 }
 
-export function PostPhoto({ post, bleed = false, overlay, maxRatio }: { post: Post; bleed?: boolean; overlay?: ReactNode; maxRatio?: number }) {
+export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
   const media = post.media;
   const { links, retry, failed } = usePhotoLinks(post.id);
   const [open, setOpen] = useState(false);
@@ -264,10 +276,7 @@ export function PostPhoto({ post, bleed = false, overlay, maxRatio }: { post: Po
   // panorama) is cropped from the centre in the feed only, never stretched;
   // the original is untouched and opens whole on tap, and a cropped photo
   // shows a small expand mark saying so.
-  const frame = photoFrame(media.width, media.height);
-  // maxRatio (design v6): a very wide photo keeps enough height for the byline, caption and actions drawn over it.
-  const ratio = maxRatio ? Math.min(maxRatio, frame.ratio) : frame.ratio;
-  const clamped = frame.clamped || ratio !== frame.ratio;
+  const { ratio, clamped } = photoFrame(media.width, media.height);
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div
@@ -275,6 +284,7 @@ export function PostPhoto({ post, bleed = false, overlay, maxRatio }: { post: Po
         style={{ aspectRatio: String(ratio), maxHeight: PHOTO_MAX_HEIGHT }}
         data-testid="post-photo"
         data-ratio={ratio.toFixed(3)}
+        data-media-frame={bleed ? undefined : "photo"}
         data-cropped={clamped ? "true" : "false"}
       >
         {links === undefined && (
@@ -315,7 +325,7 @@ export function PostPhoto({ post, bleed = false, overlay, maxRatio }: { post: Po
             />
             {clamped && (
               <span
-                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-ink-900/55 text-paper"
+                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-scrim text-on-media"
                 aria-hidden="true"
                 data-testid="photo-expand-hint"
               >
@@ -394,13 +404,20 @@ export function PostComposer({
   reactionComment,
   publishLabel = "Publish",
   captureFor,
+  allowText = false,
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /**
+   * SP-PRODUCT-007 (visual first, Dec 23): every new original post has a photo or a video; the caption is optional.
+   * Reactions (reactionTo) keep their written form. true only for the founder's Official posts in Control Center,
+   * which have their own labelled slot and are not member posts.
+   */
+  allowText?: boolean;
   /** SP-PRODUCT-004 3.2 (take_capture): record the take's photo or video with the camera, this original playing alongside. */
   captureFor?: ReactionOriginal;
-  /** SP-PRODUCT-004 3.1 (take_v2): "Publish take" on the take screen. */
+  /** SP-PRODUCT-004 3.1 (take_v2): "Share reaction" (formerly "Publish take") on the take screen. */
   publishLabel?: string;
   /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
   reactionTo?: string;
@@ -422,6 +439,9 @@ export function PostComposer({
   // photo it posts exactly as the text composer does (same rules, same request ids).
   const enabled = usePhotosEnabled();
   const videoEnabled = useVideoStatus()?.enabled === true;
+  // Founder decision (Dec 27, "limit reactions to video"): a reaction is a video, so the reaction composer never offers
+  // a photo (no Add photo, no photo camera, the picker takes videos only) and Share waits for a video.
+  const photosHere = enabled && !reactionTo;
   return (
     <PhotoComposer
       label={label}
@@ -429,13 +449,14 @@ export function PostComposer({
       rows={rows}
       onPost={onPost}
       background={background}
-      photosEnabled={enabled}
+      photosEnabled={photosHere}
       videoEnabled={videoEnabled}
       variant={variant}
       reactionTo={reactionTo}
       reactionComment={reactionComment}
       publishLabel={publishLabel}
       captureFor={captureFor}
+      allowText={allowText}
     />
   );
 }
@@ -468,10 +489,12 @@ function PhotoComposer({
   reactionComment,
   publishLabel,
   captureFor,
+  allowText,
 }: {
   label: string;
   placeholder: string;
   rows: number;
+  allowText: boolean;
   publishLabel: string;
   captureFor?: ReactionOriginal;
   reactionTo?: string;
@@ -491,9 +514,15 @@ function PhotoComposer({
   // ux13_three_topics is on, Cancel / New post / Publish along the top, the format named as set automatically,
   // the photo or video above the caption. Off (or in place): exactly as before. Same pipeline, checks and limits.
   const features = useFeaturesState();
+  const videoStatus = useVideoStatus();
   const threeTopics = features?.ux13ThreeTopics === true;
   // SP-PRODUCT-004 v1.1 (composer_v2): the simplified composer on Create. Same pipeline, checks, limits and attribution.
   const simple = full && features?.composerV2 === true;
+  // SP-PRODUCT-007F (Porcelain, which replaces Signature in place: design_v2): Create Post opens on Photo, Video, Text
+  // and Choose from library; the camera is full screen and goes straight to a full-screen preview (Retake, an optional
+  // caption, Publish). The same pick(), checks, uploads and publish as before. Reactions keep their own screen.
+  // Founder decision (Dec 23): with composer_v2, live_camera or design_v2 off, Create stays exactly as before.
+  const porcelain = simple && features?.designV2 === true && features?.liveCamera === true && !reactionTo;
   const universal = full && threeTopics && !simple;
   const { profile } = useMyProfile();
   const textId = useId();
@@ -508,16 +537,45 @@ function PhotoComposer({
   const [video, setVideo] = useState<VideoTask | null>(() => restored?.video ?? null);
   const videoState = useVideoTask(video);
   const withVideo = video !== null;
+  // v8.3: the video's chosen Thumbnail (a JPEG of the video's shape), sent to its poster slot before the post is created.
+  const [cover, setCoverState] = useState<{ blob: Blob; url: string | null } | null>(() =>
+    restored?.cover && typeof URL.createObjectURL === "function" ? { blob: restored.cover, url: URL.createObjectURL(restored.cover) } : null,
+  );
+  const setCover = (blob: Blob | null) =>
+    setCoverState((was) => {
+      if (was?.url) URL.revokeObjectURL?.(was.url);
+      return blob ? { blob, url: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null } : null;
+    });
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
+  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video. Founder decision
+  // B1 (Dec 23): off (or not there, as on Production), text posts work as before. A reaction always needs a video
+  // (founder decision, Dec 27: reactions are videos; words alone belong in comments).
+  const mediaRequired = reactionTo ? true : !allowText && features?.visualFirst === true;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
-  const stylingOn = useCreatorStylingOn() && !reactionTo;
+  // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
+  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
   const [style, setStyle] = useState<TextStyle>(PLAIN);
+  // Splitpost v8.1: the colour skin (null: Auto) and the story, on v8 Create only, and only once the server keeps them.
+  const extrasReady = usePostExtrasAvailable();
+  const [postSkin, setPostSkin] = useState<PostSkinChoice>(null);
+  const [story, setStory] = useState("");
+  const extrasOn = extrasReady && porcelain && features?.designV3 === true;
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
   // Founder decision (Dec 14): Camera opens the live camera here (rear first for a post, front for a take); Library is separate.
   const [cameraOpen, setCameraOpen] = useState(false);
+  // SP-PRODUCT-004: the camera permission request made in the Camera tap itself (see requestCamera).
+  const [cameraRequest, setCameraRequest] = useState<Promise<MediaStream> | undefined>(undefined);
+  // SP-PRODUCT-007F: the full-screen camera on Create, in the mode the member tapped; and where the media came from
+  // (Retake reopens the camera; a chosen file is changed from the library instead).
+  const [capture, setCapture] = useState<CameraKind | null>(null);
+  const [source, setSource] = useState<"camera" | "library">("library");
+  // Create, Capture, Publish: the camera opened by the tap on Create itself (see createCamera.ts). If it can't be used
+  // as it opens, Create shows its choices with why and what to do instead (notice), never the file picker by itself.
+  const [auto, setAuto] = useState(false);
+  const [notice, setNotice] = useState<{ problem: CameraProblem; kind: CameraKind } | null>(null);
   const [textCaret, setTextCaret] = useState<number | null>(null);
   const topics = useTopicList();
   const labelOptions = usePostLabelOptions();
@@ -543,9 +601,37 @@ function PhotoComposer({
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
   // SP-PRODUCT-004: leaving Create asks first only when there is work to lose.
-  const dirty = length > 0 || photo !== null || video !== null;
+  const storyLength = [...story.trim()].length;
+  const dirty = length > 0 || photo !== null || video !== null || storyLength > 0;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
+  const createSignal = useCreateCameraSignal();
+  useEffect(() => {
+    if (!porcelain) return;
+    // Quick Picks: a photo or video chosen from Library on the Create sheet opens straight on its preview.
+    const chosen = takeCreateFile();
+    if (chosen) {
+      if (photo || video || reading || publishing) return;
+      setNotice(null);
+      setSource("library");
+      pick(chosen);
+      return;
+    }
+    const t = takeCreateCamera();
+    if (!t) return;
+    // Media already here, or a publish on its way: Create stays as it is.
+    if (photo || video || reading || publishing) return releaseCreateCamera(t);
+    if (t.unsupported) {
+      setNotice({ problem: t.unsupported, kind: t.kind });
+      return;
+    }
+    setNotice(null);
+    setCameraRequest(t.request);
+    setCapture(t.kind);
+    setAuto(true);
+    // Once per tap on Create (and once the switches are read); the rest is read as it is then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [porcelain, createSignal]);
   // One publish at a time from Create: another post may be drafted meanwhile, and posted once the first is live.
   const otherPublishing = held && store!.entries.some((e) => e.job !== job && isActive(e.job.snapshot.phase));
   const cannotPost =
@@ -554,7 +640,9 @@ function PhotoComposer({
     over ||
     // In place, a video must be ready first (as before); on Create it can still be on its way.
     (withVideo && (held ? videoFailed : !videoReady)) ||
-    (length === 0 && !photo && !withVideo);
+    (length === 0 && !photo && !withVideo) ||
+    (mediaRequired && !photo && !withVideo) ||
+    storyLength > STORY_LIMIT;
 
   useEffect(
     () => () => {
@@ -600,9 +688,12 @@ function PhotoComposer({
     uploaded.current = null;
     setText("");
     setStyle(PLAIN);
+    setPostSkin(null);
+    setStory("");
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
+    setCover(null);
     setJob(null);
     if (held) {
       store!.dismiss(job);
@@ -627,12 +718,14 @@ function PhotoComposer({
       if (!videoEnabled) return setError(new AppApiError("videos_unavailable"));
       removePhoto();
       video?.abort();
+      setCover(null);
       const task = new VideoTask(api, file, "post");
       setVideo(task);
       void task.start().catch(() => undefined);
       return;
     }
     if (kind === "photo") {
+      if (reactionTo) return setError(new AppApiError("reaction_video_only"));
       if (!photosEnabled) return setError(new AppApiError("photos_unavailable"));
       void choose(file);
       return;
@@ -665,6 +758,7 @@ function PhotoComposer({
   function removeVideo() {
     video?.abort();
     setVideo(null);
+    setCover(null);
     dropJob();
   }
 
@@ -682,9 +776,11 @@ function PhotoComposer({
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
+      ...(video && cover ? { cover: cover.blob } : {}),
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
       ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
+      ...(extrasOn && (postSkin || story.trim()) ? { extras: { skin: postSkin, story: story.trim() || null } } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {
@@ -693,6 +789,7 @@ function PhotoComposer({
     }
     const next = new PublishJob(input, {
       uploadPhoto: (b) => api.uploadPhoto(b),
+      uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg),
       create: (p) => (onPost ? onPost(p) : createMemberPost(api, p).then(() => undefined)),
     });
     setJob(next);
@@ -710,6 +807,19 @@ function PhotoComposer({
   }
 
   const failed = snap?.phase === "failed" ? snap : null;
+  // SP-PRODUCT-007 (visual first): why Publish waits, said once, while no photo or video is attached.
+  const mediaOff = !photosEnabled && !videoEnabled;
+  const needsMedia = mediaRequired && !photo && !withVideo && !reading && !publishing && (
+    <p className="text-meta leading-snug text-ink-600" data-testid="composer-needs-media">
+      {reactionTo
+        ? videoEnabled
+          ? "A reaction is a video. Add a video to share it; the caption is optional."
+          : "A reaction is a video, and adding videos is paused right now. To share a few words, comment on the post."
+        : mediaOff
+          ? "Posting needs a photo or video, and adding them is paused right now."
+          : "Add a photo or video to post. The caption is optional."}
+    </p>
+  );
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
   const mediaFirst = (
     <>
@@ -721,8 +831,12 @@ function PhotoComposer({
             facing={reactionTo ? "user" : "environment"}
             original={captureFor}
             onFile={(file) => pick(file)}
-            onClose={() => setCameraOpen(false)}
+            onClose={() => {
+              setCameraOpen(false);
+              setCameraRequest(undefined);
+            }}
             name={reactionTo ? "take" : "post"}
+            request={cameraRequest}
           />
         </div>
       )}
@@ -732,7 +846,8 @@ function PhotoComposer({
         </div>
       )}
       {video && videoState && (
-        <div data-composer-section="media">
+        <div className={clsx(porcelain && "space-y-2")} data-composer-section="media">
+          {porcelain && <ReviewVideo file={video.file} poster={cover?.url ?? null} />}
           <VideoDraft
             task={video}
             state={videoState}
@@ -750,10 +865,12 @@ function PhotoComposer({
             <img
               src={photo.preview}
               alt="The photo you're adding"
-              className="max-h-80 w-full object-contain"
+              className={clsx("w-full object-contain", porcelain ? "max-h-[min(48dvh,440px)]" : "max-h-80")}
+              data-testid="review-photo"
             />
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* Porcelain: Retake (or Change) and Close in the review layer stand in for these. */}
+          {!porcelain && <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => openPicker("any")}
@@ -770,7 +887,7 @@ function PhotoComposer({
             >
               <X className="h-4 w-4" aria-hidden="true" /> Remove photo
             </button>
-          </div>
+          </div>}
         </div>
       )}
     </>
@@ -793,10 +910,10 @@ function PhotoComposer({
     return (
       <SimpleComposer
         submit={submit}
-        publishLabel={publishLabel}
+        publishLabel={reactionTo ? publishLabel : "Post"}
         mentionsOn={features?.mentions === true}
-        title={reactionTo ? "Your take" : "New post"}
-        placeholder={reactionTo ? "What do you want to add?" : "What's on your mind?"}
+        title={reactionTo ? "Your reaction" : "Create post"}
+        placeholder={reactionTo ? "What do you want to add?" : "What would you like to share?"}
         label={label}
         profile={profile}
         text={text}
@@ -806,12 +923,15 @@ function PhotoComposer({
           if (failed) dropJob();
         }}
         styling={stylingOn && photo === null && !withVideo ? { style, setStyle } : null}
+        extras={extrasOn ? { skin: postSkin, setSkin: setPostSkin, story, setStory } : null}
         length={length}
         over={over}
         dirty={dirty}
         publishing={publishing}
         busy={busy}
         cannotPost={cannotPost}
+        textAllowed={!mediaRequired}
+        videoOnly={Boolean(reactionTo)}
         media={mediaFirst}
         hasMedia={photo !== null || withVideo}
         reading={reading}
@@ -824,9 +944,70 @@ function PhotoComposer({
           setCameraOpen(false);
           openPicker("any");
         }}
-        openCamera={() => setCameraOpen(true)}
+        openCamera={() => {
+          if (!cameraOpen && features?.liveCamera === true)
+            setCameraRequest(requestCamera(firstKind(photosEnabled, videoEnabled), reactionTo ? "user" : "environment") ?? undefined);
+          setCameraOpen(true);
+        }}
         cameraOpen={cameraOpen}
         cameraOn={features?.liveCamera === true}
+        videoMaxSeconds={videoStatus?.maxSeconds ?? null}
+        porcelain={
+          porcelain
+            ? {
+                capture,
+                photoCamera: features?.liveCamera === true && photosEnabled,
+                videoCamera: features?.liveCamera === true && videoEnabled,
+                request: cameraRequest,
+                openCapture: (k) => {
+                  // Asked inside the member's own tap, so the browser shows its prompt reliably (see requestCamera).
+                  setCameraRequest(requestCamera(k, "environment") ?? undefined);
+                  setCapture(k);
+                  setAuto(false);
+                  setNotice(null);
+                },
+                closeCapture: () => {
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                  setAuto(false);
+                },
+                captured: (file) => {
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                  setAuto(false);
+                  setNotice(null);
+                  setSource("camera");
+                  pick(file);
+                },
+                fromLibrary: (file) => {
+                  if (file) {
+                    setSource("library");
+                    setNotice(null);
+                  }
+                  pick(file);
+                },
+                auto,
+                notice,
+                unavailable: (problem) => {
+                  setNotice({ problem, kind: capture ?? "photo" });
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                  setAuto(false);
+                },
+                clearNotice: () => setNotice(null),
+                source,
+                mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
+                previewSrc: photo?.preview ?? null,
+                videoFile: video?.file ?? null,
+                videoSize: videoState?.result ? { width: videoState.result.prepared.output.width, height: videoState.result.prepared.output.height } : null,
+                cover: video ? { url: cover?.url ?? null, chosen: cover !== null, set: setCover } : null,
+                discard: () => {
+                  if (photo) removePhoto();
+                  if (video) removeVideo();
+                },
+              }
+            : null
+        }
         topicPicker={
           hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
         }
@@ -843,6 +1024,7 @@ function PhotoComposer({
               </p>
             )}
             {error !== null && <ErrorNote error={error} />}
+            {needsMedia}
           </>
         }
       />
@@ -857,13 +1039,13 @@ function PhotoComposer({
             <LeaveComposer dirty={dirty && !publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
               Cancel
             </LeaveComposer>
-            <h1 className="font-display text-subhead font-extrabold text-brand-900">New post</h1>
+            <h1 className="font-display text-subhead font-extrabold text-brand-900">{reactionTo ? "Your reaction" : "New post"}</h1>
             <button
               type="submit"
               aria-disabled={cannotPost || undefined}
               className={clsx("min-h-[38px] rounded-full px-[18px] text-sm font-semibold", cannotPost ? "bg-brand-100 text-brand-400" : "bg-brand-600 text-paper")}
             >
-              {publishing ? "Publishing…" : publishLabel}
+              {publishing ? (reactionTo ? "Sharing…" : "Publishing…") : publishLabel}
             </button>
           </div>
           <div className="flex items-center gap-2.5" data-composer-section="identity">
@@ -883,7 +1065,7 @@ function PhotoComposer({
             <LeaveComposer dirty={dirty && !publishing} ariaLabel="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
             </LeaveComposer>
-            <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
+            <h1 className="font-display text-title font-extrabold text-ink-900">{reactionTo ? "Your reaction" : "New post"}</h1>
           </div>
           <div className="flex items-center gap-3 pt-1" data-composer-section="identity">
             <PictureAvatar id={profile.id} name={profile.displayName} size={44} />
@@ -1001,6 +1183,7 @@ function PhotoComposer({
         </p>
       )}
       {error !== null && <ErrorNote error={error} />}
+      {needsMedia}
       {universal && (
         <div className="flex items-start gap-2 rounded-[14px] bg-ink-50 px-3 py-2.5 text-caption leading-normal text-ink-600" data-testid="composer-limits">
           <ShieldCheck className="mt-px size-4 flex-none" aria-hidden="true" />
@@ -1013,7 +1196,7 @@ function PhotoComposer({
           disabled={cannotPost}
           className={full ? clsx(buttonClass("primary"), "h-12 w-full justify-center text-body") : buttonClass("primary", "sm")}
         >
-          {publishing ? "Publishing…" : publishLabel}
+          {publishing ? (reactionTo ? "Sharing…" : "Publishing…") : publishLabel}
         </button>
       </div>}
     </form>
@@ -1043,6 +1226,10 @@ function SimpleComposer(p: {
   publishing: boolean;
   busy: boolean;
   cannotPost: boolean;
+  /** Text alone can be posted (visual_first off, founder decision B1): Create offers Text among its choices again. */
+  textAllowed: boolean;
+  /** A reaction: videos only (founder decision, Dec 27), so Camera and Library say video. */
+  videoOnly?: boolean;
   media: React.ReactNode;
   hasMedia: boolean;
   reading: boolean;
@@ -1062,6 +1249,12 @@ function SimpleComposer(p: {
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
+  /** Splitpost v8.1: the colour skin and the story (v8 Create, the migration applied); null hides both. */
+  extras?: { skin: PostSkinChoice; setSkin: (s: PostSkinChoice) => void; story: string; setStory: (s: string) => void } | null;
+  /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
+  porcelain?: PorcelainCreate | null;
+  /** v8 (design_v3): the server's video limit for the Video tile's line (app_video_status max_seconds). */
+  videoMaxSeconds?: number | null;
 }) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -1070,13 +1263,16 @@ function SimpleComposer(p: {
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
   const mediaOn = p.photosEnabled || p.videoEnabled;
+  // Premium redesign, PR B (design_v3): Create's look only (designV3.css): the media first, then the caption and topics.
+  const v3 = useDesignV3On();
   // The text grows with what is written (no inner scroll bar), from three lines.
   useLayoutEffect(() => {
     const el = textRef.current;
     if (!el) return;
     el.style.height = "auto";
     if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`;
-  }, [p.text]);
+    // SP-PRODUCT-007F: and again when Create switches between its page and the full-screen preview (a new text box).
+  }, [p.text, Boolean(p.porcelain) && (p.hasMedia || p.reading)]);
   // "@" at the cursor (with a space before it when it would join a word), then back to writing.
   function mention() {
     const el = textRef.current;
@@ -1106,149 +1302,723 @@ function SimpleComposer(p: {
     });
   }
   const near = p.length >= Math.floor(LIMITS.post * 0.9);
-  const tool = "grid h-11 w-11 place-items-center rounded-full text-ink-700 hover:bg-ink-100 disabled:opacity-50";
-  return (
-    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple">
-      <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
-        <LeaveComposer dirty={p.dirty && !p.publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
-          Cancel
-        </LeaveComposer>
-        <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
-        <span className="w-[68px]" aria-hidden="true" />
-      </div>
-      <div className="flex items-center gap-2.5" data-composer-section="identity">
-        <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
-        <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
-      </div>
-      {p.media}
-      {p.reading && <Spinner label="Getting your photo ready…" />}
-      <div data-composer-section="text">
-        <label htmlFor={textId} className="sr-only">
-          {p.hasMedia ? "Caption" : p.label}
-        </label>
-        <textarea
-          id={textId}
-          ref={textRef}
-          value={p.text}
-          onChange={(e) => {
-            p.setText(e.target.value);
-            setCaret(e.target.selectionStart ?? null);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
-          readOnly={p.publishing}
-          rows={3}
-          placeholder={p.hasMedia ? "Write a caption" : p.placeholder}
-          className="block min-h-24 w-full resize-none overflow-hidden bg-transparent px-1 py-1 text-subhead leading-relaxed text-ink-900 outline-none placeholder:text-ink-400"
-          data-testid="composer-text"
-        />
-        {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
-        {(near || p.over) && (
-          <p className="text-right">
-            <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
-              {p.length}/{LIMITS.post}
-            </span>
-          </p>
+  // Founder decision (Dec 17, real-device acceptance): every tool is one small round button with a short label, in a
+  // single row kept above the keyboard, so the page stays clear for writing. Each button's name starts with its
+  // visible label (WCAG 2.5.3).
+  const actions: Array<{
+    id: string;
+    Icon: typeof Camera;
+    short: string;
+    name: string;
+    onClick: () => void;
+    disabled: boolean;
+    pressed?: boolean;
+    testId: string;
+  }> = [
+    ...(mediaOn && p.cameraOn && !p.porcelain
+      ? [{ id: "camera", Icon: Camera, short: "Camera", name: p.videoOnly ? "Camera: record a video" : "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
+      : []),
+    ...(mediaOn && !p.porcelain
+      ? [{ id: "library", Icon: Images, short: "Library", name: p.videoOnly ? "Library: upload a video" : "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
+      : []),
+    { id: "mention", Icon: AtSign, short: "Mention", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
+    ...(p.styling
+      ? [{ id: "style", Icon: Type, short: "Style", name: "Style text", onClick: () => setStyleOpen((o) => !o), disabled: p.publishing, pressed: styleOpen, testId: "composer-style" }]
+      : []),
+    ...(p.topicPicker
+      ? [{ id: "topic", Icon: Hash, short: "Topic", name: p.topicChosen ? "Topic: change your topic" : "Topic: add a topic", onClick: () => setTopicOpen((o) => !o), disabled: p.publishing, pressed: topicOpen, testId: "composer-topic" }]
+      : []),
+  ];
+  const pc = p.porcelain ?? null;
+  // v8 (design_v3): Create says Post, at the top right (the prototype's word; the same submit).
+  const v8 = v3 && !!pc;
+  const publishWord = v8 ? (p.publishing ? "Posting…" : "Post") : pc ? (p.publishing ? "Publishing…" : "Publish") : p.publishing ? "Posting…" : p.publishLabel;
+  const fileInput = mediaOn && (
+    <input
+      ref={p.fileRef}
+      type="file"
+      accept={p.mediaAccept}
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(e) => (pc ? pc.fromLibrary(e.target.files?.[0]) : p.pick(e.target.files?.[0]))}
+      data-testid="media-input"
+    />
+  );
+  const textField = (
+    <div data-composer-section="text">
+      <label htmlFor={textId} className="sr-only">
+        {p.hasMedia ? "Caption" : p.label}
+      </label>
+      <textarea
+        id={textId}
+        ref={textRef}
+        value={p.text}
+        onChange={(e) => {
+          p.setText(e.target.value);
+          setCaret(e.target.selectionStart ?? null);
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
+        readOnly={p.publishing}
+        rows={pc && p.hasMedia ? 2 : 3}
+        placeholder={p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
+        className={clsx(
+          "block w-full resize-none overflow-hidden bg-transparent px-1 py-1 leading-relaxed text-ink-900 outline-none placeholder:text-ink-400",
+          pc && p.hasMedia ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
         )}
-      </div>
-      {p.styling && styleOpen && (
-        <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
-      )}
-      {p.hasMedia && (
-        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
-          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+        data-testid="composer-text"
+      />
+      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
+      {(near || p.over) && (
+        <p className="text-right">
+          <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
+            {p.length}/{LIMITS.post}
+          </span>
         </p>
       )}
-      {p.topicPicker && (
-        <div data-composer-section="topic">
-          <button
-            type="button"
-            onClick={() => setTopicOpen((o) => !o)}
-            aria-expanded={topicOpen}
-            className={clsx(
-              "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-meta font-semibold",
-              p.topicChosen ? "bg-brand-50 text-brand-700" : "border border-hairline text-ink-700",
-            )}
-            data-testid="composer-topic-chip"
-          >
-            <Tag className="size-4" aria-hidden="true" />
-            {p.topicChosen ? (p.topicLabel ?? "Topics added") : "Add topic"}
-          </button>
-          {topicOpen && (
-            <div className="mt-3 space-y-2" data-testid="composer-topic-panel">
-              {p.topicPicker}
-            </div>
-          )}
+    </div>
+  );
+  const topicSection = p.topicPicker && (p.topicChosen || topicOpen) && (
+    <div data-composer-section="topic">
+      {p.topicChosen && (
+        <button
+          type="button"
+          onClick={() => setTopicOpen((o) => !o)}
+          aria-expanded={topicOpen}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-meta font-semibold text-brand-700"
+          data-testid="composer-topic-chip"
+        >
+          <Tag className="size-4" aria-hidden="true" />
+          {p.topicLabel ?? "Topics added"}
+        </button>
+      )}
+      {topicOpen && (
+        <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
+          {p.topicPicker}
         </div>
       )}
-      {p.status}
-      {mediaOn && (
-        <>
-          <input
-            ref={p.fileRef}
-            type="file"
-            accept={p.mediaAccept}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e) => p.pick(e.target.files?.[0])}
-            data-testid="media-input"
-          />
-        </>
-      )}
-      {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Publish always in reach. */}
-      <div
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 flex items-center gap-1 border-t border-hairline bg-card px-3 py-2 sm:-mx-5 desk:bottom-0"
-        style={inset > 0 ? { bottom: inset } : undefined}
-        data-testid="composer-toolbar"
-      >
-        {mediaOn && (
-          <>
-            {p.cameraOn && (
-              <button type="button" onClick={p.openCamera} disabled={p.busy || p.hasMedia} aria-pressed={p.cameraOpen} className={clsx(tool, p.cameraOpen && "bg-brand-50 text-brand-700")} aria-label="Camera" data-testid="composer-camera">
-                <Camera className="size-5" aria-hidden="true" />
-              </button>
-            )}
-            <button type="button" onClick={p.openLibrary} disabled={p.busy || p.hasMedia} className={tool} aria-label="Library" data-testid="composer-library">
-              <Images className="size-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
-        <button type="button" onClick={mention} disabled={p.publishing} className={tool} aria-label="Mention someone" data-testid="composer-mention">
-          <AtSign className="size-5" aria-hidden="true" />
-        </button>
-        {p.styling && (
-          <button
-            type="button"
-            onClick={() => setStyleOpen((o) => !o)}
-            disabled={p.publishing}
-            aria-pressed={styleOpen}
-            className={clsx(tool, "font-display text-body font-extrabold", styleOpen && "bg-brand-50 text-brand-700")}
-            aria-label="Style your post"
-            data-testid="composer-style"
-          >
-            Aa
+    </div>
+  );
+  const backupNote = p.hasMedia && (
+    <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
+      Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+    </p>
+  );
+  // SP-PRODUCT-007F: with a photo or video (or one being got ready), Create is its full-screen preview.
+  if (pc && (p.hasMedia || p.reading))
+    return (
+      <ReviewLayer
+        p={p}
+        pc={pc}
+        publishWord={publishWord}
+        textField={textField}
+        topicSection={topicSection}
+        backupNote={backupNote}
+        fileInput={fileInput}
+        inset={inset}
+        topicOpen={topicOpen}
+        toggleTopic={() => setTopicOpen((o) => !o)}
+        mention={mention}
+        focusText={() => requestAnimationFrame(() => textRef.current?.focus())}
+      />
+    );
+  const cameraNotice = pc?.notice && (
+    <CameraNotice
+      problem={pc.notice.problem}
+      kind={pc.notice.kind}
+      onRetry={() => pc.openCapture(pc.notice!.kind)}
+      onLibrary={mediaOn ? p.openLibrary : undefined}
+    />
+  );
+  // Quick Picks (founder amendment, Dec 23): Library, Photo and Video, each one tap. Text only while text alone can
+  // post (visual_first off, founder decision B1): it goes to the text box, as Create's Text choice did before.
+  const modes = pc && v8 ? (
+    <V8QuickPicks
+      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera, text: p.textAllowed }}
+      busy={p.busy}
+      testId="create-modes"
+      sub={false}
+      maxSeconds={p.videoMaxSeconds}
+      onPick={(k) => (k === "library" ? p.openLibrary() : k === "text" ? textRef.current?.focus() : pc.openCapture(k))}
+    />
+  ) : pc && (
+    <QuickPickTiles
+      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera, text: p.textAllowed }}
+      busy={p.busy}
+      testId="create-modes"
+      onPick={(k) => (k === "library" ? p.openLibrary() : k === "text" ? textRef.current?.focus() : pc.openCapture(k))}
+    />
+  );
+  return (
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} data-design={v8 ? "v8" : v3 ? "v3" : undefined} data-v8-compose={v8 ? "" : undefined} inert={pc?.capture ? true : undefined}>
+      {v8 ? (
+        <div className="v8c-bar" data-testid="composer-bar">
+          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Back" className="v8c-back">
+            <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+          </LeaveComposer>
+          <h1>New post</h1>
+          <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
+            {publishWord}
           </button>
+        </div>
+      ) : (
+      <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
+        <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel={pc ? "Close" : undefined} className={pc ? "grid size-11 place-items-center rounded-full text-ink-800" : "flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700"}>
+          {pc ? <X className="size-6" aria-hidden="true" /> : "Cancel"}
+        </LeaveComposer>
+        {pc ? (
+          <div className="mr-auto min-w-0 leading-tight">
+            <h1 className="font-display text-title font-extrabold text-ink-900">Create</h1>
+            <p className="text-caption text-ink-600">Start a new post</p>
+          </div>
+        ) : (
+          <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
         )}
+        {/* Founder decision (Dec 17): Post sits at the top right, always in reach without scrolling to the tools. */}
         <button
           type="submit"
           disabled={p.cannotPost}
-          className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 px-5")}
+          className={clsx(buttonClass("primary", "sm"), "h-10 min-w-[68px] rounded-full px-4")}
           data-testid="composer-publish"
         >
-          {p.publishing ? "Publishing…" : p.publishLabel}
+          {publishWord}
         </button>
       </div>
+      )}
+      {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
+      {p.status}
+      {cameraNotice}
+      {modes}
+      {!v8 && <div className="flex items-center gap-2.5" data-composer-section="identity">
+        <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
+        <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
+      </div>}
+      {p.media}
+      {p.reading && <Spinner label="Getting your photo ready…" />}
+      {textField}
+      {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
+      {topicSection}
+      {/* Splitpost v8.1: the post's colour and its story (v8 Create, once the server keeps them). */}
+      {v8 && p.extras && (
+        <>
+          <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} disabled={p.publishing} />
+          <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
+        </>
+      )}
+      {p.styling && styleOpen && (
+        <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
+      )}
+      {backupNote}
+      {fileInput}
+      {/* v8 (design_v3): the same tools as chips under the caption; Post stays at the top, and above the keyboard. */}
+      {v8 ? (
+        <div data-testid="composer-toolbar" data-design="v8">
+          <ul className="v8c-tools m-0 list-none p-0" data-testid="composer-actions">
+            {actions.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={a.onClick}
+                  disabled={a.disabled}
+                  aria-pressed={a.pressed}
+                  aria-label={a.id === "topic" ? (p.topicChosen ? "Interest: change your interest" : "Interest: add an interest") : a.name}
+                  className="v8c-chip"
+                  data-testid={a.testId}
+                >
+                  <a.Icon aria-hidden="true" />
+                  {a.short === "Topic" ? "Interest" : a.short}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {inset > 0 && (
+            <div className="sticky z-50 flex justify-end py-2" style={{ bottom: inset }}>
+              <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
+                {publishWord}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+      <div
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-2 sm:-mx-5 desk:bottom-0"
+        style={inset > 0 ? { bottom: inset } : undefined}
+        data-testid="composer-toolbar"
+      >
+        <div className="flex items-center gap-1">
+        <ul className="flex flex-1 justify-around gap-1 py-2" data-testid="composer-actions">
+          {actions.map((a) => (
+            <li key={a.id}>
+              <button
+                type="button"
+                onClick={a.onClick}
+                disabled={a.disabled}
+                aria-pressed={a.pressed}
+                aria-label={a.name}
+                className="flex min-w-14 flex-col items-center gap-1 rounded-xl px-1 text-caption font-semibold text-ink-700 transition-colors disabled:opacity-50"
+                data-testid={a.testId}
+              >
+                <span
+                  aria-hidden="true"
+                  className={clsx("grid size-11 place-items-center rounded-full", a.pressed ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
+                >
+                  <a.Icon className="size-5" />
+                </span>
+                <span>{a.short}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {/* SP-PRODUCT-007F: with the keyboard up, Publish is here too, so it is in reach without scrolling back up. */}
+        {pc && inset > 0 && (
+          <button
+            type="submit"
+            disabled={p.cannotPost}
+            className={clsx(buttonClass("primary", "sm"), "h-10 shrink-0 rounded-full px-4")}
+            data-testid="composer-publish-keyboard"
+          >
+            {publishWord}
+          </button>
+        )}
+        </div>
+      </div>
+      )}
+      {pc?.capture && (
+        <FullScreenCamera
+          photos={pc.photoCamera}
+          videos={pc.videoCamera}
+          startKind={pc.capture}
+          facing="environment"
+          request={pc.request}
+          name="post"
+          onFile={(file) => pc.captured(file)}
+          onClose={pc.closeCapture}
+          onUnavailable={pc.auto ? pc.unavailable : undefined}
+          onLibrary={
+            mediaOn
+              ? () => {
+                  // The member's own tap: the camera closes first, then the picker opens (never on its own).
+                  flushSync(() => pc.closeCapture());
+                  p.openLibrary();
+                }
+              : undefined
+          }
+        />
+      )}
     </form>
   );
 }
 
+/** SP-PRODUCT-007F: what Porcelain Create adds to the simplified composer (PhotoComposer holds the state). */
+type PorcelainCreate = {
+  /** The full-screen camera, open in this mode; null when it is closed. */
+  capture: CameraKind | null;
+  /** Whether the camera offers photos and videos (live_camera on, and photos or video posts open). */
+  photoCamera: boolean;
+  videoCamera: boolean;
+  request?: Promise<MediaStream>;
+  /** Opens the camera from the member's tap (the permission is asked inside it). */
+  openCapture: (k: CameraKind) => void;
+  closeCapture: () => void;
+  /** The camera's photo or recording: straight to pick(), then the preview. */
+  captured: (file: File) => void;
+  /** A file the member chose from the library: the same pick(). */
+  fromLibrary: (file: File | undefined) => void;
+  source: "camera" | "library";
+  mediaKind: "photo" | "video" | null;
+  /** v8 (design_v3): the chosen photo's preview and the chosen video, for the feed preview. */
+  previewSrc?: string | null;
+  videoFile?: File | null;
+  /** v8.3: the video's size once prepared (the Thumbnail frame's shape; read from the video until then). */
+  videoSize?: { width: number; height: number } | null;
+  /** v8.3: the video's Thumbnail: its picture (null: automatic), and how to change it. Null for a photo. */
+  cover?: { url: string | null; chosen: boolean; set: (jpeg: Blob | null) => void } | null;
+  /** Removes the photo or video (the caption stays). */
+  discard: () => void;
+  /** The camera was opened by the tap on Create itself (not from Create's choices). */
+  auto: boolean;
+  /** Why the camera opened from Create couldn't be used, shown on Create's choices. */
+  notice: { problem: CameraProblem; kind: CameraKind } | null;
+  unavailable: (problem: CameraProblem) => void;
+  clearNotice: () => void;
+};
+
+
+/** The recording or chosen video, playable in the preview before it is published. */
+function ReviewVideo({ file, poster }: { file: File; poster?: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (typeof URL.createObjectURL !== "function") return;
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  if (!url) return null;
+  return (
+    <video
+      src={url}
+      poster={poster ?? undefined}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label="Your video, ready to check before you publish"
+      className="block max-h-[min(44dvh,420px)] w-full rounded-2xl bg-surface-media object-contain"
+      data-testid="review-video"
+    />
+  );
+}
+
+/**
+ * SP-PRODUCT-007F: Create's preview, full screen with the header and navigation hidden: Close, the photo or video, an
+ * optional caption (and the topic, if wanted), then Retake (or Change for a chosen file) and Publish in a bar that
+ * stays above the keyboard. It is the same form: Publish is PhotoComposer's submit, with every check and status.
+ */
+function ReviewLayer({
+  p,
+  pc,
+  publishWord,
+  textField,
+  topicSection,
+  backupNote,
+  fileInput,
+  inset,
+  topicOpen,
+  toggleTopic,
+  mention,
+  focusText,
+}: {
+  p: Parameters<typeof SimpleComposer>[0];
+  pc: PorcelainCreate;
+  publishWord: string;
+  textField: ReactNode;
+  topicSection: ReactNode;
+  backupNote: ReactNode;
+  fileInput: ReactNode;
+  inset: number;
+  topicOpen: boolean;
+  toggleTopic: () => void;
+  mention: () => void;
+  focusText: () => void;
+}) {
+  const layer = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const navigate = useNavigate();
+  const video = pc.mediaKind === "video";
+  const v3 = useDesignV3On();
+  // Close: while it publishes, Create is left (the publish carries on in the members area); otherwise the photo or
+  // video goes and Create is back, with the caption kept.
+  function close() {
+    if (p.publishing) {
+      navigate("/app");
+      return;
+    }
+    if (p.reading) return;
+    pc.discard();
+    focusText();
+  }
+  const keys = useFullScreenLayer(layer, { onEscape: close });
+  // As the keyboard comes up, the caption being written stays in view above it (the bar with Publish is pinned there).
+  useEffect(() => {
+    const a = typeof document !== "undefined" ? document.activeElement : null;
+    if (inset > 0 && a instanceof HTMLTextAreaElement && layer.current?.contains(a)) a.scrollIntoView?.({ block: "nearest" });
+  }, [inset]);
+  const camera = pc.source === "camera" && (video ? pc.videoCamera : pc.photoCamera);
+  function again() {
+    if (camera) {
+      pc.discard();
+      pc.openCapture(video ? "video" : "photo");
+    } else p.openLibrary();
+  }
+  // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
+  const [preview, setPreview] = useState(false);
+  // v8.3: the Thumbnail sheet, for a video.
+  const [coverOpen, setCoverOpen] = useState(false);
+  const cover = video ? pc.cover ?? null : null;
+  if (v3)
+    return createPortal(
+      <div
+        ref={layer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        {...keys}
+        className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
+        style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
+        data-testid="review-layer"
+        data-design="v8"
+      >
+        <form
+          onSubmit={p.submit}
+          noValidate
+          aria-busy={p.publishing || undefined}
+          className="flex min-h-0 flex-1 flex-col"
+          data-testid="post-composer"
+          data-variant="simple"
+          data-layout="review"
+          data-v8-compose=""
+        >
+          <div className="v8c-bar px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-bar">
+            <button
+              type="button"
+              onClick={close}
+              disabled={p.reading}
+              className="v8c-back disabled:opacity-50"
+              aria-label={p.publishing ? "Back, your post keeps publishing" : video ? "Back, remove video" : "Back, remove photo"}
+              data-testid="review-close"
+            >
+              <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+            </button>
+            <h1 id={titleId}>New post</h1>
+            <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
+              {publishWord}
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-1 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
+            {p.status}
+            <div className="v8c-media">
+              {p.media}
+              {!p.reading && (
+                <div className="v8c-mtools">
+                  <button
+                    type="button"
+                    onClick={again}
+                    disabled={p.busy}
+                    aria-label={camera ? (video ? "Retake video" : "Retake photo") : video ? "Change video" : "Change photo"}
+                    title={camera ? "Retake" : "Change"}
+                    className="v8c-mtool"
+                    data-testid="review-retake"
+                  >
+                    {camera ? <RotateCcw aria-hidden="true" /> : <Images aria-hidden="true" />}
+                    <span className="sr-only">{camera ? "Retake" : "Change"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            {p.reading && <Spinner label="Getting your photo ready…" />}
+            {textField}
+            {p.topicPicker && (
+              <>
+                <p className="v8c-label">Interest</p>
+                <div className="v8c-tools">
+                  <button
+                    type="button"
+                    onClick={toggleTopic}
+                    disabled={p.publishing}
+                    aria-expanded={topicOpen}
+                    aria-label={p.topicChosen ? `Interest: ${p.topicLabel ?? "change your interest"}` : "Interest: add an interest"}
+                    className="v8c-chip"
+                    data-on={p.topicChosen ? "" : undefined}
+                    data-testid="composer-topic"
+                  >
+                    <Hash aria-hidden="true" />
+                    {p.topicChosen ? (p.topicLabel ?? "Interest added") : "Add an interest"}
+                  </button>
+                  {p.mentionsOn && (
+                    <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
+                      <AtSign aria-hidden="true" />
+                      Mention
+                    </button>
+                  )}
+                </div>
+                {topicOpen && (
+                  <div className="space-y-2" data-testid="composer-topic-panel">
+                    {p.topicPicker}
+                  </div>
+                )}
+              </>
+            )}
+            {!p.topicPicker && p.mentionsOn && (
+              <div className="v8c-tools">
+                <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
+                  <AtSign aria-hidden="true" />
+                  Mention
+                </button>
+              </div>
+            )}
+            {p.extras && (
+              <>
+                <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} photoSrc={pc.previewSrc ?? null} disabled={p.publishing} />
+                <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
+              </>
+            )}
+            <div className="v8c-list">
+              {cover && pc.videoFile && (
+                <button type="button" onClick={() => setCoverOpen(true)} disabled={p.publishing} className="v8c-row" data-testid="cover-open" aria-haspopup="dialog">
+                  <span className="v8c-row-ic" aria-hidden="true" data-cover={cover.url ? "" : undefined}>
+                    {cover.url ? <img src={cover.url} alt="" /> : <ImageIcon className="size-5" />}
+                  </span>
+                  <span className="v8c-row-tx">
+                    <b>Thumbnail</b>
+                    <span>{cover.chosen ? "Your chosen cover" : "Choose a cover from your video or a photo"}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+              <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
+                <span className="v8c-row-ic" aria-hidden="true">
+                  <Eye className="size-5" />
+                </span>
+                <span className="v8c-row-tx">
+                  <b>Preview</b>
+                  <span>See it as it will look in the feed</span>
+                </span>
+                <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+            {backupNote}
+            {fileInput}
+          </div>
+          {inset > 0 && (
+            <div className="flex justify-end border-t border-hairline bg-card px-3 py-2" data-testid="composer-toolbar">
+              <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
+                {publishWord}
+              </button>
+            </div>
+          )}
+          <V8ComposePreview
+            open={preview}
+            onEdit={() => setPreview(false)}
+            profile={p.profile}
+            caption={p.text}
+            topicLabel={p.topicChosen ? p.topicLabel : null}
+            photoSrc={pc.previewSrc ?? null}
+            videoFile={pc.videoFile ?? null}
+            postWord={publishWord}
+            cannotPost={p.cannotPost}
+            postSkin={p.extras?.skin ?? null}
+            coverSrc={cover?.url ?? null}
+          />
+          {cover && pc.videoFile && (
+            <CoverPicker
+              open={coverOpen}
+              onClose={() => setCoverOpen(false)}
+              video={pc.videoFile}
+              width={pc.videoSize?.width ?? null}
+              height={pc.videoSize?.height ?? null}
+              custom={cover.chosen}
+              onChoose={(jpeg) => cover.set(jpeg)}
+              onAutomatic={() => cover.set(null)}
+            />
+          )}
+        </form>
+      </div>,
+      document.body,
+    );
+  return createPortal(
+    <div
+      ref={layer}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      {...keys}
+      className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
+      style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
+      data-testid="review-layer"
+      data-design={v3 ? "v3" : undefined}
+    >
+    <form
+      onSubmit={p.submit}
+      noValidate
+      aria-busy={p.publishing || undefined}
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="post-composer"
+      data-variant="simple"
+      data-layout="review"
+    >
+      <div className="flex items-center gap-2 border-b border-hairline px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-bar">
+        <button
+          type="button"
+          onClick={close}
+          disabled={p.reading}
+          className="grid size-11 shrink-0 place-items-center rounded-full text-ink-800 disabled:opacity-50"
+          aria-label={p.publishing ? "Close, your post keeps publishing" : video ? "Remove video" : "Remove photo"}
+          data-testid="review-close"
+        >
+          <X className="size-6" aria-hidden="true" />
+        </button>
+        <div className="min-w-0 leading-tight">
+          <h1 id={titleId} className="font-display text-title font-extrabold text-ink-900">
+            Review
+          </h1>
+          <p className="text-caption text-ink-600">Add a caption and publish</p>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
+        {p.media}
+        {p.reading && <Spinner label="Getting your photo ready…" />}
+        {textField}
+        {topicSection}
+        {backupNote}
+        {fileInput}
+      </div>
+      <div className="grid gap-2 border-t border-hairline bg-card px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-toolbar">
+        {p.status}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={again}
+            disabled={p.busy}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-body font-semibold text-ink-800 disabled:opacity-50"
+            data-testid="review-retake"
+          >
+            {camera ? <RotateCcw className="size-5" aria-hidden="true" /> : <Images className="size-5" aria-hidden="true" />}
+            {camera ? "Retake" : "Change"}
+          </button>
+          {p.topicPicker && (
+            <button
+              type="button"
+              onClick={toggleTopic}
+              disabled={p.publishing}
+              aria-pressed={topicOpen}
+              aria-label={p.topicChosen ? "Topic: change your topic" : "Topic: add a topic"}
+              className={clsx("grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-50", topicOpen ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
+              data-testid="composer-topic"
+            >
+              <Hash className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          {p.mentionsOn && (
+            <button
+              type="button"
+              onClick={mention}
+              disabled={p.publishing}
+              aria-label="Mention someone"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 disabled:opacity-50"
+              data-testid="composer-mention"
+            >
+              <AtSign className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={p.cannotPost}
+            className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 min-w-[96px] shrink-0 rounded-full px-5")}
+            data-testid="composer-publish"
+          >
+            {publishWord}
+          </button>
+        </div>
+      </div>
+    </form>
+    </div>,
+    document.body,
+  );
+}
+
+function keyboardInsetNow(): number {
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
+  return vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+}
+
 /** How far the on-screen keyboard covers the page (0 without one, or where the browser can't tell). */
-function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
+export function useKeyboardInset(): number {
+  // Read on the first render too, so a layer opened while the keyboard is already up is sized for it at once
+  // instead of drawing one frame at full height first.
+  const [inset, setInset] = useState(() => keyboardInsetNow());
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     if (!vv) return;
-    const read = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    const read = () => setInset(keyboardInsetNow());
     vv.addEventListener("resize", read);
     vv.addEventListener("scroll", read);
     read();
@@ -1277,12 +2047,15 @@ function PublishingStatus({ snap, onRetry, canRetry }: { snap: PublishSnapshot; 
     );
   }
   return (
-    <div className="space-y-2 rounded-2xl bg-brand-50 p-3 motion-safe:animate-fade" data-testid="publishing-status" data-phase={snap.phase}>
-      <p role="status" className="text-sm font-semibold text-ink-900">
-        {copy.title}
-      </p>
-      <ProgressLine value={snap.progress} label={copy.title} />
-      {copy.detail && <p className="text-meta leading-snug text-ink-600">{copy.detail}</p>}
+    <div className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 motion-safe:animate-fade" data-testid="publishing-status" data-phase={snap.phase}>
+      {/* Founder decision (Dec 17): the Splitpost badge fills its ring as the post uploads. */}
+      <UploadBadge value={snap.progress} label={copy.title} size={48} />
+      <div className="min-w-0 space-y-1">
+        <p role="status" className="text-sm font-semibold text-ink-900">
+          {copy.title}
+        </p>
+        {copy.detail && <p className="text-meta leading-snug text-ink-600">{copy.detail}</p>}
+      </div>
     </div>
   );
 }
@@ -1318,7 +2091,14 @@ function VideoDraft({
         {still && (
           <video src={`${still}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
         )}
-        <Clapperboard className="relative h-4 w-4" aria-hidden="true" />
+        {!quiet && busy ? (
+          <>
+            <span className="absolute inset-0 bg-ink-900/45" aria-hidden="true" />
+            <UploadBadge value={state.progress} label="Getting your video ready" size={48} tone="dark" className="relative" />
+          </>
+        ) : (
+          <Clapperboard className="relative h-4 w-4" aria-hidden="true" />
+        )}
       </span>
       <div className="min-w-0 flex-1 space-y-2">
         <p className="min-w-0 truncate text-sm font-semibold text-ink-900">{task.file.name || "Your video"}</p>
@@ -1327,7 +2107,6 @@ function VideoDraft({
             <p role="status" className="text-sm text-ink-700">
               {videoDraftCopy(state)}
             </p>
-            <ProgressLine value={state.progress} label="Getting your video ready" />
             <p className="text-meta text-ink-600">You can keep writing while it gets ready.</p>
           </>
         )}

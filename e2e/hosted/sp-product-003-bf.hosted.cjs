@@ -55,6 +55,7 @@ const CHECKS = {
   E1: 'The bell (Package E): a count on the bell for Grace\'s new comment; Notifications lists it, with who and what; opening Notifications clears the count',
   D1: 'Threaded replies (Package D): from the notification to the conversation, which says what is new; Reply under Grace\'s comment answers her in the thread and names her',
   E2: 'Activity history (Package E): Conversations lists the member\'s conversation; My Activity lists the member\'s own take and reply',
+  TC1: 'Top comments (founder request, Dec 24): under a post with comments in a feed (Home, or the member\'s own profile), up to two of its comments with their authors and "View all N comments", which opens the comments view; a skip while design_v3 is off (no top comments then)',
   F1: 'The pilot view (Package F): My Split links to it; points, progress to 2,500, the checklist and milestones; says it is a simulation; milestones are not worth points; no money value',
 }
 // Screenshots, by check, in steps/ as <viewport>-<name>.png.
@@ -63,6 +64,7 @@ const STEPS = {
   E1: ['bell-count', 'notifications', 'bell-cleared'],
   D1: ['conversation-open', 'reply-threaded'],
   E2: ['activity-conversations', 'my-activity'],
+  TC1: ['top-comments'],
   F1: ['split-pilot-entry', 'pilot-top', 'pilot-milestones'],
 }
 const BF_SWITCHES = ['reactions', 'conversations', 'activity_centre', 'pilot_split']
@@ -123,7 +125,8 @@ async function check(n, vp, page, fn) {
   const notes = []
   try {
     const ok = await fn(notes)
-    record(n, vp, ok ? 'pass' : 'fail', notes.join('; '))
+    if (Array.isArray(ok) && ok[0] === 'skip') record(n, vp, 'skip', ok[1])
+    else record(n, vp, ok ? 'pass' : 'fail', notes.join('; '))
   } catch (e) {
     if (page) await page.screenshot({ path: path.join(STEP_DIR, `${vp}-${n.toLowerCase()}-error.png`), fullPage: false }).catch(() => {})
     record(n, vp, 'fail', [...notes, String(e && e.message ? e.message : e).split('\n')[0]].join('; '))
@@ -212,6 +215,12 @@ async function openHome(page) {
   await page.evaluate(() => window.scrollTo(0, 0))
 }
 // ---------------------------------------------------------------------------
+// SP-PRODUCT-007H: with design_v2 on (the Signature/Porcelain header, no separate Conversations icon) the one bell also
+// counts unread conversations, which reading them clears; opening Activity clears only the notifications. Read from the
+// app's own switches in ready().
+let mergedBell = false
+// Top comments are part of the premium redesign (design_v3): with it off the feed has none (TC1 is a skip).
+let designV3 = false
 // Ready: what the app itself reads, once signed in. The four member switches of Packages C to F on.
 async function ready(page) {
   await page.goto('about:blank')
@@ -221,12 +230,19 @@ async function ready(page) {
   await page.goto(appUrl('/app/split'))
   const f = await features
   const off = f ? BF_SWITCHES.filter((k) => f[k] !== true) : BF_SWITCHES
+  mergedBell = !!f && f.design_v2 === true
+  designV3 = !!f && f.design_v3 === true
+  videosOpen = !!f && f.video_posts === true
   const problems = []
   if (!f) problems.push('the app did not read its switches (app_features)')
   else if (off.length) problems.push(`switches off: ${off.join(', ')}`)
   return problems
 }
 const visible = (loc, ms = TIMEOUT) => loc.first().waitFor({ timeout: ms }).then(() => true, () => false)
+// Founder decision (Dec 27, "limit reactions to video"): a take is a video, so React to this is offered only while video
+// posts are open, and the take carries a small H.264 clip (the local journeys' fixture), never words alone.
+let videosOpen = false
+const TAKE_VIDEO = path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4')
 const MONEY = /(?:CA|US)?\$\s?\d|\d+\s?(?:¢|cents?\b)|per 1,?000|dollars?/gi
 
 async function member(browser, vp) {
@@ -238,16 +254,18 @@ async function member(browser, vp) {
     record('ready', vp, problems.length ? 'fail' : 'pass', problems.length ? problems.join('; ') : `${BF_SWITCHES.join(', ')} on, as the app reads them`)
     if (problems.length) return false
 
-    // C1: a take on Grace's post, from the repost button on Home.
+    // C1: a take on Grace's post, from React to this on Home (its own button beneath the action row since Dec 17).
     await check('C1', vp, page, async (notes) => {
       await openHome(page)
       const post = page.locator(`[data-testid="home-feed"] article[data-testid="post"][aria-label="Post by ${CREATOR.name}"]`).first()
       await post.scrollIntoViewIfNeeded()
-      await post.getByTestId('repost-action').click()
-      const menu = post.getByTestId('repost-menu')
-      const offered = await visible(menu.getByTestId('repost-menu-take'))
+      const offered = await visible(post.getByTestId('add-take'))
       await step(page, vp, 'take-menu')
-      await menu.getByTestId('repost-menu-take').click()
+      if (!offered && !videosOpen) {
+        notes.push('video_posts is off on staging: React to this is offered only while video posts are open (reactions are videos since Dec 27), so no take can be made')
+        return false
+      }
+      await post.getByTestId('add-take').click()
       await page.waitForURL(/\/app\/new\?take=/)
       const original = page.getByTestId('take-original')
       const shown = await visible(original)
@@ -255,7 +273,12 @@ async function member(browser, vp) {
       await step(page, vp, 'take-composer')
       const text = `My take for the staging acceptance ${vp} ${RUN} (test data, removed after each run)`
       await page.locator('[data-composer-section="text"] textarea').fill(text)
-      await page.getByTestId('composer-bar').getByRole('button', { name: /^(Publish|Post)$/ }).click()
+      // A take is a video: the caption alone never shares; with the clip attached it does.
+      const wordsAlone = await page.getByTestId('composer-needs-media').first().isVisible().catch(() => false)
+      await page.getByTestId('media-input').first().setInputFiles(TAKE_VIDEO)
+      await page.getByTestId('composer-needs-media').first().waitFor({ state: 'detached', timeout: TIMEOUT * 3 })
+      notes.push(`video posts open ${videosOpen}; the caption alone waits for a video ${wordsAlone}`)
+      await page.getByTestId('composer-bar').getByRole('button', { name: /^(Publish|Post|Share reaction)$/ }).click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await page.getByRole('button', { name: 'View post' }).click()
       await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
@@ -266,7 +289,7 @@ async function member(browser, vp) {
       const attribution = embedded ? flat(await take.getByTestId('reaction-attribution').first().innerText().catch(() => '')) : ''
       await step(page, vp, 'take-published')
       notes.push(`Add your take offered ${offered}; the composer shows the original ${shown}, credited to Grace ${credited}; the published take embeds the original ${embedded}, attribution "${attribution.slice(0, 80)}"`)
-      return offered && shown && credited && embedded && attribution.includes(CREATOR.name)
+      return offered && shown && credited && wordsAlone && embedded && attribution.includes(CREATOR.name)
     })
 
     // E1: the bell for Grace's comment, Notifications, then the count cleared.
@@ -286,11 +309,19 @@ async function member(browser, vp) {
       const listed = await visible(item)
       const words = listed ? flat(await item.innerText()) : ''
       await step(page, vp, 'notifications')
+      // 007H: with the one bell (design_v2), Grace's comment also stays unread in its conversation until it is read, so
+      // the conversation is opened (marking it read) before the count must be gone; otherwise as before.
+      let read = 'not needed (separate Conversations icon)'
+      if (mergedBell && listed) {
+        await item.getByRole('link').last().click()
+        await page.waitForURL(/\/app\/post\//)
+        read = String(await visible(page.getByTestId('conversation')))
+      }
       await openHome(page)
       await sleep(1500)
       const cleared = !(await page.getByTestId('activity-badge').first().isVisible().catch(() => false))
       await step(page, vp, 'bell-cleared')
-      notes.push(`bell count "${count}"; Grace's comment listed ${listed} ("${words.slice(0, 90)}"); after opening, the count is gone ${cleared}`)
+      notes.push(`bell count "${count}"; Grace's comment listed ${listed} ("${words.slice(0, 90)}"); one bell ${mergedBell}, its conversation read ${read}; after opening, the count is gone ${cleared}`)
       return counted && Number(count.replace(/\D/g, '')) >= 1 && listed && cleared
     })
 
@@ -337,6 +368,41 @@ async function member(browser, vp) {
       await step(page, vp, 'my-activity')
       notes.push(`a conversation listed ${listed}; My Activity kinds: ${[...new Set(kinds)].join(', ') || 'none'}`)
       return listed && kinds.includes('take') && kinds.includes('comment')
+    })
+
+    // TC1: top comments under a post with comments (the member's own post has Grace's comment and the reply above).
+    // Looked for on Home first, then on the member's own profile; nothing is written.
+    await check('TC1', vp, page, async (notes) => {
+      if (!designV3) return ['skip', 'design_v3 is off on Staging: no top comments under feed cards (the app as before)']
+      const withComments = 'article[data-testid="post"]:has([data-testid="top-comments"])'
+      await openHome(page)
+      let where = 'Home'
+      let card = page.locator(`[data-testid="home-feed"] ${withComments}`).first()
+      if (!(await visible(card, TIMEOUT / 2))) {
+        where = 'the member\'s profile'
+        await page.goto(appUrl('/app/profile'))
+        card = page.locator(`[data-testid="profile-posts"] ${withComments}`).first()
+        if (!(await visible(card))) {
+          notes.push('no post with comments showed top comments on Home or on the member\'s profile (the member\'s own post has Grace\'s comment)')
+          return false
+        }
+      }
+      await card.scrollIntoViewIfNeeded()
+      const box = card.getByTestId('top-comments')
+      await visible(box.getByTestId('top-comment'))
+      const items = (await box.getByTestId('top-comment').allInnerTexts()).map(flat)
+      const all = box.getByTestId('top-comments-view-all')
+      const label = flat(await all.innerText())
+      const ab = await all.boundingBox()
+      const count = flat(await card.getByTestId('comment-toggle').innerText().catch(() => ''))
+      await step(page, vp, 'top-comments')
+      await all.click()
+      const opened = await visible(card.getByTestId('inline-comments').or(page.getByRole('dialog').getByTestId('conversation')))
+      const hidden = (await box.count()) === 0
+      notes.push(`on ${where}: ${items.length} top comment(s) ${JSON.stringify(items.map((t) => t.slice(0, 60)))}; link "${label}" (${ab ? `${Math.round(ab.height)}px high` : 'no box'}), the post's count "${count}"; View all opens the comments view ${opened}, the preview gives way ${hidden}`)
+      const n = Number((count.match(/\d[\d,]*/) || ['0'])[0].replace(/,/g, ''))
+      const wantLabel = n === 1 ? 'View 1 comment' : `View all ${n} comments`
+      return items.length >= 1 && items.length <= 2 && label === wantLabel && !!ab && ab.height >= 43.5 && opened && hidden
     })
 
     // F1: the pilot view.

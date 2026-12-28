@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { MentionSuggestion } from './api'
 import { useAppApi } from './AppApiContext'
 import { PictureAvatar } from './avatars'
@@ -69,4 +69,40 @@ export function MentionSuggestions({ query, onChoose }: { query: string; onChoos
       ))}
     </ul>
   )
+}
+
+/**
+ * SP-PRODUCT-005 B3: the same @ suggestions for any plain text box whose words become a post's text (editing a
+ * published post or reaction, a reaction's caption, a written reaction). The box passes its ref, reports where the
+ * cursor is (track, from onChange and onSelect), and shows `suggestions` under itself. Choosing a member puts @username
+ * in place and keeps the cursor after it. The server decides who is recorded (and alerted) when the text is saved.
+ */
+export function useMentionField(
+  value: string,
+  setValue: (next: string) => void,
+  enabled: boolean,
+): {
+  ref: RefObject<HTMLTextAreaElement | null>
+  track: (el: HTMLTextAreaElement) => void
+  suggestions: ReactNode
+} {
+  const ref = useRef<HTMLTextAreaElement | null>(null)
+  const [caret, setCaret] = useState<number | null>(null)
+  const end = Math.min(caret ?? value.length, value.length)
+  const query = enabled ? activeMention(value, end) : null
+  function choose(username: string) {
+    const next = insertMention(value, end, username)
+    if (!next) return
+    setValue(next.text)
+    setCaret(next.caret)
+    requestAnimationFrame(() => {
+      ref.current?.focus()
+      ref.current?.setSelectionRange?.(next.caret, next.caret)
+    })
+  }
+  return {
+    ref,
+    track: (el) => setCaret(el.selectionStart ?? null),
+    suggestions: query !== null ? <MentionSuggestions query={query} onChoose={choose} /> : null,
+  }
 }

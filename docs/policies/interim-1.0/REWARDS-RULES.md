@@ -1,8 +1,8 @@
-> **Interim Early Access Policy v1.4. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.5. Not reviewed by legal counsel.**
 
 # Splitpost Rewards Rules (Connection Points, simulated rewards and qualification)
 
-Version: 1.4-interim | Effective date: December 8, 2026 | Operator: 1000859123 ONTARIO INC.
+Version: 1.5-interim | Effective date: December 17, 2026 | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
@@ -14,15 +14,14 @@ Version: 1.4-interim | Effective date: December 8, 2026 | Operator: 1000859123 O
 * Nobody pays to join, refer, or earn points.
 * **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. They don't carry over automatically into any balance that can be redeemed at launch. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
 
-## What changed in version 1.4
+## What changed in version 1.5
 
-* **Sample creators:** points you earn by reading the posts of Splitpost's sample creators are ordinary points, under the same rules as any creator's posts (section 2).
-* **Sample creators' simulated earnings:** sample creators are run by Splitpost and may show simulated creator earnings like any creator (section 9).
-* **Splitpost's own test activity** is kept separate from members' simulated settlements and never changes your share (section 9).
-* **Early access balances:** points and earnings during early access are simulated, have no monetary value and cannot be redeemed, and they don't carry over automatically into a redeemable balance at launch (Read this first, section 11).
-* **Nothing else changes.** Point values, Boost, referrals, slots, the cooldown, qualified views, limits and calculations are as in version 1.3. Points you already have stay exactly as they are.
+* **Your Clique holds up to 25 creators.** You can follow as many creators as you like. Your Clique is a more personal selection of up to 25 creators. When your Clique is full, you can replace a creator while continuing to follow them (section 4).
+* **If you already have more than 25 creators in your Clique,** you keep every one of them. You can add someone new once you have fewer than 25, and you can replace one creator with another at any time (section 4).
+* **How the 14 day cooldown works when you remove or replace someone** is now explained step by step (section 4). The cooldown itself hasn't changed.
+* **Nothing else changes.** Point values, Boost, referrals, earning slots, the cooldown, qualified views, limits and calculations are as in version 1.4. Points you already have stay exactly as they are.
 
-The changes of versions 1.2 and 1.3 (December 5, 2026), which moved earning to new posts from your Clique and made qualified views need real attention, are kept in the archived texts.
+The changes of versions 1.2, 1.3 and 1.4 are kept in the archived texts.
 
 ## 1. Connection Points
 
@@ -59,10 +58,15 @@ Boost recognizes members who keep coming back to a creator, measured against tha
 * **Quiet weeks are fair.** A week in which the creator posts nothing doesn't count against you. Up to 2 weeks in any 12 in which you don't use Splitpost at all are paused too.
 * **Missed weeks.** The first 2 missed weeks within any 6 cost nothing. A further miss in that window lowers your progress with that creator by 2 credited weeks. It never resets to zero in one step.
 
-## 4. Earning slots and the replacement cooldown
+## 4. Your Clique, earning slots and the replacement cooldown
 
-* Up to **25 creators** in your Clique earn at a time: the first 25 you added and still have.
-* If you remove a creator, that earning slot cools down for **14 days** (a provisional value that may change, going forward only) before another creator can use it. You can still add anyone to your Clique; they start earning when a slot is free.
+* **Your Clique.** You can follow as many creators as you like. Your Clique is a more personal selection of up to 25 creators. When your Clique is full, you can replace a creator while continuing to follow them.
+* **If you had more than 25 before this limit,** you keep all of them. You can't add new creators until you have fewer than 25, but you can replace one creator with another at any time.
+* **Earning slots.** Up to **25 creators** in your Clique earn at a time: the first 25 you added and still have. Being in your Clique doesn't by itself guarantee points; section 2 says which posts earn.
+* **When a creator leaves your Clique** (you remove them, replace them or unfollow them), their posts stop earning straight away, and one of your earning slots cools down for **14 days** (a provisional value that may change, going forward only).
+* **Who waits while a slot cools.** Your most recently added creators wait first. A creator waits only when the creators in your Clique plus your cooling slots come to more than 25. For example, if your Clique is full and you replace one creator, the creator you add may wait up to 14 days before their posts earn. If you remove a creator and don't add anyone, nobody waits.
+* **If your Clique is above 25,** removing or replacing any creator still cools one earning slot for 14 days, so for that time your 25th earning creator may stop earning, even if the creator you removed wasn't one of your earning 25.
+* **Adding a creator, or adding one back.** Only posts they publish after they join your Clique can earn (section 2). A creator you add back starts again as a new addition.
 * **Safety removals cost no slot.** No cooldown applies when the creator blocked you or was suspended, or when you removed a creator and blocked them, for as long as the block stays in place. If you unblock them, the slot cools from the day you removed them, and blocking the same creator again doesn't reset that. Removing a creator you reported within 24 hours (without blocking) is exempt up to 3 times in 30 days. Blocking and reporting are never limited.
 
 ## 5. Qualified views

@@ -16,7 +16,7 @@ Authorization to build and test SP-UX-002 v1.3 streams S1 to S7 ([05-IMPLEMENTAT
 * Any Production deployment, Production database migration or Production configuration change. The groundwork deployment and Releases 1 to 4 each need their own approval.
 * Merging to `main` in a way that changes staging or Production. Merges happen under each release's approval.
 * Turning any feature switch on anywhere but local and CI.
-* Publishing Rewards Rules 1.5-interim or Privacy Notice 1.4-interim, or member re-acceptance.
+* Publishing Rewards Rules 1.6-interim or Privacy Notice 1.5-interim, or member re-acceptance.
 * Activating economic rules (recognition points, Champions).
 * Any spending, new service or infrastructure.
 * Any change to Gate 4, scheduled publishing, registration, sample creator content, reward operations or the pilot launch.

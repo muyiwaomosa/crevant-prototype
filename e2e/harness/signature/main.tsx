@@ -8,6 +8,10 @@
 // checked with axe. Sample people, posts and numbers only; nothing is sent
 // anywhere. /sign-in is signed out; every /app address is signed in.
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './harness.css'
@@ -24,6 +28,9 @@ import { RegisterPage } from '../../../src/public/auth/RegisterPage'
 import type { AppApi, AudienceInsights, BoostOverview, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
 import { wpfOverrides } from './wpf'
 import { insightsOverrides } from './insights'
+import { sp005uiOverrides } from './sp005ui'
+import { premiumOverrides } from './premium'
+import { v8ProfileOverrides } from './v8profile'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -417,6 +424,82 @@ if (SP === 'reposts') {
   }
 }
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
+// SP-PRODUCT-005 UI corrections: the reaction card, its picture in picture and My Split's three examples (sp005ui.ts).
+if (SP === 'sp005ui') Object.assign(known, sp005uiOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, ago }))
+// Premium redesign PR A (?sp=premium, design_v3; &v3=0 for the same Home with it off): premium.ts.
+if (SP === 'premium') Object.assign(known, premiumOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, noor: NOOR, theo: THEO, hana: HANA, ago, photos: PHOTOS, relationships, relationship, progress }))
+// v8 Profile + Create (bucket profile-create): Noor's profile, your own profile's tabs, covers and Member since.
+if (SP === 'premium') Object.assign(known, v8ProfileOverrides({ me: ME, noor: NOOR, priya: PRIYA, hana: HANA, marcus: MARCUS, ago, photos: PHOTOS, base: { ...known } }))
+// &vid=1: video posts play a clip (the preview script serves /__preview/clip.webm) with video_autoplay on, to photograph
+// a video autoplaying muted (its sound button and progress line). Sample clip only; nothing is sent anywhere.
+if (new URLSearchParams(window.location.search).get('vid') === '1') {
+  const features = known.features!
+  Object.assign(known, {
+    videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: '/__preview/clip.webm', poster: null }])),
+    features: async () => ({ ...(await features()), videoPosts: true, videoPlayback: true, videoAutoplay: true }),
+  })
+  // The first post on Home is a video here.
+  const homeFeed = known.homeFeed!
+  Object.assign(known, {
+    homeFeed: async (...args: Parameters<AppApi['homeFeed']>) => {
+      const list = (await homeFeed(...args)) as Post[]
+      return list.map((p, i) => (i === 0 ? { ...p, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster: false } } : p))
+    },
+  })
+}
+// SP-PRODUCT-006A (?sp=signature): the Signature look (design_v2) on the ordinary Home, with the Activity bell; add
+// &paused=1 for paused points. Sample people and points only.
+if (SP === 'signature') {
+  const features = known.features
+  const q = new URLSearchParams(window.location.search)
+  Object.assign(known, {
+    features: async () => ({ ...(await features!()), designV2: true, activityCentre: true, activityCentreAvailable: true, rewards: q.get('paused') !== '1' }),
+    activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
+  })
+}
+// SP-PRODUCT-007 (?sp=porcelain): Porcelain Discover (Posts, Topics, Creators tabs) and the one profile layout, with
+// design_v2, ux13_discover and profile_reactions on. Sample people, topics and posts only.
+if (SP === 'porcelain') {
+  const features = known.features
+  const people = [PRIYA, LENA, MARCUS, JORDAN, NOOR, THEO]
+  const bios: Record<string, string> = {
+    [PRIYA.id]: 'Street photographer in Toronto. Hidden coastlines and the stories behind each shot.',
+    [LENA.id]: 'Bakes bread at dawn, writes about it by noon.',
+    [MARCUS.id]: 'Choir director. Rehearsal notes and Sunday recordings.',
+    [NOOR.id]: 'Long-distance runner and trail mapper.',
+  }
+  const card = (p: typeof PRIYA, i: number) => ({
+    ...p,
+    statement: bios[p.id] ?? null,
+    statementSource: bios[p.id] ? ('bio' as const) : null,
+    postingTopics: [[{ id: 'top.photo', label: 'Photography', legacySlug: null }], [{ id: 'top.bread', label: 'Baking', legacySlug: null }], [], [{ id: 'top.run', label: 'Running', legacySlug: null }]][i % 4],
+    reason: 'new_to_explore' as const,
+    followedByMe: i === 1,
+    inMyClique: false,
+    isNewCreator: i % 3 === 2,
+  })
+  const interest = (id: string, label: string, n: number) => ({ id, label, sensitivity: 'standard' as const, synonyms: [], description: null, legacySlug: null, topics: Array.from({ length: n }, (_, k) => ({ id: `${id}.${k}`, label: `${label} ${k + 1}`, sensitivity: 'standard' as const, synonyms: [] })) })
+  const q = new URLSearchParams(window.location.search)
+  Object.assign(known, {
+    features: async () => ({ ...(await features!()), designV2: true, ux13Discover: true, profileReactions: true, profileReposts: true, activityCentre: true, activityCentreAvailable: true }),
+    activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
+    memberPostsOfKind: async (mid: string, kind: string, before?: unknown) =>
+      before ? [] : kind === 'reactions' ? [] : mid === ME.id ? myPosts : feedPosts.filter((p) => p.author.id === mid),
+    memberPostCounts: async () => ({ originals: 284, reactions: 12, reposts: 3 }),
+    memberDetails: async (mid: string) => ({ identity: null, bio: mid === ME.id ? 'Lagos-born, London-based food writer. Weeknight recipes, market finds and the occasional supper club.' : (bios[mid] ?? null), followReason: null, topics: [] }),
+    memberWebsite: async (mid: string) => (q.get('nolink') ? null : mid === ME.id ? 'https://example.com/ada' : 'https://example.com/priya'),
+    savedPosts: async () => feedPosts.slice(0, 4),
+    ux13Topics: {
+      topicCatalog: async () => ({ available: true, interests: [interest('int.food', 'Food & cooking', 6), interest('int.sports', 'Sports', 9), interest('int.music', 'Music', 7), interest('int.travel', 'Travel', 4), interest('int.books', 'Books & writing', 5), interest('int.faith', 'Faith', 3)] }),
+      myInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+      setMyInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+      topicPosts: async () => [],
+      popularPosts: async () => feedPosts.slice(0, 12),
+      searchAll: async () => ({ creators: people.slice(0, 3).map((p) => ({ ...p, followedByMe: false, inMyClique: false })), topics: [], posts: feedPosts.slice(0, 4) }),
+      discoverCreators: async () => people.map(card),
+    },
+  })
+}
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi

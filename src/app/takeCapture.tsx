@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { Camera, Video } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { ReactionOriginal } from './api'
-import { LiveCamera, type CameraKind } from './liveCamera'
+import { LiveCamera, requestCamera, type CameraKind } from './liveCamera'
 
 export { recordingType } from './liveCamera'
 
@@ -35,6 +35,12 @@ export function TakeCapture({
   videoLabel?: string
 }) {
   const [open, setOpen] = useState<CameraKind | null>(null)
+  const [request, setRequest] = useState<Promise<MediaStream> | undefined>(undefined)
+  // The permission request goes out in the tap itself, so the browser shows its own prompt straight away.
+  const capture = (k: CameraKind) => {
+    setRequest(requestCamera(k, 'user'))
+    setOpen(k)
+  }
   if (!photos && !videos) return null
   if (open)
     return (
@@ -47,8 +53,12 @@ export function TakeCapture({
           original={original}
           showOriginal={showOriginal}
           onFile={onFile}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null)
+            setRequest(undefined)
+          }}
           name="take"
+          request={request}
         />
       </div>
     )
@@ -56,12 +66,12 @@ export function TakeCapture({
     <div className="grid gap-2" data-testid="take-capture">
       <div className="flex flex-wrap gap-2">
         {photos && (
-          <button type="button" disabled={disabled} onClick={() => setOpen('photo')} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="capture-open-photo">
+          <button type="button" disabled={disabled} onClick={() => capture('photo')} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="capture-open-photo">
             <Camera className="size-4" aria-hidden="true" /> Record photo
           </button>
         )}
         {videos && (
-          <button type="button" disabled={disabled} onClick={() => setOpen('video')} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="capture-open-video">
+          <button type="button" disabled={disabled} onClick={() => capture('video')} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="capture-open-video">
             <Video className="size-4" aria-hidden="true" /> {videoLabel}
           </button>
         )}

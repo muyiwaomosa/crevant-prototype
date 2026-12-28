@@ -7,6 +7,9 @@ import { useAppApi } from './AppApiContext'
 import { useConnection } from './connection'
 import { cardFeedback, toastFeedback } from './loyaltyCopy'
 import { useSay } from './recognition'
+import { useFeaturesState } from './onboarding'
+import { awardFeedback } from './guideCopy'
+import { WhyNoPoints } from './guideV2'
 import { ReadingTrackerProvider, useReadingTracker } from './ReadingTracker'
 
 /**
@@ -42,17 +45,19 @@ export function LoyaltyReadingProvider({ children }: { children: ReactNode }) {
     }
   }, [api])
   const award = ctx?.loyaltyAward
+  // SP-PRODUCT-005E (guide_v2): one award wording on the toast and the card. Off: the toast as before.
+  const guide = useFeaturesState()?.guideV2 === true
   const onState = useCallback(
     (postId: string, state: ReadingState) => {
       if (!award || !state.qualified || asked.current.has(postId)) return
       asked.current.add(postId)
       // Fresh when this visit's session is the one that qualified (not a read finished elsewhere).
       void award(postId, { fresh: state.status === 'qualified' }).then((a) => {
-        const t = a ? toastFeedback(a, names.current.get(postId)) : null
+        const t = a ? (guide ? awardFeedback(a, names.current.get(postId)) : toastFeedback(a, names.current.get(postId))) : null
         if (t) say(t.title, t.detail)
       })
     },
-    [award, say],
+    [award, guide, say],
   )
   const register = useCallback((postId: string, creator: string) => {
     names.current.set(postId, creator)
@@ -82,25 +87,39 @@ export function usePostReading(post: Post, page: boolean) {
   )
 }
 
-/** The card's quiet line once the server answered (09a, 09c, 09d, "why no points"). Nothing before or without an answer. */
-export function LoyaltyCardLine({ post }: { post: Post }) {
+/**
+ * The card's quiet line once the server answered (09a, 09c, 09d, "why no points"). Nothing before or without an answer.
+ * SP-PRODUCT-007B-C (Porcelain, `subtle`): below the action row as a plain line (no filled ground), the same words and
+ * states; the tone still shows in its colour and icon.
+ */
+export function LoyaltyCardLine({ post, subtle = false }: { post: Post; subtle?: boolean }) {
   const ctx = useConnection()
+  const guide = useFeaturesState()?.guideV2 === true
   const a = ctx?.loyaltyAwards.get(post.id)
   if (!a || !ctx?.loyalty || post.isMine) return null
   const f = cardFeedback(a, { inClique: post.authorInMyClique === true, creator: post.author.displayName })
   if (!f) return null
+  // SP-PRODUCT-005E (guide_v2): the toast's wording on the card too, and the reason a view earned nothing opens to the
+  // server's full explanation. Off: as before.
+  const confirmedText = guide && f.tone === 'confirmed' ? (awardFeedback({ ...a, replayed: false }, post.author.displayName)?.card ?? f.text) : f.text
   return (
     <div
       role="status"
       className={clsx(
-        'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[12px] px-2.5 py-1.5 text-caption',
-        f.tone === 'confirmed' ? 'bg-sp-secondary-tint text-sp-secondary-text' : f.tone === 'pending' ? 'bg-warning-tint text-ink-900' : 'text-sp-muted',
+        'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption',
+        subtle
+          ? clsx('mb-1 mt-0.5 px-0.5 py-0.5', f.tone === 'confirmed' ? 'text-sp-secondary-text' : 'text-sp-muted')
+          : clsx(
+              'mt-2 rounded-[12px] px-2.5 py-1.5',
+              f.tone === 'confirmed' ? 'bg-sp-secondary-tint text-sp-secondary-text' : f.tone === 'pending' ? 'bg-warning-tint text-ink-900' : 'text-sp-muted',
+            ),
       )}
       data-testid="loyalty-card-line"
       data-tone={f.tone}
+      data-subtle={subtle ? 'true' : undefined}
     >
       {f.tone === 'pending' ? <Hourglass className="size-3.5 shrink-0" aria-hidden="true" /> : <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-      <span className={f.tone === 'none' ? undefined : 'font-semibold'}>{f.text}</span>
+      {guide && f.tone === 'none' ? <WhyNoPoints award={a} short={f.text} /> : <span className={f.tone === 'none' ? undefined : 'font-semibold'}>{confirmedText}</span>}
       {f.extra && <span className="basis-full">{f.extra}</span>}
     </div>
   )
