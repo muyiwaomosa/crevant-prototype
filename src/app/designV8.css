@@ -103,7 +103,6 @@
 :root[data-design-v3] {
   /* The calmer look (founder approved, Dec 28, 2026): a plain white ground, so the pictures and people are the colour. */
   --v8-bg: #ffffff;
-  --v8-mesh: none;
   --v8-ink: #101a36;
   --v8-ink2: #4a5270;
   --v8-ink3: #485070;
@@ -186,7 +185,6 @@
  */
 :root[data-design-v3][data-theme='dark'] {
   --v8-bg: #123566;
-  --v8-mesh: none;
   --v8-ink: #ffffff;
   --v8-ink2: #c3d2ec;
   --v8-ink3: #b4c4e2;
@@ -323,16 +321,6 @@
 :root[data-design-v3] [data-testid='member-shell'] {
   background: var(--v8-bg);
   color: var(--v8-ink);
-}
-/* v8.1: the light skin's wash, fixed to the screen (one layer under everything, so it never bands or repaints while
-   the page scrolls); the shell lets it through. Dark keeps its flat navy. */
-:root[data-design-v3] body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--v8-mesh);
 }
 :root[data-design-v3]:not([data-theme='dark']) [data-testid='member-shell'] {
   background: transparent;

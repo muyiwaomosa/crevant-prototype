@@ -71,7 +71,7 @@ describe('the v8 token layer', () => {
     expect(selectors.length).toBeGreaterThan(60)
     for (const s of selectors) {
       if (/^(from|to|\d+%)$/.test(s)) continue
-      for (const part of s.split(',').map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
+      for (const part of s.split(/,(?![^()]*\))/).map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
     }
     // Keyframes are named v8-* (no clash with the app's own).
     for (const m of bare.matchAll(/@keyframes ([\w-]+)/g)) expect(m[1]).toMatch(/^v8-/)
@@ -90,7 +90,7 @@ describe('the v8 token layer', () => {
 
   it('carries the approved palette in both skins', () => {
     const want: Record<string, [string, string]> = {
-      '--v8-bg': ['#f3f6fc', '#123566'],
+      '--v8-bg': ['#ffffff', '#123566'],
       '--v8-ink': ['#101a36', '#ffffff'],
       '--v8-ink2': ['#4a5270', '#c3d2ec'],
       '--v8-surf': ['#f3f4f8', '#1c4680'],
@@ -267,26 +267,6 @@ describe('AA for every token text/background pair (prototype contrast8.py)', () 
       // The design_v2 text tokens, re-pointed, on the re-pointed card.
       for (const t of ['--color-muted', '--color-text-secondary', '--color-ink-400', '--color-ink-500']) expect(contrastRatio(token(skin, t), token(skin, '--color-card')), `${skin}: ${t} on the card`).toBeGreaterThanOrEqual(4.5)
     }
-    // v8.1, the light skin's tinted ground; v8.2, a visible brand mesh (cobalt, seafoam, saffron and coral): every text
-    // token keeps AA on the deepest point of the fixed mesh (each of its colour layers laid over the ground at its
-    // strongest, all at once: the worst case wherever they overlap).
-    const mesh = token('light', '--v8-mesh')
-    const layers = [...mesh.matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/g)].filter((m) => Number(m[4]) > 0)
-    expect(layers.length).toBeGreaterThanOrEqual(4)
-    // The brand's colours, each in it: cobalt, seafoam, saffron, coral.
-    for (const rgb of ['36 71 166', '168 217 207', '255 194 51', '255 107 74']) expect(layers.some((m) => `${m[1]} ${m[2]} ${m[3]}` === rgb), rgb).toBe(true)
-    // Soft, never a flood: no layer above 60% (seafoam, the lightest), the dark cobalt at most 15%.
-    for (const m of layers) expect(Number(m[4]), 'a soft mesh').toBeLessThanOrEqual(0.6)
-    for (const m of layers.filter((x) => x[1] === '36')) expect(Number(m[4]), 'cobalt kept light').toBeLessThanOrEqual(0.15)
-    const deepest = layers.reduce((g, m) => solid(`rgb(${m[1]} ${m[2]} ${m[3]} / ${m[4]})`, g), token('light', '--v8-bg'))
-    expect(deepest).not.toBe(token('light', '--v8-bg'))
-    for (const t of ['--v8-ink', '--v8-ink2', '--v8-ink3', '--v8-link', '--v8-kick', '--color-muted', '--color-text-secondary'])
-      expect(contrastRatio(token('light', t), deepest), `light: ${t} on the deepest point of the wash ${deepest}`).toBeGreaterThanOrEqual(4.5)
-    // The bar and the focus ring over it too.
-    expect(contrastRatio(token('light', '--v8-focus'), deepest)).toBeGreaterThanOrEqual(3)
-    // Dark keeps its flat navy; the wash is fixed (never scrolls, never bands) and only in the light skin.
-    expect(token('dark', '--v8-mesh')).toBe('none')
-    expect(bare).toMatch(/:root\[data-design-v3\] body::before \{[^}]*position: fixed;[^}]*z-index: -1;[^}]*pointer-events: none;[^}]*background: var\(--v8-mesh\);/)
     // Dark: the elevated surface and the hairline-coloured fields keep ink3 readable.
     expect(contrastRatio(token('dark', '--v8-ink3'), token('dark', '--v8-elevated'))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(token('dark', '--color-ink-400'), token('dark', '--color-surface-elevated'))).toBeGreaterThanOrEqual(4.5)
@@ -306,7 +286,7 @@ describe('44px targets and focus rings', () => {
     expect(rule(':root[data-design-v3] .sp3-header .sp3-cp')).toMatch(/min-height:\s*44px/)
     expect(rule(":root[data-design-v3] .sp3-header [data-testid='header-actions'] > a")).toMatch(/width:\s*44px;[\s\S]*height:\s*44px/)
     expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-tab')).toMatch(/min-height:\s*56px/)
-    expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-create')).toMatch(/width:\s*60px;[\s\S]*height:\s*60px/)
+    expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-create')).toMatch(/width:\s*56px;[\s\S]*height:\s*56px/)
     expect(rule(':root[data-design-v3] .v8-glass-btn')).toMatch(/width:\s*max\(44px, var\(--v8-size, 36px\)\);[\s\S]*height:\s*max\(44px/)
     expect(rule(':root[data-design-v3] .v8-pill')).toMatch(/min-height:\s*44px/)
     expect(rule(':root[data-design-v3] .v8-chip')).toMatch(/min-height:\s*44px/)
@@ -412,7 +392,7 @@ describe('the shell in both skins', () => {
     const header = screen.getByTestId('member-header')
     expect(header.className).toContain('sp3-header')
     expect(within(header).getByRole('link', { name: 'Splitpost home' })).toBeTruthy()
-    await waitFor(() => expect(within(within(header).getByTestId('header-actions')).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Insights', 'Settings', 'Activity']))
+    await waitFor(() => expect(within(within(header).getByTestId('header-actions')).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Activity']))
     const tabs = screen.getByTestId('member-bar')
     expect(tabs.getAttribute('aria-label')).toBe('Main')
     expect(tabs.className).toContain('sp3-tabbar')

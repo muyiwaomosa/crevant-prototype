@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-// v8 redesign (design_v3), My Split and Community Champions: the balance as a colour card (blobs, "Simulated", the
-// "+N this week" pill, the ring, the milestone's own status), How you earn as loud colour rows (one colour per card, the
-// sheet's figure the same), More's rows with coloured icon tiles, and Champions with the top three on a podium and the
-// rest as rows, the v8 segmented control and the big title. Points text word for word as today (founder decision 1,
-// Dec 25), other members' points rounded, the same markup in both skins (the skin is CSS only), and with design_v3 off
-// both pages exactly as before.
+// My Split and Community Champions under design_v3, the calmer look (founder approved, Dec 28, 2026): one cobalt card with
+// a ring, tinted ways to earn, and Champions as chips, a tinted podium, the member's own place and one quiet list. Other
+// members' points rounded, the same markup in both skins (the skin is CSS only), and with design_v3 off both pages
+// exactly as before.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +16,7 @@ import { ConnectionProvider } from './connection'
 import { resetRevisedEngineForTests } from './revisedEngine'
 import { clearSessionCaches } from './sessionCaches'
 import { MySplitPage } from './split'
+import { PERSON_COLOURS } from './v8/person'
 import { contrastRatio, mixHex } from './v8Colour'
 import { progress } from '../test/splitJourneySample'
 
@@ -133,52 +132,23 @@ function renderSplit(api: AppApi, at = '/app/split') {
 
 describe('v8 My Split (design_v3)', () => {
   for (const s of SKINS) {
-    it(`${s}: the balance card: two decorative blobs, Simulated then the week pill, the ring, the milestone’s own status, no claims`, async () => {
+    it(`${s}: one card with the points toward qualifying and the balance, then three ways to earn in their own tints`, async () => {
       skin(s)
       renderSplit(splitApi())
       const hero = await screen.findByTestId('v3-split-hero')
-      await waitFor(() => expect(within(hero).getByTestId('v3-split-week-pill').textContent).toBe('+8 this week'))
-      const blobs = hero.querySelectorAll('.v8s-blob')
-      expect(blobs).toHaveLength(2)
-      for (const b of blobs) expect(b.getAttribute('aria-hidden')).toBe('true')
-      // The label first, then the pill (with its decorative icon), then the ring.
-      const pills = hero.querySelector('.sp3-split-pills')!
-      expect(pills.firstElementChild?.getAttribute('data-testid')).toBe('v3-split-simulated')
-      expect(within(hero).getByTestId('v3-split-week-pill').querySelector('svg[aria-hidden="true"]')).toBeTruthy()
-      expect(pills.compareDocumentPosition(within(hero).getByTestId('v3-split-ring')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      // The status is the More row's own line, word for word.
-      expect(within(hero).getByTestId('v3-split-hero-status').textContent).toBe('120.5 of 500 to qualify')
+      await waitFor(() => expect(within(hero).getByTestId('v3-split-ring').textContent).toBe('120.5 of 500 to qualify'))
+      // The same figure as the Qualifying row's own line.
       const row = screen.getAllByTestId('v3-split-more-row').find((b) => b.dataset.key === 'connection')!
       expect(row.textContent).toContain('120.5 of 500 to qualify')
       expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-      expect(hero.querySelector('.lucide-check')).toBeNull()
-    })
-
-    it(`${s}: How you earn: one colour per card (data-card on the row and on its sheet), today’s words and values`, async () => {
-      skin(s)
-      renderSplit(splitApi())
-      const rows = await screen.findAllByTestId('v3-split-earn-row')
-      expect(rows.map((r) => r.dataset.card)).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
-      expect(rows.map((r) => r.querySelector('.sp3-earn-row-title')!.textContent)).toEqual(['Connect', 'Engage · +1 CP', 'Stay connected · up to 3.75x', 'Create', 'Invite · +10 CP'])
-      fireEvent.click(rows[1])
-      const sheet = await screen.findByTestId('v3-split-earn-sheet')
-      const card = within(sheet).getByTestId('split-earn-card')
+      const tiles = within(await screen.findByTestId('v3-split-earn-list')).getAllByTestId('v3-split-earn-row')
+      expect(tiles.map((r) => r.dataset.card)).toEqual(['engage', 'create', 'invite'])
+      expect(new Set(tiles.map((r) => r.style.getPropertyValue('--pt'))).size).toBe(3)
+      fireEvent.click(tiles[0])
+      const card = within(await screen.findByTestId('v3-split-earn-sheet')).getByTestId('split-earn-card')
       expect(card.dataset.card).toBe('engage')
+      expect(card.style.getPropertyValue('--pt')).toBe(tiles[0].style.getPropertyValue('--pt'))
       expect(within(card).getByTestId('split-earn-value').textContent).toBe('+1 CP')
-      expect(within(card).getByTestId('split-earn-detail').textContent).toBe(rows[1].querySelector('.sp3-earn-line')!.textContent)
-      expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
-    })
-
-    it(`${s}: More: every row has a decorative coloured icon tile, by its key`, async () => {
-      skin(s)
-      renderSplit(splitApi())
-      await screen.findAllByTestId('v3-split-more-row')
-      await settle()
-      for (const r of screen.getAllByTestId('v3-split-more-row')) {
-        const tile = r.querySelector('.v8s-tile')!
-        expect(tile.getAttribute('aria-hidden')).toBe('true')
-        expect(tile.querySelector('svg')).toBeTruthy()
-      }
     })
   }
 
@@ -196,7 +166,7 @@ describe('v8 My Split (design_v3)', () => {
     await screen.findByTestId('split-journey')
     await settle()
     expect(screen.queryByTestId('v3-split-hero')).toBeNull()
-    expect(document.querySelector('.v8s-blob, .v8s-tile, .v8s-card-status')).toBeNull()
+    expect(document.querySelector('.v8s-tile, .v8s-card-status')).toBeNull()
   })
 })
 
@@ -247,7 +217,7 @@ function renderChamps(api: AppApi) {
 describe('v8 Community Champions (design_v3)', () => {
   for (const s of SKINS)
     for (const periods of [true, false])
-      it(`${s}, ${periods ? 'with' : 'without'} periods: the big title, the v8 tabs, the top three on a podium, the rest as rows, points rounded`, async () => {
+      it(`${s}, ${periods ? 'with' : 'without'} periods: the title, the period chips, the top three on a podium, their own place, then the rest, points rounded`, async () => {
         skin(s)
         renderChamps(champsApi({ periods }))
         const list = await screen.findByTestId('champions-list')
@@ -257,10 +227,16 @@ describe('v8 Community Champions (design_v3)', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Community Champions' }).classList.contains('v8-title')).toBe(true)
         expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
         const tabs = screen.getByRole('tablist', { name: 'Ranking period' })
-        expect(tabs.classList.contains('v8-seg')).toBe(true)
-        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(periods ? ['Weekly', 'Monthly', 'All-time', 'My Clique'] : ['Weekly', 'Monthly', 'All-time'])
-        expect(within(tabs).getByRole('tab', { name: 'Weekly' }).getAttribute('aria-selected')).toBe('true')
-        // One list, in place order (what a screen reader hears), the first three standing on the podium.
+        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(periods ? ['This week', 'This month', 'All time', 'My Clique'] : ['This week', 'This month', 'All time'])
+        expect(within(tabs).getByRole('tab', { name: 'This week' }).getAttribute('aria-selected')).toBe('true')
+        // In place order (what a screen reader hears): the podium, the member's own place, the rest counting on from four.
+        const lists = within(list).getAllByRole('list')
+        expect(lists).toHaveLength(2)
+        expect((lists[1] as HTMLOListElement).start).toBe(4)
+        const me = within(list).getByTestId('champions-me')
+        expect(lists[0].compareDocumentPosition(me) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(me.compareDocumentPosition(lists[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(me.textContent).toContain('#5')
         const items = within(list).getAllByRole('listitem')
         expect(items.map((li) => li.dataset.place ?? null)).toEqual(['1', '2', '3', null, null])
         expect(items.slice(0, 3).every((li) => li.classList.contains('v8c-pod'))).toBe(true)
@@ -277,8 +253,8 @@ describe('v8 Community Champions (design_v3)', () => {
         // The lede and the choice to appear, word for word.
         expect(page.textContent).toContain('Ranked by verified Connection Points earned this week. Recognition only, no prizes.')
         expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })).toBeTruthy()
-        fireEvent.click(within(tabs).getByRole('tab', { name: 'All-time' }))
-        await waitFor(() => expect(within(tabs).getByRole('tab', { name: 'All-time' }).getAttribute('aria-selected')).toBe('true'))
+        fireEvent.click(within(tabs).getByRole('tab', { name: 'All time' }))
+        await waitFor(() => expect(within(tabs).getByRole('tab', { name: 'All time' }).getAttribute('aria-selected')).toBe('true'))
         await waitFor(() => expect(page.textContent).toContain('since launch'))
       })
 
@@ -400,7 +376,7 @@ describe('v8.2 My Split: Champions as its own view', () => {
       const page = await screen.findByTestId('champions-page')
       await waitFor(() => expect(within(page).queryByTestId(joined ? 'champions-list' : 'champions-empty')).toBeTruthy())
       expect(page.dataset.periods).toBeUndefined()
-      expect(within(page).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Weekly', 'Monthly', 'All-time'])
+      expect(within(page).getAllByRole('tab').map((t) => t.textContent)).toEqual(['This week', 'This month', 'All time'])
       expect(within(page).queryByTestId('champions-categories')).toBeNull()
       expect(page.textContent).not.toMatch(/Rising|My Clique|Top Creators|Top Supporters/)
       expect(page.querySelectorAll('[data-testid*="movement"], .lucide-arrow-up, .lucide-arrow-down')).toHaveLength(0)
@@ -461,11 +437,7 @@ describe('v8.2 My Split: Champions as its own view', () => {
     expect(screen.queryByTestId('split-v3')).toBeNull()
   })
 
-  it('the board keeps its own look when the Clique catch-up styles are loaded (shared class names reset under .v8-champs)', () => {
-    for (const k of ['.v8c-head', '.v8c-name', '.v8c-list', '.v8c-empty'])
-      expect(css).toMatch(new RegExp(`:root\\[data-design-v3\\] \\.v8-champs \\${k} \\{[^}]*`))
-    expect(css).toMatch(/\.v8-champs \.v8c-head \{[^}]*background: none;[^}]*box-shadow: none;/)
-    expect(css).toMatch(/\.v8-champs \.v8c-name \{[^}]*text-transform: none;/)
+  it('the views add no box of their own', () => {
     expect(css).toMatch(/\.sp3-split-view:not\(\[hidden\]\) \{\s*display: contents;/)
   })
 })
@@ -494,60 +466,35 @@ describe('v8/split.css', () => {
     for (const sel of all) expect(sel.startsWith(':root[data-design-v3]'), sel).toBe(true)
   })
 
-  it('both skins: the card, the rows, the tiles and the member’s place have their dark values; reduced motion turns the press off', () => {
-    for (const k of ['.sp3-split-hero', "[data-card='connect']", "[data-card='invite']", '.v8c-me', '.v8c-switch', '.v8c-rising', ".v8c-cats > button[aria-selected='true'][data-category='overall']"])
+  it('both skins: the ways to earn, the podium, the chips and the member’s place have their dark values; reduced motion turns the press off', () => {
+    for (const k of ['.sp3-earn-row', '.sp3-earn-icon', '.v8s-tile', '.sp3-earn-paused', '.v8c-me', '.v8c-switch', '.v8c-ped', '.v8c-av', ".v8c-periods > button[aria-selected='true']"])
       expect(selectors(css).some((x) => x.startsWith(":root[data-design-v3][data-theme='dark']") && x.includes(k)), k).toBe(true)
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sp3-earn-row:active \{\s*transform: none;/)
   })
 
-  // The colours the file pairs (foundation tokens, designV8.css), AA for text: 4.5:1, 3:1 for large text and icons.
+  // The colours the file pairs (foundation tokens, designV8.css; people's colours, person.ts), AA: 4.5:1 for text, 3:1 for
+  // large text and icons.
   const NAVY = '#101A36'
   const WHITE = '#FFFFFF'
+  const DARK_CARD = '#1C4680'
   const pairs: Array<[string, string, string, number]> = [
-    // Light: the card and its pill.
     ['card: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['card: white on cobalt under the violet blob', WHITE, mixHex('#2447A6', '#6D5BD0', 0.55), 4.5],
-    ['card: white on cobalt under the seafoam blob', WHITE, mixHex('#2447A6', '#A8D9CF', 0.28), 4.5],
-    ['week pill: navy on saffron', NAVY, '#FFC233', 4.5],
-    // Dark: the card's gradient ends.
-    ['dark card: white on violet', WHITE, '#6D5BD0', 4.5],
-    // The seafoam blob sits bottom left, over the gradient's middle, at 0.16 in Dark.
-    ['dark card: white under the seafoam blob', WHITE, mixHex(mixHex('#6D5BD0', '#2447A6', 0.5), '#A8D9CF', 0.16), 4.5],
-    // Light rows (block colours and their text).
-    ['connect: navy on coral', NAVY, '#FF6B4A', 4.5],
-    ['engage: navy on seafoam', NAVY, '#A8D9CF', 4.5],
-    ['stay: navy on saffron', NAVY, '#FFC233', 4.5],
-    ['create: white on violet', WHITE, '#6D5BD0', 4.5],
-    ['invite: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['connect pill: navy on its pill', NAVY, '#FFAE9B', 3],
-    ['create pill: white on its pill', WHITE, '#5749A6', 3],
-    // Dark rows.
-    ['dark connect', WHITE, '#D34022', 4.5],
-    ['dark engage', WHITE, '#15845A', 4.5],
-    ['dark stay', WHITE, '#2160C0', 4.5],
-    ['dark create', WHITE, '#6D4ACB', 4.5],
-    ['dark invite', WHITE, '#B0481C', 4.5],
-    ['dark connect pill', WHITE, mixHex('#D34022', '#000000', 0.22), 3],
-    // Paused.
+    ['ring: saffron on cobalt', '#FFC233', '#2447A6', 3],
+    ['chip: navy on the quiet surface', NAVY, '#F3F4F8', 4.5],
+    ['me: the place in cobalt', '#2447A6', '#E4EBFC', 4.5],
+    ['me: the quiet line', '#4A5270', '#E4EBFC', 4.5],
+    ['me: moved up', '#1F6B5D', '#E4EBFC', 4.5],
+    ['dark me: white', WHITE, mixHex(DARK_CARD, '#5B8BFF', 0.26), 4.5],
+    ['list points: cobalt on the quiet surface', '#2447A6', '#F3F4F8', 4.5],
     ['paused: navy on the saffron tint', NAVY, '#FFF3D1', 4.5],
     ['dark paused: white on the saffron tint over the ground', WHITE, mixHex('#123566', '#FFC233', 0.16), 4.5],
-    // More tiles (icons).
-    ['tile: navy on apricot', NAVY, '#F6B888', 3],
-    ['tile: navy on coral', NAVY, '#FF6B4A', 3],
-    ['tile: white on violet', WHITE, '#6D5BD0', 3],
-    ['tile: white on cobalt', WHITE, '#2447A6', 3],
-    ['dark tile: white on the bright cobalt', WHITE, '#2373D9', 3],
-    // Champions.
-    ['pedestals: navy on saffron, seafoam, coral', NAVY, '#FF6B4A', 3],
-    ['me: navy on seafoam', NAVY, '#A8D9CF', 4.5],
-    ['dark me: white on violet', WHITE, '#6D5BD0', 4.5],
-    ['rising: navy on the saffron tint', NAVY, '#FFF3D1', 4.5],
-    ['rising icon', '#8A5A00', '#FFF3D1', 3],
-    ['dark rising: white on the tint', WHITE, mixHex('#123566', '#FFC233', 0.16), 4.5],
-    ['creators tile: navy on coral', NAVY, '#FF6B4A', 4.5],
-    ['overall tile: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['dark overall tile: navy on white', NAVY, WHITE, 4.5],
-    ['avatar: white on violet', WHITE, '#6D5BD0', 4.5],
+    ...PERSON_COLOURS.flatMap((c): Array<[string, string, string, number]> => [
+      [`${c.name}: navy on its tint`, NAVY, c.tint, 4.5],
+      [`${c.name}: its ink on its tint`, c.ink, c.tint, 4.5],
+      [`dark ${c.name}: white on a way to earn`, WHITE, mixHex(DARK_CARD, c.ring, 0.26), 4.5],
+      [`dark ${c.name}: white on the podium (large)`, WHITE, mixHex(DARK_CARD, c.ring, 0.34), 3],
+      [`dark ${c.name}: white initials (large)`, WHITE, mixHex(DARK_CARD, c.ring, 0.4), 3],
+    ]),
   ]
   for (const [name, fg, bg, min] of pairs)
     it(`contrast: ${name}`, () => {

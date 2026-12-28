@@ -106,31 +106,23 @@ describe('OverflowMenu (the "···" menu on every post card and post page)', ()
 })
 
 describe('the open menu is drawn over the caption (Home picture card)', () => {
-  it("the picture card's head, which holds the menu, sits above its body, which holds the caption link", () => {
-    const home = V8_SHEETS['v8/home.css']
-    const base = V8_SHEETS['designV8.css']
-    const head = zIndexOf(home, ":root[data-design-v3] .v8-block.v8h-card[data-layout='dark'] .v8-block-head")
-    const body =
-      zIndexOf(home, ":root[data-design-v3] .v8-block.v8h-card[data-layout='dark'] .v8-block-body") ??
-      zIndexOf(base, ":root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-body")
-    expect(head).not.toBeNull()
-    expect(body).not.toBeNull()
-    expect(head!).toBeGreaterThan(body!)
-  })
-
-  it('every v8 card head above its body (the text card and the base colour block too)', () => {
-    const home = V8_SHEETS['v8/home.css']
-    const base = V8_SHEETS['designV8.css']
-    expect(zIndexOf(home, ':root[data-design-v3] .v8h-card .v8-block-head')!).toBeGreaterThan(zIndexOf(base, ":root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-body")!)
-    expect(zIndexOf(base, ":root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-head")!).toBeGreaterThan(zIndexOf(base, ":root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-body")!)
+  it('the card head, which holds the menu, sits above everything drawn on the picture; so does the menu on a reaction post', () => {
+    const feed = V8_SHEETS['v8/feed.css']
+    const head = zIndexOf(feed, ':root[data-design-v3] .v8f-head')!
+    const more = zIndexOf(feed, ':root[data-design-v3] .v8f-cf-more')!
+    const others = rules(feed)
+      .filter(([sel]) => !/\.v8f-(head|cf-more)\b/.test(sel))
+      .flatMap(([, body]) => [...body.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])))
+    expect(others.length).toBeGreaterThan(0)
+    for (const z of [head, more]) expect(z).toBeGreaterThan(Math.max(...others))
   })
 })
 
 describe("a host's styles never reach the items of a menu opened inside it", () => {
-  // The places a post's "···" menu is drawn in the redesign: the Home card's head (.v8h-more, .v8-block-head) and the
+  // The places a post's "···" menu is drawn in the redesign: the Home card's head (.v8f-head) and the
   // post page's and reaction card's author line (.v8o-who). A rule there may style the More button itself (a direct
   // child: `> div > button`), never every button below it.
-  const HOSTS = ['.v8o-who', '.v8h-more', '.v8-block-head']
+  const HOSTS = ['.v8o-who', '.v8f-head', '.v8f-cf-more']
   it('no descendant button or link rule under a menu host', () => {
     const offenders: string[] = []
     for (const [file, css] of Object.entries(V8_SHEETS))
@@ -158,6 +150,10 @@ describe('closed states never rely on opacity alone (no transition has to finish
     ":root[data-design-v3] .v8h-cq[data-folded='true']": 'scrolled under the header',
     // The faces inside the folded capsule (.v8h-cap), which carries visibility: hidden for them while unfolded.
     ':root[data-design-v3] .v8h-cap-face': 'inside .v8h-cap',
+    // The seek bar: a real range input, invisible over the line that draws it, so it stays draggable and named.
+    // Previous and next between reactions, on touch screens: a phone swipes, and they show as soon as one has focus.
+    ':root[data-design-v3] .cine-count:not(:focus-within)': 'shown on focus',
+    ':root[data-design-v3] .cine-seg > input': 'the control over its own drawing',
   }
   it('every opacity: 0 resting rule also hides (or is listed with its reason)', () => {
     const offenders: string[] = []

@@ -749,7 +749,6 @@ describe('PR B: one ground, pure white', () => {
     expect(block('.sp3-see-all')).toMatch(/min-height:\s*44px/)
     expect(block('.sp3-help-row,\n.sp3-help-item')).toMatch(/min-height:\s*52px/)
     expect(block('.sp3-clique-head')).toMatch(/min-height:\s*52px/)
-    expect(css).toMatch(/\[data-testid='profile-tabs'\] > \[role='tab'\] \{[^}]*min-height:\s*44px/)
     expect(css).toMatch(/\[data-testid='discover-tabs'\] > button \{[^}]*min-height:\s*44px/)
     for (const sel of ['.sp3-pill:focus-visible', '.sp3-help-row:focus-visible', '.sp3-quote-text:focus-visible']) expect(css, sel).toContain(sel)
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
@@ -777,13 +776,9 @@ describe('the header and Profile (founder, Dec 24)', () => {
     // The compact header's title still has room (Today, 17px).
     expect(block('.sp3-compact-title')).toMatch(/font:\s*600 17px/)
   })
-  it('the Support button and the three tabs in the new look: full labels, no icons, no truncation', () => {
+  it('the Support button in the new look', () => {
     expect(block(':root[data-design-v3] .sp3-support-btn')).toMatch(/background:\s*var\(--sp3-card\)/)
     expect(css).toContain(':root[data-design-v3] .sp3-support-btn:focus-visible')
-    expect(block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg")).toMatch(/display:\s*none/)
-    const label = block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span")
-    expect(label).toMatch(/text-overflow:\s*clip/)
-    expect(label).toMatch(/overflow:\s*visible/)
     expect(css).not.toMatch(/\.sp3-support \{|\.sp3-support-note/)
   })
 })
@@ -812,7 +807,6 @@ describe('PR B: My Split', () => {
     const hero = screen.getByTestId('v3-split-hero')
     expect(hero.querySelector('.lucide-check')).toBeNull()
     expect(screen.getByTestId('v3-split-balance').textContent).toBe('1,240')
-    expect(within(hero).getByText('Simulated')).toBeTruthy()
     expect(hero.textContent).not.toMatch(/\$|cash|guarantee|payout/i)
     // Cobalt on its track: the ring draws in the link colour (cobalt), never apricot.
     expect(css).toMatch(/\.sp3-split-ring \{[^}]*color:\s*var\(--sp3-link\)/)
