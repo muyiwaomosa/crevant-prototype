@@ -1153,32 +1153,6 @@
   letter-spacing: -0.02em;
   color: var(--sp3-ink);
 }
-:root[data-design-v3] [data-testid='profile-tabs'] {
-  gap: 2px;
-  margin: 4px 0 8px;
-  padding: 3px;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--sp3-card);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] {
-  margin: 0;
-  min-height: 44px;
-  flex-direction: row;
-  gap: 6px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9999px;
-  font: 600 15px/1 var(--font-sans);
-  color: var(--sp3-ink2);
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'][aria-selected='true'] {
-  background: var(--sp3-ground);
-  color: var(--sp3-ink);
-  box-shadow: 0 1px 3px rgb(16 26 54 / 0.12);
-}
-
 /* ---------------------------------------------------------------------------
  * PR B. My Split: the ring (cobalt on a quiet track, no tick), the balance in its centre, this week beneath.
  */
@@ -1205,10 +1179,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--sp3-ink);
 }
-.sp3-split-unit {
-  font: 600 13px/18px var(--font-sans);
-  color: var(--sp3-ink2);
-}
 .sp3-split-title {
   display: flex;
   align-items: center;
@@ -1219,13 +1189,6 @@
 }
 :root[data-design-v3][data-design='v2'] main h2.sp3-split-title {
   font-weight: 600;
-}
-.sp3-split-chip {
-  padding: 1px 8px;
-  border-radius: 9999px;
-  background: var(--sp3-sunken);
-  font: 600 12px/18px var(--font-sans);
-  color: var(--sp3-ink2);
 }
 .sp3-split-week {
   width: 100%;
@@ -1352,11 +1315,6 @@
   }
 }
 
-/* ===========================================================================
- * PR B follow-up (Dec 24): My Split's lower sections and the screens' lower sections. Kept apart from the header and
- * Profile rules.
- * ===========================================================================
- */
 /* ---------------------------------------------------------------------------
  * PR B follow-up (founder, Dec 24: "My Split: the first part looks like the new design, but scrolling down shows the old
  * design"). Every section below the ring, under design_v3: the page carries .sp3-split-page (display: contents, so its
@@ -1517,16 +1475,6 @@
   outline: 2px solid var(--sp3-ring);
   outline-offset: 2px;
 }
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg {
-  display: none;
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span {
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: nowrap;
-}
-
 /* ===========================================================================
  * My Split restructure (founder concept v6, Dec 24: "no change in My Split"). Under design_v3 My Split is the title,
  * the ring with "+N this week", How you earn as compact rows (each card's words in a sheet), one quiet disclaimer line,
@@ -1534,24 +1482,6 @@
  * markup is design_v3 only (designV3Split.tsx), so nothing here touches the page with the switch off.
  * ===========================================================================
  */
-.sp3-split-head {
-  display: grid;
-  gap: 6px;
-  padding: 4px 0 2px;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-h1,
-.sp3-split-h1 {
-  margin: 0;
-  font: 700 34px/40px var(--font-sans);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--sp3-ink);
-}
-.sp3-split-sub {
-  margin: 0;
-  font: 400 16px/22px var(--font-sans);
-  color: var(--sp3-ink2);
-}
 /* The ring: cobalt on a quiet neutral track, never a tick; the balance large in the centre, Connection Points beneath. */
 .sp3-split-ring svg circle:first-child {
   stroke: var(--sp3-sunken);
@@ -1568,60 +1498,19 @@
   font: 500 15px/20px var(--font-sans);
   color: var(--sp3-ink2);
 }
-.sp3-split-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-.sp3-split-week-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--sp3-line);
-  background: var(--sp3-ground);
-  font: 600 15px/20px var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  color: var(--sp3-ink);
-}
 /* How you earn. */
 .sp3-earn {
   display: grid;
   gap: 10px;
   margin-top: 10px;
 }
-.sp3-earn-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 :root[data-design-v3] .sp3-split-page .sp3-earn-title,
-:root[data-design-v3] .sp3-split-page .sp3-more-title,
-.sp3-earn-title,
-.sp3-more-title {
+.sp3-earn-title {
   margin: 0;
   font: 700 22px/28px var(--font-sans);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--sp3-ink);
-}
-.sp3-earn-rules {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  justify-content: flex-end;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  font: 600 16px/20px var(--font-sans);
-  color: var(--sp3-link);
-  cursor: pointer;
 }
 .sp3-earn-list,
 .sp3-more-list {
@@ -1654,8 +1543,7 @@
   background: transparent;
 }
 .sp3-earn-row:focus-visible,
-.sp3-more-row:focus-visible,
-.sp3-earn-rules:focus-visible {
+.sp3-more-row:focus-visible {
   outline: 2px solid var(--sp3-link);
   outline-offset: 2px;
 }
@@ -1664,17 +1552,6 @@
   outline-offset: -3px;
   border-radius: 18px;
 }
-.sp3-earn-tile {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
-  background: var(--sp3-sunken);
-  color: var(--sp3-ink);
-}
-.sp3-earn-text,
 .sp3-more-text {
   display: grid;
   flex: 1;
@@ -1689,12 +1566,6 @@
 .sp3-more-row-title {
   font-size: 16px;
 }
-.sp3-earn-value {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--sp3-ink2);
-}
-.sp3-earn-line,
 .sp3-more-status {
   overflow: hidden;
   white-space: nowrap;
@@ -1702,7 +1573,6 @@
   font: 400 14px/20px var(--font-sans);
   color: var(--sp3-ink2);
 }
-.sp3-earn-chevron,
 .sp3-more-chevron {
   flex: none;
   width: 20px;
@@ -1783,7 +1653,6 @@
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sp3-earn-chevron,
   .sp3-more-chevron {
     transition: none;
   }

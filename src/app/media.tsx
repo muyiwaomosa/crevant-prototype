@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, ChevronRight, Clapperboard, Eye, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -42,7 +42,8 @@ import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, t
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
 import { QuickPickTiles } from "./quickPicks";
 // v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
-import { V8ComposePreview, V8QuickPicks, V8SkinPicker, V8StoryField } from "./v8/createV8";
+import { V8ComposePreview, V8ComposeRows, V8QuickPicks, V8SkinPicker, V8StoryField } from "./v8/createV8";
+import { personStyle } from "./v8/person";
 // Splitpost v8.1 (design_v3, 20270131600000): the post's colour skin and long-form story, where the server keeps them.
 import { STORY_LIMIT, usePostExtrasAvailable } from "./postExtras";
 import type { PostSkinChoice } from "./postSkins";
@@ -1453,8 +1454,8 @@ function SimpleComposer(p: {
     <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} data-design={v8 ? "v8" : v3 ? "v3" : undefined} data-v8-compose={v8 ? "" : undefined} inert={pc?.capture ? true : undefined}>
       {v8 ? (
         <div className="v8c-bar" data-testid="composer-bar">
-          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Back" className="v8c-back">
-            <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Close" className="v8c-back">
+            <X className="size-6" strokeWidth={2} aria-hidden="true" />
           </LeaveComposer>
           <h1>New post</h1>
           <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
@@ -1495,7 +1496,13 @@ function SimpleComposer(p: {
       </div>}
       {p.media}
       {p.reading && <Spinner label="Getting your photo ready…" />}
-      {textField}
+      {v8 ? (
+        <div className="v8c-card" style={personStyle(p.profile.id)}>
+          {textField}
+        </div>
+      ) : (
+        textField
+      )}
       {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
       {topicSection}
       {/* Splitpost v8.1: the post's colour and its story (v8 Create, once the server keeps them). */}
@@ -1766,7 +1773,7 @@ function ReviewLayer({
               aria-label={p.publishing ? "Back, your post keeps publishing" : video ? "Back, remove video" : "Back, remove photo"}
               data-testid="review-close"
             >
-              <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+              <X className="size-6" strokeWidth={2} aria-hidden="true" />
             </button>
             <h1 id={titleId}>New post</h1>
             <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
@@ -1775,6 +1782,7 @@ function ReviewLayer({
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-1 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
             {p.status}
+            <div className="v8c-card" style={personStyle(p.profile.id)}>
             <div className="v8c-media">
               {p.media}
               {!p.reading && (
@@ -1788,51 +1796,23 @@ function ReviewLayer({
                     className="v8c-mtool"
                     data-testid="review-retake"
                   >
-                    {camera ? <RotateCcw aria-hidden="true" /> : <Images aria-hidden="true" />}
-                    <span className="sr-only">{camera ? "Retake" : "Change"}</span>
+                    {camera ? <RotateCcw aria-hidden="true" /> : <ImageIcon aria-hidden="true" />}
+                    {camera ? "Retake" : "Change"}
                   </button>
                 </div>
               )}
             </div>
             {p.reading && <Spinner label="Getting your photo ready…" />}
             {textField}
-            {p.topicPicker && (
-              <>
-                <p className="v8c-label">Interest</p>
-                <div className="v8c-tools">
-                  <button
-                    type="button"
-                    onClick={toggleTopic}
-                    disabled={p.publishing}
-                    aria-expanded={topicOpen}
-                    aria-label={p.topicChosen ? `Interest: ${p.topicLabel ?? "change your interest"}` : "Interest: add an interest"}
-                    className="v8c-chip"
-                    data-on={p.topicChosen ? "" : undefined}
-                    data-testid="composer-topic"
-                  >
-                    <Hash aria-hidden="true" />
-                    {p.topicChosen ? (p.topicLabel ?? "Interest added") : "Add an interest"}
-                  </button>
-                  {p.mentionsOn && (
-                    <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
-                      <AtSign aria-hidden="true" />
-                      Mention
-                    </button>
-                  )}
-                </div>
-                {topicOpen && (
-                  <div className="space-y-2" data-testid="composer-topic-panel">
-                    {p.topicPicker}
-                  </div>
-                )}
-              </>
-            )}
-            {!p.topicPicker && p.mentionsOn && (
-              <div className="v8c-tools">
-                <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
-                  <AtSign aria-hidden="true" />
-                  Mention
-                </button>
+            </div>
+            <V8ComposeRows
+              topic={p.topicPicker ? { chosen: p.topicChosen, label: p.topicLabel, open: topicOpen, onToggle: toggleTopic } : null}
+              onMention={p.mentionsOn ? mention : undefined}
+              disabled={p.publishing}
+            />
+            {topicOpen && p.topicPicker && (
+              <div className="space-y-2" data-testid="composer-topic-panel">
+                {p.topicPicker}
               </div>
             )}
             {p.extras && (

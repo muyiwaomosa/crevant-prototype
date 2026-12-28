@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-// v8 redesign, Profile + Create (design_v3 only): someone else's profile (cover, the ringed portrait, the name once,
-// "@handle • topic • Member since", Follow, Add to Clique and Support, Posts and Reactions with their counts, the
-// masonry and the reaction rows), your own profile (the three number tiles, Posts, Reactions and Saved, Settings and
-// Help & support), the Support sheet's head and Preview tag, the Create sheet's colour tiles, the media-first composer
-// with Post at the top right and the feed preview, and the app's shared Sheet in the v8 look; in both skins, and with
-// design_v3 off the page exactly as before. Against the real members area with an in-memory data layer.
+// Profile and Create (design_v3 only): someone else's profile (the tinted card, the name once, Follow, Add to Clique and
+// Support, one row of numbers, Posts and Reactions in the classic grid), your own (Clique, Insights, Settings, Stories
+// and Saved), the Support sheet, the Create sheet, the media-first composer with its preview, and the shared Sheet; in
+// both skins, and with design_v3 off the page as before. Against the real members area with an in-memory data layer.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -200,7 +198,8 @@ describe('the styles', () => {
   it.each(files)('%s applies only under design_v3: every selector starts with :root[data-design-v3]', (_, css) => {
     const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@'))
     expect(selectors.length).toBeGreaterThan(10)
-    for (const s of selectors) for (const part of s.split(',').map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
+    // Commas inside :is(...) or :not(...) don't separate selectors.
+    for (const s of selectors) for (const part of s.split(/,(?![^(]*\))/).map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
   })
 
   it('motion is off under prefers-reduced-motion, and every control has a visible focus ring', () => {
@@ -213,7 +212,7 @@ describe('the styles', () => {
 })
 
 describe("someone else's profile", () => {
-  it.each(SKINS)('%s: the cover, the ringed portrait, the name once, @handle and Member since, Follow, Add to Clique and Support, counted tabs and the masonry', async (skin) => {
+  it.each(SKINS)('%s: the cover, the ringed portrait, the name once, @handle and Member since, Follow, Add to Clique and Support, the numbers, the tabs and the grid', async (skin) => {
     setSkin(skin)
     const { api, log } = makeApi(V3)
     renderAt('/app/u/noor', api)
@@ -223,11 +222,11 @@ describe("someone else's profile", () => {
     expect(header.closest('[data-v8-profile]')).toBeTruthy()
     await waitFor(() => expect(header.querySelector('img[src="/cover.jpg"]')).toBeTruthy())
     expect(within(header).getAllByRole('heading', { level: 1 }).map((h) => [h.textContent, h.className])).toEqual([['Noor Haddad', 'v8p-name']])
-    expect((header.textContent ?? '').split('@noor').length - 1).toBe(1)
+    // Read out once (the bar's own @noor is decoration).
+    expect(within(header).getAllByText('@noor').filter((e) => !e.closest('[aria-hidden="true"]'))).toHaveLength(1)
     expect(await within(header).findByTestId('profile-member-since')).toBeTruthy()
     expect(within(header).getByTestId('profile-member-since').textContent).toBe('Member since March 2026')
     expect(log).toContain('memberSince')
-    expect(within(header).getByTestId('profile-counts').textContent).toBe('1,240\u00a0followers310\u00a0following')
     const row = within(header).getByTestId('signature-relationship-row')
     expect(within(row).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['profile-follow', 'profile-clique', 'support-creator-button'])
     // Add to Clique in words (the Clique only takes people you follow: it says so first).
@@ -235,30 +234,48 @@ describe("someone else's profile", () => {
     fireEvent.click(within(row).getByTestId('profile-clique'))
     expect(await within(header).findByTestId('relationship-notice')).toBeTruthy()
     expect(log.filter((k) => /^clique/.test(k))).toEqual([])
-    // v8.2: the counts are the tile row only (Posts and Reactions; no Clique tile on someone else's profile) …
-    const stats = await within(header).findByTestId('v8-own-stats')
-    await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('48Posts'))
-    expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('6Reactions')
-    expect(within(stats).queryByTestId('v8-stat-clique')).toBeNull()
-    expect(stats.getAttribute('aria-label')).toBe("Noor Haddad's numbers")
-    // … and the tabs hold content, never a count: no Reactions tab, and with no stories (the read answers nothing) and no
-    // Saved (yours alone), Posts is the only list, a heading in the v8 type.
-    expect(screen.queryByTestId('profile-tabs')).toBeNull()
-    expect(screen.getByTestId('profile-posts-heading').className).toBe('v8p-posts-head')
-    expect(document.body.textContent).not.toMatch(/Posts · |Reactions · /)
-    // Posts: her posts and her reactions together, each reaction marked as one.
+    // One row of numbers; nobody but its owner is ever told anything about a Clique.
+    const stats = within(header).getByRole('list', { name: "Noor Haddad's numbers" })
+    await waitFor(() => expect(within(stats).getAllByRole('listitem').map((li) => (li.firstElementChild!.getAttribute('aria-label')))).toEqual(['48 Posts', '6 Reactions', '1,240 Followers, see the list', '310 Following, see the list']))
+    expect(within(stats).getByTestId('profile-followers-link').getAttribute('href')).toBe('/app/u/noor/followers')
+    expect(within(stats).getByTestId('profile-following-link').getAttribute('href')).toBe('/app/u/noor/following')
+    expect(stats.textContent).not.toMatch(/Clique/)
+    expect(header.querySelector('a[href="/app/clique"]')).toBeNull()
+    // The tabs hold content, never a count; Saved is yours alone and Stories needs one.
+    expect(tabNames()).toEqual(['Posts', 'Reactions'])
+    // Posts: her posts and her reactions together, a reaction told by its corner frame.
     const grid = await screen.findByTestId('profile-grid')
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId).sort()).toEqual(['n1', 'n2', 'r1']))
-    const marked = within(grid).getAllByTestId('grid-tile').filter((t) => t.querySelector('[data-mark="reaction"]'))
-    expect(marked.map((t) => t.dataset.postId)).toEqual(['r1'])
-    // v8.3: a picture tile takes its photo's own shape (tileShape.ts); a words tile has none.
-    const shapeOf = (id: string) => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === id)!.dataset.shape
-    expect([shapeOf('n1'), shapeOf('n2')]).toEqual(['portrait', undefined])
-    expect(grid.textContent).toContain('A sketchbook in every bag')
-    expect(grid.textContent).toContain('391')
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').filter((t) => t.dataset.kind === 'reaction').map((t) => t.dataset.postId)).toEqual(['r1']))
+    expect(within(grid).getAllByTestId('v8-reaction-thumb')).toHaveLength(1)
+    expect(within(grid).getByRole('link', { name: 'Photo by Noor Haddad: A sketchbook in every bag' }).getAttribute('href')).toBe('/app/post/n1')
+    expect(within(grid).getByRole('link', { name: /^Post by Noor Haddad: Ten-minute prompt/ }).textContent).toContain('Ten-minute prompt')
+    expect(within(grid).getByRole('link', { name: /^Reaction by Noor Haddad: Same bag, plus a sketchbook\. To .+’s post$/ }).getAttribute('href')).toBe('/app/post/r1')
   })
 
-  it('v8.3 a video tile shows its length once (the tile\'s own badge), in the video\'s own shape', async () => {
+  it('a member of your Clique: the profile never says how many are in theirs', async () => {
+    const { api } = makeApi(V3, { member: async () => member(NOOR, { followedByMe: true, inMyClique: true }) })
+    renderAt('/app/u/noor', api)
+    const stats = await screen.findByTestId('profile-counts')
+    await screen.findByTestId('profile-grid')
+    await act(async () => {})
+    expect(screen.queryByTestId('v8-stat-clique')).toBeNull()
+    expect(stats.textContent).not.toMatch(/Clique/)
+  })
+
+  it('a photo that can’t load never leaves an empty tile on a profile', async () => {
+    // makeApi answers no photo links: n1's photo can't be shown.
+    const { api } = makeApi(V3)
+    renderAt('/app/u/noor', api)
+    await waitFor(() => expect(within(screen.getByTestId('profile-grid')).getAllByTestId('grid-tile').length).toBeGreaterThan(1))
+    const empty = () => {
+      const tile = screen.getByTestId('profile-grid').querySelector('[data-post-id="n1"]')
+      return !!tile && !tile.textContent && !tile.querySelector('img, svg')
+    }
+    await waitFor(() => expect(empty()).toBe(false))
+  })
+
+  it('a video tile shows its length once (the tile\'s own badge), and says it in its name', async () => {
     const LAND = { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 31_000, poster: true } as never
     const { api } = makeApi({ ...V3, videoPosts: true, videoPlayback: true }, {
       memberPostsOfKind: async (id: string, kind: 'originals' | 'reactions', before?: unknown) => (before || id !== NOOR.id || kind !== 'originals' ? [] : [post('v1', 'Harbour at dusk', NOOR, LAND, 12)]),
@@ -266,13 +283,13 @@ describe("someone else's profile", () => {
     renderAt('/app/u/noor', api)
     const grid = await screen.findByTestId('profile-grid')
     const tile = await waitFor(() => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'v1')!)
-    expect(tile.dataset.shape).toBe('landscape')
+    expect(tile.getAttribute('aria-label')).toBe('Video by Noor Haddad, 0:31: Harbour at dusk')
     expect(within(tile).getByTestId('video-thumb')).toBeTruthy()
     expect(within(tile).queryByTestId('video-thumb-badge')).toBeNull()
     expect((tile.textContent ?? '').split('0:31').length - 1).toBe(1)
   })
 
-  it('v8.2 posts and reactions merge newest first, and paging never lets an older post jump ahead of one still to load', async () => {
+  it('posts and reactions merge newest first, and paging never lets an older post jump ahead of one still to load', async () => {
     const { mergePages } = await import('./profileV8')
     const at = (id: string, h: number) => ({ ...post(id, id), createdAt: new Date(Date.UTC(2026, 11, 25, 12) - h * 3600_000).toISOString() })
     const a = [at('a1', 1), at('a2', 5)]
@@ -289,36 +306,37 @@ describe("someone else's profile", () => {
     expect(m.next).toEqual([])
   })
 
-  it.each(SKINS)('%s: v8.2 the Reactions tile filters Posts to her reactions and back; the Support sheet opens the same filter', async (skin) => {
+  it.each(SKINS)('%s: the Reactions number, the tab and the Support sheet all open the Reactions tab: her reactions only, in corner frames', async (skin) => {
     setSkin(skin)
     const { api } = makeApi(V3)
     renderAt('/app/u/noor', api)
-    const tile = await screen.findByTestId('v8-stat-reactions')
-    expect(tile.getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(tile)
-    const rows = await screen.findByTestId('v8-reaction-rows')
-    expect(screen.getByTestId('profile-posts').dataset.filter).toBe('reactions')
-    expect(screen.getByTestId('v8-reactions-filter').textContent).toContain('Showing reactions only')
-    expect(screen.getByTestId('v8-stat-reactions').getAttribute('aria-pressed')).toBe('true')
-    expect(within(rows).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/app/post/r1'])
-    fireEvent.click(screen.getByTestId('v8-reactions-filter-all'))
-    await waitFor(() => expect(screen.queryByTestId('v8-reaction-rows')).toBeNull())
-    expect(screen.getByTestId('profile-posts').dataset.filter).toBe('all')
-    // Tapping the pressed tile again also shows everything.
-    fireEvent.click(screen.getByTestId('v8-stat-reactions'))
-    await screen.findByTestId('v8-reaction-rows')
-    fireEvent.click(screen.getByTestId('v8-stat-reactions'))
-    await waitFor(() => expect(screen.queryByTestId('v8-reaction-rows')).toBeNull())
+    const tab = (name: string) => screen.getByRole('tab', { name })
+    const shown = () => within(screen.getByTestId('v8-reactions-grid')).getAllByRole('link').map((l) => l.getAttribute('href'))
+    fireEvent.click(await screen.findByRole('button', { name: '6 Reactions' }))
+    await waitFor(() => expect(tab('Reactions').getAttribute('aria-selected')).toBe('true'))
+    expect(shown()).toEqual(['/app/post/r1'])
+    const grid = screen.getByTestId('v8-reactions-grid')
+    expect(within(grid).getByRole('list', { name: "Noor Haddad's reactions" })).toBeTruthy()
+    // Its words, and the original's creator in the corner.
+    const thumb = await within(grid).findByTestId('v8-reaction-thumb')
+    expect(thumb.textContent).toContain('Same bag, plus a sketchbook.')
+    expect(within(thumb).getByTestId('v8-reaction-original').querySelector('.v8rt-corner-pic')!.childElementCount).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: '48 Posts' }))
+    await waitFor(() => expect(tab('Posts').getAttribute('aria-selected')).toBe('true'))
+    fireEvent.click(tab('Reactions'))
+    await waitFor(() => expect(tab('Reactions').getAttribute('aria-selected')).toBe('true'))
+    fireEvent.click(tab('Posts'))
     fireEvent.click(screen.getByTestId('support-creator-button'))
     fireEvent.click(await screen.findByTestId('support-see-reactions'))
-    expect(await screen.findByTestId('v8-reaction-rows')).toBeTruthy()
+    await waitFor(() => expect(tab('Reactions').getAttribute('aria-selected')).toBe('true'))
+    expect(shown()).toEqual(['/app/post/r1'])
   })
 
-  it('v8.2 Stories: a tab only when the post extras read has a story among her posts, listing just those', async () => {
+  it('Stories: a tab only when the post extras read has a story among her posts, listing just those', async () => {
     const extras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((i) => i === 'n2' || i === 'r1').map((i) => [i, { skin: null, story: i === 'n2' ? 'The longer story.' : '   ' }])))
     const { api } = makeApi(V3, { postExtras: extras as never })
     renderAt('/app/u/noor', api)
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Stories']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Stories']))
     fireEvent.click(screen.getByRole('tab', { name: 'Stories' }))
     const grid = await screen.findByTestId('v8-stories-grid')
     // An empty story (r1) is no story.
@@ -330,48 +348,47 @@ describe("someone else's profile", () => {
   it.each([
     ['answers no stories', async () => ({})],
     ['is missing (null)', async () => null],
-  ])('v8.2 Stories: no tab when the read %s', async (_, postExtras) => {
+  ])('Stories: no tab when the read %s', async (_, postExtras) => {
     const { api } = makeApi(V3, { postExtras: postExtras as never })
     renderAt('/app/u/noor', api)
     await screen.findByTestId('profile-grid')
     await act(async () => {})
-    expect(screen.queryByTestId('profile-tabs')).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'Stories' })).toBeNull()
+    expect(tabNames()).toEqual(['Posts', 'Reactions'])
   })
 
-  it.each(SKINS)("%s: v8.1 a post tile shows its creator's chosen colour skin; the others stay Auto", async (skin) => {
+  it.each(SKINS)("%s: a words tile shows its creator's chosen colour; the others keep their maker's own tint", async (skin) => {
     setSkin(skin)
-    const { api } = makeApi(V3, { postExtras: (async (ids: string[]) => (ids.includes('n2') ? { n2: { skin: 'midnight', story: null } } : {})) as never })
+    const { api } = makeApi(V3, { 
+      postExtras: (async (ids: string[]) => (ids.includes('n2') ? { n2: { skin: 'midnight', story: null } } : {})) as never,
+      memberPostsOfKind: async (_id: string, kind: string) => (kind === 'originals' ? [NOOR_POSTS[1], post('n3', 'No colour chosen')] : []),
+    })
     renderAt('/app/u/noor', api)
-    await waitFor(() => expect(document.querySelector('[data-layout="v8-masonry"]')).toBeTruthy())
-    const grid = document.querySelector('[data-layout="v8-masonry"]') as HTMLElement
+    const grid = await screen.findByTestId('profile-grid')
     const { POST_SKINS } = await import('../postSkins')
-    const tile = () => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'n2')!
-    await waitFor(() => expect(tile().getAttribute('style')?.toLowerCase()).toContain(`--v8-f: ${POST_SKINS.midnight[skin].field.toLowerCase()}`))
-    const other = within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'n1')!
-    expect(other.getAttribute('style')?.toLowerCase()).not.toContain(`--v8-f: ${POST_SKINS.midnight[skin].field.toLowerCase()}`)
+    const words = (id: string) => within(grid.querySelector(`[data-post-id="${id}"]`) as HTMLElement).getByTestId('grid-tile-text-box')
+    const probe = document.createElement('i')
+    probe.style.background = POST_SKINS.midnight[skin].field
+    probe.style.color = POST_SKINS.midnight[skin].text
+    await waitFor(() => expect([words('n2').style.background, words('n2').style.color]).toEqual([probe.style.background, probe.style.color]))
+    expect(words('n3').style.background).toBe('')
   })
 
-  it('Reactions: one coloured row per reaction, both creators named, the whole row a link to the reaction', async () => {
-    const { api } = makeApi(V3)
+  it('Reactions: an original no longer shown keeps the reaction, its link and its words, with whoever the server still names in the corner', async () => {
+    const gone = (id: string, creator: typeof PRIYA | null) => [id, { takes: 0, takeAllowed: false, reaction: { state: 'removed', originalCreator: creator, original: null } }]
+    const { api } = makeApi(V3, {
+      memberPostsOfKind: async (_id: string, kind: string) => (kind === 'reactions' ? [post('r1', 'Same bag.'), post('r2', 'Still laughing.')] : []),
+      postReactions: async (ids: string[]) => Object.fromEntries([gone('r1', PRIYA), gone('r2', null)].filter(([id]) => ids.includes(id as string))),
+    })
     renderAt('/app/u/noor?tab=reactions', api)
-    const rows = await screen.findByTestId('v8-reaction-rows')
-    const items = await within(rows).findAllByRole('link')
-    expect(items).toHaveLength(1)
-    expect(items[0].getAttribute('href')).toBe('/app/post/r1')
-    await waitFor(() => expect(rows.textContent).toContain('Noor → Priya'))
-    expect(rows.textContent).toContain('2,100')
-    // No 50/50 chip unless live points and reaction identity are both on.
-    expect(within(rows).queryByTestId('reaction-split-badge')).toBeNull()
-  })
-
-  it('Reactions with live points and reaction identity on: the plain 50/50 chip, never "with @handle"', async () => {
-    const { api } = makeApi({ ...V3, livePoints: true, reactionIdentity: true } as Partial<Features>)
-    renderAt('/app/u/noor?tab=reactions', api)
-    const rows = await screen.findByTestId('v8-reaction-rows')
-    const chip = await within(rows).findByTestId('reaction-split-badge')
-    expect(chip.querySelector('[aria-hidden="true"]:not(:empty)')?.textContent).toBe('50/50')
-    expect(rows.textContent).not.toMatch(/50\/50 with/)
+    const grid = await screen.findByTestId('v8-reactions-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('v8-reaction-thumb')).toHaveLength(2))
+    expect(within(grid).getByRole('link', { name: 'Reaction by Noor Haddad: Same bag. The original post isn’t available' }).getAttribute('href')).toBe('/app/post/r1')
+    expect(within(grid).getByRole('link', { name: 'Reaction by Noor Haddad: Still laughing. The original post isn’t available' }).getAttribute('href')).toBe('/app/post/r2')
+    const [named, unnamed] = within(grid).getAllByTestId('v8-reaction-thumb')
+    expect([named.textContent, unnamed.textContent]).toEqual([expect.stringContaining('Same bag.'), expect.stringContaining('Still laughing.')])
+    const corner = (t: HTMLElement) => within(t).getByTestId('v8-reaction-original').querySelector('.v8rt-corner-pic')!
+    expect(corner(named).childElementCount).toBe(1)
+    expect(within(grid).queryAllByTestId('v8-reaction-picture')).toHaveLength(0)
   })
 
   it.each([
@@ -393,7 +410,7 @@ describe("someone else's profile", () => {
     const { api } = makeApi(V3, { memberPostsOfKind: async () => [], memberPostCounts: async () => ({ originals: 0, reactions: 0, reposts: 0 }) })
     renderAt('/app/u/noor', api)
     await screen.findByTestId('profile-header')
-    const stats = await screen.findByTestId('v8-own-stats')
+    const stats = await screen.findByTestId('profile-counts')
     await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('0Posts'))
     expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('0Reactions')
     expect(await screen.findByTestId('profile-posts-empty')).toBeTruthy()
@@ -415,7 +432,7 @@ describe("someone else's profile", () => {
 })
 
 describe('your own profile', () => {
-  it.each(SKINS)('%s: three number tiles, Edit profile (the Clique tile is the way to your Clique), Posts, Stories and Saved, then Settings and Help & support', async (skin) => {
+  it.each(SKINS)('%s: the numbers with your Clique, Edit profile, Insights and the Settings icon, Posts, Reactions, Stories and Saved, then Settings and Help & support', async (skin) => {
     setSkin(skin)
     const { api } = makeApi(V3, { postExtras: (async (ids: string[]) => (ids.includes('mr1') ? { mr1: { skin: null, story: 'How the leaf went.' } } : {})) as never })
     renderAt('/app/profile', api)
@@ -423,17 +440,16 @@ describe('your own profile', () => {
     expect(header.dataset.context).toBe('owner')
     expect(await within(header).findByTestId('profile-member-since')).toBeTruthy()
     expect(within(header).getByTestId('profile-member-since').textContent).toBe('Member since December 2026')
-    const stats = await within(header).findByTestId('v8-own-stats')
-    await waitFor(() => expect(within(stats).getByTestId('v8-stat-clique').textContent).toBe('2In your Clique'))
-    expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('3Posts')
-    expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('2Reactions')
-    expect(within(header).getByTestId('profile-edit')).toBeTruthy()
-    // v8.2: your Clique once, as its tile (a link to it); no "Your Clique" button beside Edit profile.
-    expect(within(stats).getByTestId('v8-stat-clique').getAttribute('href')).toBe('/app/clique')
+    const stats = within(header).getByRole('list', { name: 'Your numbers' })
+    // Your Clique once, as its number (a link to it); no "Your Clique" button beside Edit profile.
+    expect((await within(stats).findByRole('link', { name: '2 in your Clique' })).getAttribute('href')).toBe('/app/clique')
+    await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('3Posts'))
+    expect(within(header).getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/app/profile?edit=1')
+    expect(within(header).getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    expect(within(header).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
     expect(within(header).queryByTestId('v8-profile-clique-link')).toBeNull()
     expect(within(header).queryByTestId('support-creator-button')).toBeNull()
-    // Tabs hold content, never a count, and no Reactions tab (the Reactions tile filters Posts).
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Stories', 'Saved']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Stories', 'Saved']))
     const grid = await screen.findByTestId('profile-grid')
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId).sort()).toEqual(['m1', 'mr1']))
     fireEvent.click(screen.getByRole('tab', { name: 'Stories' }))
@@ -442,13 +458,21 @@ describe('your own profile', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Saved' }))
     const saved = await screen.findByTestId('saved-grid')
     expect(within(saved).getAllByTestId('grid-tile').map((t) => t.dataset.postId)).toEqual(['s1'])
-    fireEvent.click(within(stats).getByTestId('v8-stat-reactions'))
-    const rows = await screen.findByTestId('v8-reaction-rows')
-    expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
-    expect(await within(rows).findByText('You reacted to Priya')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Reactions' }))
+    const mine = within(await screen.findByTestId('v8-reactions-grid')).getByRole('list', { name: 'Your reactions' })
+    expect(within(mine).getAllByTestId('grid-tile').map((t) => t.getAttribute('href'))).toEqual(['/app/post/mr1'])
   })
 
-  it('v8.2 without the relationships read: no Clique tile, so the "Your Clique" button stays the way there', async () => {
+  it('Saved: a post that can no longer be shown is not an empty tile, and can still be removed', async () => {
+    const { api } = makeApi(V3, { savedPosts: async (before?: unknown) => (before ? [] : [post('gone', '', PRIYA)]) })
+    renderAt('/app/profile?tab=saved', api)
+    const saved = await screen.findByTestId('saved-grid')
+    expect(within(saved).getByRole('button', { name: /^Remove from Saved/ })).toBeTruthy()
+    const tile = saved.querySelector('[data-post-id="gone"]')
+    expect(!!tile && !tile.textContent && !tile.querySelector('img, svg')).toBe(false)
+  })
+
+  it('without the relationships read: no Clique number, so the "Your Clique" button stays the way there', async () => {
     const { api } = makeApi(V3, { relationships: async () => Promise.reject(new Error('offline')) })
     renderAt('/app/profile', api)
     const header = await screen.findByTestId('profile-header')
@@ -510,8 +534,8 @@ describe('Create', () => {
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.design).toBe('v8'))
     const bar = within(screen.getByTestId('composer-bar'))
     expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('New post')
-    // Back to Home (a link while nothing is written; a Discard question once something is).
-    expect(bar.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/app')
+    // Close goes to Home (a link while nothing is written; a Discard question once something is).
+    expect(bar.getByRole('link', { name: 'Close' }).getAttribute('href')).toBe('/app')
     expect((bar.getByTestId('composer-publish') as HTMLButtonElement).textContent).toBe('Post')
     expect((bar.getByTestId('composer-publish') as HTMLButtonElement).disabled).toBe(true)
     expect((await screen.findByTestId('create-modes')).className).toBe('v8c-qp')

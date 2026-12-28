@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, HeartHandshake, Sparkles, Star, Trophy, Users } from 'lucide-react'
 import { Spinner, Message } from '../public/auth/AuthUi'
@@ -10,6 +10,7 @@ import { clearLoadCache } from './loadCache'
 import { BackButton } from './navigation'
 import { useFeaturesState } from './onboarding'
 import { AppNotFound } from './pages'
+import { colourStyle, personStyle } from './v8/person'
 import { useDesignV3On } from './designV2'
 import { useAvatarUrl } from './avatars'
 // v8 redesign (design_v3): the podium, the rows and the controls in the v8 colours (selectors gated on design_v3).
@@ -228,10 +229,16 @@ function ChampionsEntryCard() {
  * v8 segmented control. With design_v3 off, exactly today's head and tabs.
  */
 function ChampionsHead({ v3, embedded = false }: { v3: boolean; embedded?: boolean }) {
+  // The calmer look: inside My Split the tab names the board, so its title is for screen readers.
+  if (v3 && embedded)
+    return (
+      <h1 className="sr-only" data-testid="v8-champions-head" data-embedded="true">
+        Community Champions
+      </h1>
+    )
   return v3 ? (
-    <div className="v8c-head" data-testid="v8-champions-head" data-embedded={embedded ? 'true' : undefined}>
-      {/* v8.2: inside My Split's Champions view there is nowhere to go back to (the My Split tab is beside it). */}
-      {!embedded && <BackButton parent="/app/split" className="v8c-back" />}
+    <div className="v8c-head" data-testid="v8-champions-head">
+      <BackButton parent="/app/split" className="v8c-back" />
       <h1 className="v8-title v8c-title">Community Champions</h1>
     </div>
   ) : (
@@ -287,6 +294,28 @@ function ChampionInterest({ v3, interest }: { v3: boolean; interest?: string }) 
     </span>
   )
 }
+
+/**
+ * v8, the calmer look: the first three on the podium, the member's own place, then everyone else in one quiet card. Two
+ * ordered lists, the second counting on from the first.
+ */
+function ChampionRows({ count, row, me }: { count: number; row: (i: number) => ReactNode; me: ReactNode }) {
+  const at = Array.from({ length: count }, (_, i) => i)
+  return (
+    <div className="v8c-board" data-testid="champions-list">
+      <ol className="v8c-podium">{at.slice(0, 3).map(row)}</ol>
+      {me}
+      {count > 3 && (
+        <ol className="v8c-list" start={4}>
+          {at.slice(3).map(row)}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+/** v8, the calmer look: the periods in plain words, as chips. */
+const PERIOD_CHIP: Record<ChampionsScope, string> = { week: 'This week', month: 'This month', all: 'All time', clique: 'My Clique' }
 
 /** The podium's pedestal (decorative: the place is said by the row's own number). */
 function Pedestal({ show, position }: { show: boolean; position: number }) {
@@ -546,11 +575,68 @@ function ChampionsPeriodsView({ embedded = false }: { embedded?: boolean }) {
     setScope(scopes[n].id)
   }
 
+  type Board = NonNullable<typeof board>
+  const lede = (
+        <p className={clsx('text-meta leading-normal text-ink-600', v3 && 'v8c-lede')} data-testid="champions-lede">
+          {cat.lede} {p.when}. Recognition only, no prizes.
+        </p>
+  )
+  const me = (board: Board) => (
+            <div className={clsx('flex items-center gap-3 rounded-[18px] bg-brand-50 px-3.5 py-3 text-brand-900', v3 && 'v8c-me')} data-testid="champions-me">
+              <span className="min-w-10 font-display text-xl font-extrabold">{board.showInChampions && board.me ? `#${fmt(board.me.position)}` : '—'}</span>
+              <span className="grid flex-1 gap-0.5">
+                <span className="text-body font-semibold">{board.showInChampions ? 'You' : 'You’re hidden from rankings'}</span>
+                <span className="text-meta text-ink-700">
+                  {!board.showInChampions
+                    ? 'Your points still count for you. Only the public list skips you.'
+                    : board.me
+                      ? `${fmt(board.me.points)} ${cat.points} ${p.sub}`
+                      : `${cat.none} ${p.sub} yet`}
+                </span>
+              </span>
+              {board.showInChampions && board.me && <Movement movement={board.me.movement} since={p.since} testId="champions-me-movement" />}
+            </div>
+  )
+  const rising = (board: Board) =>
+    board.rising.length > 0 && (
+  <p className={clsx('flex items-start gap-2 rounded-[18px] bg-spark-50 px-3.5 py-2.5 text-meta text-ink-800', v3 && 'v8c-rising')} data-testid="champions-rising">
+    <Sparkles className="mt-0.5 size-4 shrink-0 text-spark-700" aria-hidden="true" />
+    <span>
+      <b className="font-semibold">Rising {p.sub}:</b> {board.rising.map((r) => `${r.displayName} (up ${fmt(r.gained)})`).join(', ')}
+    </span>
+  </p>
+)
+  const row = (r: Board['rows'][number], i: number) => {
+                  const look = rowLook(i, v3)
+                  return (
+                    <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place} style={v3 ? (r.memberId ? personStyle(r.memberId) : colourStyle(i)) : undefined}>
+                      <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted', v3 && 'v8c-rank')}>{r.position}</span>
+                      <ChampionFace v3={v3} memberId={r.memberId} name={r.displayName} tint={TINTS[i % 4]} />
+                      <span className={clsx('grid min-w-0 flex-1', v3 && 'v8c-name')}>
+                        <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
+                        <ChampionInterest v3={v3} interest={r.interest} />
+                        {r.rising && (
+                          <span className="text-caption font-semibold text-spark-700" data-testid="champions-row-rising">
+                            Rising
+                          </span>
+                        )}
+                      </span>
+                      <Movement movement={r.movement} since={p.since} />
+                      <RowPoints
+                        points={r.points}
+                        exact={board!.showInChampions && board!.me?.position === r.position}
+                        className={clsx('text-sm font-semibold text-brand-900', v3 && 'v8c-pts')}
+                      />
+                      <Pedestal show={look.place !== undefined} position={r.position} />
+                    </li>
+                  )
+                }
+
   return (
     <div className={clsx('grid gap-3', v3 && 'v8-champs')} data-testid="champions-page" data-periods="true">
       <ChampionsHead v3={v3} embedded={embedded} />
-      {categoriesOn && <CategoryTabs value={category} onChange={chooseCategory} panelId={panelId} v3={v3} />}
-      <div role="tablist" aria-label="Ranking period" onKeyDown={onKey} className={v3 ? 'v8-seg v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
+      {!v3 && categoriesOn && <CategoryTabs value={category} onChange={chooseCategory} panelId={panelId} />}
+      <div role="tablist" aria-label="Ranking period" onKeyDown={onKey} className={v3 ? 'v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
         {scopes.map((t) => (
           <button
             key={t.id}
@@ -568,10 +654,11 @@ function ChampionsPeriodsView({ embedded = false }: { embedded?: boolean }) {
                   )
             }
           >
-            {t.label}
+            {v3 ? PERIOD_CHIP[t.id] : t.label}
           </button>
         ))}
       </div>
+      {v3 && categoriesOn && <CategoryTabs value={category} onChange={chooseCategory} panelId={panelId} v3 />}
       <div
         id={panelId}
         className="grid gap-3"
@@ -579,68 +666,31 @@ function ChampionsPeriodsView({ embedded = false }: { embedded?: boolean }) {
         data-testid="champions-board"
         data-category={category}
       >
-        <p className={clsx('text-meta leading-normal text-ink-600', v3 && 'v8c-lede')} data-testid="champions-lede">
-          {cat.lede} {p.when}. Recognition only, no prizes.
-        </p>
+        {!v3 && lede}
         {error ? (
           <Message tone="error">We couldn’t load the ranking. Please try again.</Message>
         ) : loading && !data ? (
           <Spinner label="Loading the ranking…" />
         ) : board ? (
           <>
-            <div className={clsx('flex items-center gap-3 rounded-[18px] bg-brand-50 px-3.5 py-3 text-brand-900', v3 && 'v8c-me')} data-testid="champions-me">
-              <span className="min-w-10 font-display text-xl font-extrabold">{board.showInChampions && board.me ? `#${fmt(board.me.position)}` : '—'}</span>
-              <span className="grid flex-1 gap-0.5">
-                <span className="text-body font-semibold">{board.showInChampions ? 'You' : 'You’re hidden from rankings'}</span>
-                <span className="text-meta text-ink-700">
-                  {!board.showInChampions
-                    ? 'Your points still count for you. Only the public list skips you.'
-                    : board.me
-                      ? `${fmt(board.me.points)} ${cat.points} ${p.sub}`
-                      : `${cat.none} ${p.sub} yet`}
-                </span>
-              </span>
-              {board.showInChampions && board.me && <Movement movement={board.me.movement} since={p.since} testId="champions-me-movement" />}
-            </div>
-            {board.rising.length > 0 && (
-              <p className={clsx('flex items-start gap-2 rounded-[18px] bg-spark-50 px-3.5 py-2.5 text-meta text-ink-800', v3 && 'v8c-rising')} data-testid="champions-rising">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-spark-700" aria-hidden="true" />
-                <span>
-                  <b className="font-semibold">Rising {p.sub}:</b> {board.rising.map((r) => `${r.displayName} (up ${fmt(r.gained)})`).join(', ')}
-                </span>
-              </p>
-            )}
+            {!v3 && me(board)}
+            {!v3 && rising(board)}
             {board.rows.length > 0 ? (
-              <ol className={v3 ? 'v8c-list' : 'overflow-hidden rounded-card border border-card-edge bg-card'} data-testid="champions-list">
-                {board.rows.map((r, i) => {
-                  const look = rowLook(i, v3)
-                  return (
-                    <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place}>
-                      <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted', v3 && 'v8c-rank')}>{r.position}</span>
-                      <ChampionFace v3={v3} memberId={r.memberId} name={r.displayName} tint={TINTS[i % 4]} />
-                      <span className={clsx('grid min-w-0 flex-1', v3 && 'v8c-name')}>
-                        <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
-                        <ChampionInterest v3={v3} interest={r.interest} />
-                        {r.rising && (
-                          <span className="text-caption font-semibold text-spark-700" data-testid="champions-row-rising">
-                            Rising
-                          </span>
-                        )}
-                      </span>
-                      <Movement movement={r.movement} since={p.since} />
-                      <RowPoints
-                        points={r.points}
-                        exact={board.showInChampions && board.me?.position === r.position}
-                        className={clsx('text-sm font-semibold text-brand-900', v3 && 'v8c-pts')}
-                      />
-                      <Pedestal show={look.place !== undefined} position={r.position} />
-                    </li>
-                  )
-                })}
-              </ol>
+              v3 ? (
+                <ChampionRows count={board.rows.length} row={(i) => row(board.rows[i], i)} me={me(board)} />
+              ) : (
+                <ol className="overflow-hidden rounded-card border border-card-edge bg-card" data-testid="champions-list">
+                  {board.rows.map(row)}
+                </ol>
+              )
             ) : (
-              <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} category={category} />
+              <>
+                {v3 && me(board)}
+                <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} category={category} />
+              </>
             )}
+            {v3 && rising(board)}
+            {v3 && lede}
             <ShowToggle show={board.showInChampions} wording={optIn.wording} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} onReOptIn={() => void reOptIn()} />
             {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
           </>
@@ -699,34 +749,8 @@ function ChampionsView({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
-  return (
-    <div className={clsx('grid gap-3', v3 && 'v8-champs')} data-testid="champions-page">
-      <ChampionsHead v3={v3} embedded={embedded} />
-      <div role="tablist" aria-label="Ranking period" className={v3 ? 'v8-seg v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
-        {PERIODS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={period === t.id}
-            onClick={() => setPeriod(t.id)}
-            className={
-              v3
-                ? undefined
-                : clsx('min-h-[38px] flex-1 rounded-full text-sm font-semibold transition-colors motion-reduce:transition-none', period === t.id ? 'bg-white text-brand-900 shadow-sm' : 'text-ink-600 hover:text-ink-900')
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <p className={clsx('text-meta leading-normal text-ink-600', v3 && 'v8c-lede')}>Ranked by verified Connection Points earned {p.when}. Recognition only, no prizes.</p>
-      {error ? (
-        <Message tone="error">We couldn’t load the ranking. Please try again.</Message>
-      ) : loading && !data ? (
-        <Spinner label="Loading the ranking…" />
-      ) : data ? (
-        <>
+  type Board = NonNullable<typeof data>
+  const me = (data: Board) => (
           <div className={clsx('flex items-center gap-3 rounded-[18px] bg-brand-50 px-3.5 py-3 text-brand-900', v3 && 'v8c-me')} data-testid="champions-me">
             <span className="min-w-10 font-display text-xl font-extrabold">{data.showInChampions && data.me ? `#${fmt(data.me.position)}` : '—'}</span>
             <span className="grid flex-1 gap-0.5">
@@ -740,12 +764,11 @@ function ChampionsView({ embedded = false }: { embedded?: boolean }) {
               </span>
             </span>
           </div>
-          {data.rows.length > 0 ? (
-            <ol className={v3 ? 'v8c-list' : 'overflow-hidden rounded-card border border-card-edge bg-card'} data-testid="champions-list">
-              {data.rows.map((r, i) => {
+  )
+  const row = (r: Board['rows'][number], i: number) => {
                 const look = rowLook(i, v3)
                 return (
-                  <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place}>
+                  <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place} style={v3 ? (r.memberId ? personStyle(r.memberId) : colourStyle(i)) : undefined}>
                     <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted', v3 && 'v8c-rank')}>{r.position}</span>
                     <ChampionFace v3={v3} memberId={r.memberId} name={r.displayName} tint={TINTS[i % 4]} />
                     {v3 ? (
@@ -756,14 +779,54 @@ function ChampionsView({ embedded = false }: { embedded?: boolean }) {
                     ) : (
                       <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-900">{r.displayName}</span>
                     )}
-                    <RowPoints points={r.points} exact={data.showInChampions && data.me?.position === r.position} className={clsx('text-sm font-semibold text-brand-900', v3 && 'v8c-pts')} />
+                    <RowPoints points={r.points} exact={data!.showInChampions && data!.me?.position === r.position} className={clsx('text-sm font-semibold text-brand-900', v3 && 'v8c-pts')} />
                     <Pedestal show={look.place !== undefined} position={r.position} />
                   </li>
                 )
-              })}
-            </ol>
+              }
+
+  return (
+    <div className={clsx('grid gap-3', v3 && 'v8-champs')} data-testid="champions-page">
+      <ChampionsHead v3={v3} embedded={embedded} />
+      <div role="tablist" aria-label="Ranking period" className={v3 ? 'v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
+        {PERIODS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            type="button"
+            aria-selected={period === t.id}
+            onClick={() => setPeriod(t.id)}
+            className={
+              v3
+                ? undefined
+                : clsx('min-h-[38px] flex-1 rounded-full text-sm font-semibold transition-colors motion-reduce:transition-none', period === t.id ? 'bg-white text-brand-900 shadow-sm' : 'text-ink-600 hover:text-ink-900')
+            }
+          >
+            {v3 ? PERIOD_CHIP[t.id] : t.label}
+          </button>
+        ))}
+      </div>
+      <p className={clsx('text-meta leading-normal text-ink-600', v3 && 'v8c-lede')}>Ranked by verified Connection Points earned {p.when}. Recognition only, no prizes.</p>
+      {error ? (
+        <Message tone="error">We couldn’t load the ranking. Please try again.</Message>
+      ) : loading && !data ? (
+        <Spinner label="Loading the ranking…" />
+      ) : data ? (
+        <>
+          {!v3 && me(data)}
+          {data.rows.length > 0 ? (
+            v3 ? (
+              <ChampionRows count={data.rows.length} row={(i) => row(data.rows[i], i)} me={me(data)} />
+            ) : (
+              <ol className="overflow-hidden rounded-card border border-card-edge bg-card" data-testid="champions-list">
+                {data.rows.map(row)}
+              </ol>
+            )
           ) : (
-            <EmptyBoard joined={data.showInChampions} clique={false} when={p.when} />
+            <>
+              {v3 && me(data)}
+              <EmptyBoard joined={data.showInChampions} clique={false} when={p.when} />
+            </>
           )}
           <ShowToggle show={data.showInChampions} wording={optIn.wording} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} onReOptIn={() => void reOptIn()} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}

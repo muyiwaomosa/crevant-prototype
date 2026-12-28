@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { Bookmark, Camera, Check, ChevronLeft, Heart, Images, MessageCircle, PenLine, Repeat2, Sparkles, Video } from 'lucide-react'
+import { AtSign, Bookmark, Camera, Check, ChevronLeft, ChevronRight, Hash, Heart, Images, MessageCircle, PenLine, Repeat2, Sparkles, Video } from 'lucide-react'
 import { PictureAvatar } from '../avatars'
-import { paletteField, useV8Field, type V8Field } from '../v8Colour'
+import { useV8Field } from '../v8Colour'
 import { ReactGlyph, V8Chip, V8ColourBlock, V8Counts, V8Pill } from '../v8Primitives'
 import type { QuickPick } from '../quickPicks'
 import { POST_SKINS, POST_SKIN_IDS, POST_SKIN_LABELS, skinField, type PostSkinChoice } from '../postSkins'
 import { STORY_LIMIT } from '../postExtras'
 import { readLabel } from './story'
+import { colourStyle } from './person'
 import { useV8Skin } from './profileCreateSkin'
 import './profile-create.css'
 
@@ -33,11 +34,6 @@ export function videoLimitLabel(maxSeconds: number | null | undefined): string {
 
 type Tile = { id: Exclude<QuickPick, 'text'>; label: string; sub: string; name: string; Icon: typeof Camera }
 
-/** Light: cobalt, coral, violet (the prototype's order). Dark: the fixed blue, red and violet fields. */
-function tileField(i: number, skin: 'light' | 'dark'): V8Field {
-  return skin === 'light' ? paletteField([0, 1, 4][i], 'light') : paletteField([5, 1, 3][i], 'dark')
-}
-
 export function V8QuickPicks({
   offered,
   onPick,
@@ -54,7 +50,6 @@ export function V8QuickPicks({
   /** The line under the title (the sheet shows it; the composer's page has its own heading). */
   sub?: boolean
 }) {
-  const skin = useV8Skin()
   const tiles: Tile[] = (
     [
       { id: 'library', label: 'Library', sub: 'Photos, videos', name: 'Library: choose a photo or video', Icon: Images },
@@ -71,8 +66,7 @@ export function V8QuickPicks({
         </p>
       )}
       <div role="group" aria-label="What to post" className="v8c-qp" style={{ '--v8c-n': Math.max(1, tiles.length) } as CSSProperties} data-testid={testId}>
-        {tiles.map((t, i) => {
-          const f = tileField(i, skin)
+        {tiles.map((t) => {
           return (
             <button
               key={t.id}
@@ -81,7 +75,7 @@ export function V8QuickPicks({
               disabled={busy}
               aria-label={t.name}
               className="v8c-tile"
-              style={{ '--v8-f': f.field, '--v8-t': f.text, '--v8c-pill': f.text === '#FFFFFF' ? 'rgb(0 0 0 / 0.2)' : 'rgb(255 255 255 / 0.45)' } as CSSProperties}
+              style={colourStyle({ library: 0, photo: 1, video: 4 }[t.id])}
               data-testid={`quick-pick-${t.id}`}
             >
               <span className="v8c-ic" aria-hidden="true">
@@ -101,6 +95,47 @@ export function V8QuickPicks({
             <PenLine className="size-4" aria-hidden="true" /> Text post
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+/** Interest and Mention, as rows (the calmer look): a tinted icon, what it is, what is chosen, a chevron. */
+export function V8ComposeRows({ topic, onMention, disabled = false }: { topic: { chosen: boolean; label: string | null; open: boolean; onToggle: () => void } | null; onMention?: () => void; disabled?: boolean }) {
+  if (!topic && !onMention) return null
+  return (
+    <div className="v8c-list" data-quiet="">
+      {topic && (
+        <button
+          type="button"
+          onClick={topic.onToggle}
+          disabled={disabled}
+          aria-expanded={topic.open}
+          aria-label={topic.chosen ? `Interest: ${topic.label ?? 'change your interest'}` : 'Interest: add an interest'}
+          className="v8c-row"
+          data-on={topic.chosen ? '' : undefined}
+          data-testid="composer-topic"
+        >
+          <span className="v8c-row-ic" style={colourStyle(2)} aria-hidden="true">
+            <Hash className="size-5" />
+          </span>
+          <span className="v8c-row-tx">
+            <b>Interest</b>
+            <span>{topic.chosen ? (topic.label ?? 'Interest added') : 'Help the right people find it'}</span>
+          </span>
+          <ChevronRight className="v8c-row-chev size-5 shrink-0" aria-hidden="true" />
+        </button>
+      )}
+      {onMention && (
+        <button type="button" onClick={onMention} disabled={disabled} aria-label="Mention someone" className="v8c-row" data-testid="composer-mention">
+          <span className="v8c-row-ic" style={colourStyle(4)} aria-hidden="true">
+            <AtSign className="size-5" />
+          </span>
+          <span className="v8c-row-tx">
+            <b>Mention someone</b>
+          </span>
+          <ChevronRight className="v8c-row-chev size-5 shrink-0" aria-hidden="true" />
+        </button>
       )}
     </div>
   )

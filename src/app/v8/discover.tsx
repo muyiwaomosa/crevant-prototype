@@ -1,25 +1,16 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Check, Heart, Play, Share, Tag } from 'lucide-react'
+import { Check, Share, Tag } from 'lucide-react'
 import { discoverTopicPostsOf, type DiscoverPersonCard, type Post, type ReactionItem } from '../api'
 import type { CatalogInterest, MyInterests, PopularKind, SearchAll } from '../api/ux13Topics'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, profilePath, useLoad } from '../components'
 import { BackButton, useUrlChoice } from '../navigation'
-import { usePhotoLinks } from '../media'
-import { useVideoLinks, useVideoPoster } from '../video'
-import { markMediaBroken, mosaicKind, useBrokenMedia, useKeptGridScroll } from '../mosaicGrid'
-import { tileExcerpt, tileLabel } from '../profileGrid'
-import { formatDuration } from '../videoPrep'
-import { VideoPlaceholder } from '../videoPlaceholder'
-import { usePostReaction, usePostReactions } from '../reactions'
-import { SplitpostReactionIcon } from '../reactionIcon'
-import { resolvesDark, useDeviceDark, useThemeChoice } from '../theme'
+import { mosaicKind, useBrokenMedia, useKeptGridScroll } from '../mosaicGrid'
+import { tileLabel } from '../profileGrid'
+import { usePostReactions, useReactionsOn } from '../reactions'
 import { useToast } from '../../components/ui'
-import { V8GlassButton, v8FieldStyle } from '../v8Primitives'
-import { V8_LIGHT_RINGS, paletteField, type V8Skin, usePostField, useV8Field } from '../v8Colour'
-import { useKnownPostSkin } from '../postExtras'
-import { skinField } from '../postSkins'
+import { V8GlassButton } from '../v8Primitives'
 import {
   CACHE,
   FollowButton,
@@ -28,45 +19,27 @@ import {
   Scroller,
   SIGNATURE_PAGE,
   discoverPills,
-  hasPicture,
   postsInInterest,
-  heroPost,
   interestPath,
   latestDiscoverPosts,
   loadCreatorsFrom,
   useCatalog,
   useUx13Discover,
 } from '../discover13'
+import { colourStyle, personStyle, rowColours } from './person'
+import { ClassicGrid, ClassicGridSkeleton, ClassicReactionTile, ClassicTile } from './classicGrid'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
-import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, useFrontIsPicture, type ReactionThumbData } from './reactionThumb'
-import { FitTitle } from './fitTitle'
-import { VideoFrame } from './videoFrame'
-import { tileMediaHeight, tileShape, useLearnedShapes, type TileShape } from './tileShape'
+import { reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import './discover.css'
 
 /**
- * v8 redesign (design_v3; the founder-approved "v8" prototype, Dec 25, 2026; simplified in v8.2): Discover, its search
- * results and the interest page. Rendered only while design_v3 is on (discover13.tsx picks these then); with it off Discover is exactly
- * as before. Styles in discover.css, every selector under :root[data-design-v3].
+ * Discover, its search results and the interest page (design_v3), the calmer look (founder approved, Dec 28, 2026):
+ * the search, the topics in colour, then the classic grid (classicGrid.tsx), three across. Rendered only while
+ * design_v3 is on (discover13.tsx picks these then); with it off Discover is exactly as before.
  *
- * The reads are the ones the app already makes (Discover's since PR #436; Top reactions and the reactions feed from
- * Home's former rails). Only numbers a read gives are shown: likes (likeCount), a video's length (durationMs) and the
- * Top reactions page's own counts. Ranking is the server's (Popular, likes), never Connection Points.
- *
- * Light skin ("light but loud"): blocks rotate the fixed palette by position. Dark skin ("full colour"): each block takes
- * a colour sampled from its own picture (v8Colour.ts), starting from the palette colour.
+ * The reads are the ones the app already makes. Only numbers a read gives are shown. Ranking is the server's (Popular,
+ * likes), never Connection Points.
  */
-
-/** The skin, from the app's theme setting (the foundation sets data-theme="dark" from the same reading). */
-export function useV8Skin(): V8Skin {
-  return resolvesDark(useThemeChoice(), useDeviceDark()) ? 'dark' : 'light'
-}
-
-/** The pills' dot colours (prototype PILLC), cycling by position. */
-export const V8_PILL_COLOURS: Record<V8Skin, readonly string[]> = {
-  light: ['#2447A6', '#FF6B4A', '#E0A100', '#2B9A84', '#6D5BD0'],
-  dark: ['#FF6B4A', '#FFC233', '#2FD39A', '#A796FF', '#7FB8FF'],
-}
 
 const FOR_YOU = 'for-you'
 type Pill = ReturnType<typeof discoverPills>[number]
@@ -74,316 +47,37 @@ type MemberSummaryLike = { id: string; username: string; displayName: string }
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
 
 // ---------------------------------------------------------------------------
-// A post's picture: the photo's feed variant or the video's poster (never the file). A failure is reported to the
-// failed-media registry so every list closes up around it. v8.3: a video without a poster gives its own frame instead
-// (`frame`, the signed video link; videoFrame.tsx), never the empty placeholder.
+// The grid: three squares across (classicGrid.tsx), the first twice the size on For you.
 
-type PictureChildren = (src: string | null, onError: () => void, frame?: string | null) => ReactNode
-function Picture({ post, children }: { post: Post; children: PictureChildren }) {
-  return post.media?.kind === 'video' ? <PosterOf post={post}>{children}</PosterOf> : <PhotoOf post={post}>{children}</PhotoOf>
-}
-function PhotoOf({ post, children }: { post: Post; children: PictureChildren }) {
-  const { links, failed } = usePhotoLinks(post.id)
-  useEffect(() => {
-    if (links === null) markMediaBroken(post.id)
-  }, [links, post.id])
-  return <>{children(links?.feed ?? null, () => (markMediaBroken(post.id), failed()))}</>
-}
-function PosterOf({ post, children }: { post: Post; children: PictureChildren }) {
-  const media = post.media?.kind === 'video' ? post.media : null
-  // Every video asks for its links (the shared, batched cache): the poster when it has one, else the file for its frame.
-  const links = useVideoLinks(media ? post.id : null)
-  const frame = links && !links.poster && links.src ? links.src : null
-  return <>{children(links?.poster ?? null, () => markMediaBroken(post.id), frame)}</>
-}
-
-function Cover({ src, onError, testId = 'discover-cover', className = 'v8d-cover', frame = null, onSize }: { src: string | null; onError: () => void; testId?: string; className?: string; frame?: string | null; onSize?: (width: number, height: number) => void }) {
-  if (!src && frame) return <VideoFrame src={frame} onError={onError} onSize={onSize} className={className} testId="v8-video-frame" />
-  if (!src) return null
-  return <img src={src} alt="" decoding="async" loading="lazy" className={className} onError={onError} onLoad={onSize ? (e) => onSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) : undefined} data-testid={testId} />
-}
-
-const videoMs = (p: Post) => (p.media?.kind === 'video' && p.media.durationMs > 0 ? p.media.durationMs : 0)
-
-function VideoBadge({ post }: { post: Post }) {
-  if (post.media?.kind !== 'video') return null
-  const ms = videoMs(post)
-  return (
-    <span className="v8d-vid" aria-hidden="true" data-testid="v8-video-badge">
-      <Play className="size-3 fill-current" strokeWidth={2} />
-      {ms > 0 && <span>{formatDuration(ms)}</span>}
-    </span>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// The colour tiles: a picture over a colour footer (the post's words, the creator and the likes), or, for a words
-// post, the words on the colour. Two columns, tall and short alternating (the prototype's masonry rhythm).
-
-/** The tiles' fixed heights (px) and the gap: tall and short alternate as in the prototype (col 1 tall then short). */
-export const V8_TILE = { tall: 260, short: 208, gap: 10 } as const
-
-/** A tile's colour footer (px): the caption and the creator under the picture (tall 260 - 180, short 208 - 128). */
-export const V8_TILE_FOOT = 80
-/** The column's width (px) before the grid is measured: a 390px phone (16px margins, the 10px gap). */
-export const V8_COLUMN_DEFAULT = 174
-
-/** Where a tile sits (gridPlacements): `wide` spans both columns (column is then 1). */
-export type GridPlacement = { column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null; wide: boolean }
-
-/**
- * Where each tile sits: column (1 or 2) and its rows (1px rows). Tiles go left, right, left, right in reading order (the
- * DOM order a screen reader follows), each column stacking its own; tall on the first and fourth of every four.
- * v8.3: given the tiles' shapes (tileShape.ts) and the column's width, a picture tile is as tall as its picture in its
- * own shape (4:5, 1:1) plus the footer; a words tile, or a picture of unknown size, keeps tall and short.
- * v8.3 (founder, Dec 26: "a landscape video should show in that size and fill the screen"): a landscape picture spans
- * both columns, its 16:9 picture at the grid's full width. It starts below the lower of the two columns and both
- * columns start again below it, left first, with the tall and short rhythm from its start; the order is never changed
- * and nothing overlaps.
- */
-export function gridPlacements(count: number, shapes?: ReadonlyArray<TileShape | null>, columnWidth = V8_COLUMN_DEFAULT): GridPlacement[] {
-  const tops = [1, 1]
-  const out: GridPlacement[] = []
-  const fullWidth = columnWidth * 2 + V8_TILE.gap
-  // The tile's place among the column tiles since the grid's start or the last full-width tile.
-  let k = 0
-  for (let i = 0; i < count; i++) {
-    const shape = shapes?.[i] ?? null
-    if (shape === 'landscape') {
-      const row = Math.max(tops[0], tops[1])
-      const media = tileMediaHeight('landscape', fullWidth)
-      const span = media + V8_TILE_FOOT
-      out.push({ column: 1, row, span, tall: false, shape, media, wide: true })
-      tops[0] = tops[1] = row + span + V8_TILE.gap
-      k = 0
-      continue
-    }
-    const c = k % 2
-    const tall = k % 4 === 0 || k % 4 === 3
-    k++
-    const media = shape ? tileMediaHeight(shape, columnWidth) : null
-    const span = media !== null ? media + V8_TILE_FOOT : tall ? V8_TILE.tall : V8_TILE.short
-    out.push({ column: c + 1, row: tops[c], span, tall: shape ? shape === 'portrait' : tall, shape, media, wide: false })
-    tops[c] += span + V8_TILE.gap
-  }
-  return out
-}
-
-/** A placement's CSS grid position. */
-export const gridCellStyle = (a: GridPlacement): CSSProperties => ({ gridColumn: a.wide ? '1 / -1' : a.column, gridRow: `${a.row} / span ${a.span}` })
-
-/** The grid's column width (px), measured as the screen changes; the 390px phone's until then. */
-function useColumnWidth(): [(el: HTMLElement | null) => void, number] {
-  const [width, setWidth] = useState(V8_COLUMN_DEFAULT)
-  const [el, ref] = useState<HTMLElement | null>(null)
-  useEffect(() => {
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () => {
-      const w = el.getBoundingClientRect().width
-      if (w > 0) setWidth(Math.round((w - V8_TILE.gap) / 2))
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [el])
-  return [ref, width]
-}
-
-export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { posts: Post[]; label: string; ranked?: boolean; start?: number; testId?: string }) {
-  const skin = useV8Skin()
-  // Dark skin: each tile's sampled hue, by post, so the next tile in reading order never repeats its neighbour's.
-  const [hues, setHues] = useState<Record<string, number>>({})
-  const report = (id: string, hue: number) => setHues((h) => (h[id] === hue ? h : { ...h, [id]: hue }))
-  const [ref, columnWidth] = useColumnWidth()
-  // v8.3: a take (a post that reacts to another) is shown as the Reactions tab shows it (the Stacked reaction thumbnail),
-  // in every tab; from the same batched, cached read the tiles' reaction badges use. Its tile keeps the tall and short rhythm.
+export function V8Grid({ posts, label, ranked = false, lead = false, testId }: { posts: Post[]; label: string; ranked?: boolean; lead?: boolean; testId?: string }) {
+  // The reactions among them, in one batched, cached read (each tile's own asks for the same).
   const takes = usePostReactions(posts.map((p) => p.id))
-  const reactionOf = (p: Post) => takes.info.get(p.id)?.reaction ?? null
-  // v8.3: a picture's shape is the stored one; a record without a size learns it from the picture once it loads.
-  const shapes = useLearnedShapes()
-  const visual = (p: Post) => hasPicture(p) || p.media?.kind === 'video'
-  const at = gridPlacements(posts.length, posts.map((p) => (!reactionOf(p) && visual(p) ? shapes.shapeFor(p) : null)), columnWidth)
   return (
-    <ul ref={ref} className="v8d-grid" aria-label={label} data-testid={testId}>
-      {posts.map((post, i) => (
-        <li key={post.id} className="v8d-cell" data-wide={at[i].wide ? '' : undefined} style={gridCellStyle(at[i])}>
-          {reactionOf(post) ? (
-            <V8ReactionTile d={thumbFromTake(post, reactionOf(post))} index={i + start} skin={skin} tall={at[i].tall} rank={ranked ? i + 1 : 0} />
-          ) : (
-            <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} onSize={tileShape(post) ? undefined : shapes.learn} />
-          )}
-        </li>
-      ))}
-    </ul>
+    <ClassicGrid label={label} testId={testId} lead={lead}>
+      {posts.map((post, i) => {
+        const reaction = takes.info.get(post.id)?.reaction ?? null
+        const name = reaction ? reactionLabel(thumbFromTake(post, reaction)) : tileLabel(post, { length: post.media?.kind === 'video' })
+        return <ClassicTile key={post.id} post={post} label={ranked ? `Number ${i + 1}. ${name}` : name} mark={ranked ? String(i + 1) : null} state={LINK_STATE} testId="mosaic-tile" />
+      })}
+    </ClassicGrid>
   )
 }
 
-type TileProps = {
-  post: Post
-  index: number
-  skin: V8Skin
-  rank: number
-  tall: boolean
-  shape?: TileShape | null
-  media?: number | null
-  avoidHue?: number
-  onHue: (id: string, hue: number) => void
-  /** Given only when the record has no size: the loaded picture's natural size, so the grid learns its shape. */
-  onSize?: (id: string, width: number, height: number) => void
-}
-
-function V8Tile(props: TileProps) {
-  if (!hasPicture(props.post) && props.post.media?.kind !== 'video') return <TileBody {...props} src={null} onError={() => undefined} />
-  return <Picture post={props.post}>{(src, onError, frame) => <TileBody {...props} src={src} onError={onError} frame={frame ?? null} />}</Picture>
-}
-
-function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, onSize, src, onError, frame = null }: TileProps & { src: string | null; onError: () => void; frame?: string | null }) {
-  // One post, one colour: a photo or video tile is coloured as its Home card and post page are (sampled from the same
-  // picture, in both skins, under the same record: usePostField), and a creator's chosen skin already read elsewhere wins.
-  const pictured = hasPicture(post) || post.media?.kind === 'video'
-  const poster = useVideoPoster(post.media?.kind === 'video' ? post.id : null)
-  const sampleSrc = hasPicture(post) ? (src ?? undefined) : post.media?.kind === 'video' ? poster : null
-  const auto = usePostField({ postId: post.id, sampleId: pictured ? `post:${post.id}` : null, src: sampleSrc, index: index + 1, skin: pictured ? 'dark' : skin, avoidHue })
-  const field = skinField(useKnownPostSkin(post.id), skin, auto)
-  useEffect(() => {
-    if (skin === 'dark' || pictured) onHue(post.id, field.hue)
-  }, [skin, pictured, post.id, field.hue, onHue])
-  const video = post.media?.kind === 'video'
-  const words = hasPicture(post) || video ? null : tileExcerpt(post.body)
-  const caption = tileExcerpt(post.body)
-  // A reaction (take) says so, as the mosaic tile does.
-  const take = !!usePostReaction(post.id)?.reaction
-  const base = tileLabel(post, { take, length: videoMs(post) > 0, handle: false })
-  const label = rank ? `Number ${rank}. ${base}` : base
-  return (
-    <Link
-      to={`/app/post/${post.id}`}
-      state={LINK_STATE}
-      aria-label={label}
-      className="v8d-tile"
-      data-tall={tall ? '' : undefined}
-      data-shape={words === null && shape ? shape : undefined}
-      data-kind={words !== null ? 'text' : (post.media?.kind ?? 'text')}
-      data-post-id={post.id}
-      data-testid="mosaic-tile"
-      style={v8FieldStyle(field)}
-    >
-      {words === null && (
-        <span className="v8d-tile-media" aria-hidden="true" style={media !== null ? { height: media } : undefined}>
-          {video && !hasPicture(post) && <VideoPlaceholder testId="v8-video-neutral" />}
-          <Cover src={src} onError={onError} testId="v8-tile-picture" frame={video ? frame : null} onSize={onSize ? (w, h) => onSize(post.id, w, h) : undefined} />
-        </span>
-      )}
-      {rank > 0 && (
-        <i className="v8d-rank" aria-hidden="true" data-testid="v8-rank">
-          {rank}
-        </i>
-      )}
-      {(take || video) && (
-        <span className="v8d-badges" aria-hidden="true">
-          {take && (
-            <span className="v8d-take" data-testid="mosaic-reaction-badge">
-              <SplitpostReactionIcon className="size-[18px]" />
-            </span>
-          )}
-          <VideoBadge post={post} />
-        </span>
-      )}
-      <span className="v8d-tile-foot" aria-hidden="true">
-        {words !== null ? <b className="v8d-tile-words">{words}</b> : caption && <b className="v8d-tile-cap">{caption}</b>}
-        <small className="v8d-tile-by">
-          <span className="truncate">{firstName(post.author.displayName)}</span>
-          {post.likeCount > 0 && (
-            <>
-              <span>·</span>
-              <Heart className="size-3 shrink-0" strokeWidth={2.4} />
-              <span className="tabular-nums">{post.likeCount.toLocaleString('en')}</span>
-            </>
-          )}
-        </small>
-      </span>
-    </Link>
-  )
-}
-
-/**
- * Reactions as tiles (v8.3, founder Dec 25: "the reactions posts don't have thumbnails"; "a unique thumbnail to capture
- * the essence of the reaction"): the same masonry as V8Grid, each tile led by the Stacked reaction thumbnail
- * (reactionThumb.tsx: both posts, both people and "Reacted to X"), then the reaction's words (when its card shows a
- * picture; a words reaction's card already holds them), the reactor and the likes.
- */
+/** Reactions as tiles, each in its corner frame. */
 export function V8ReactionGrid({ items, label, testId }: { items: ReactionThumbData[]; label: string; testId?: string }) {
-  const skin = useV8Skin()
   const isBroken = useBrokenMedia()
-  const shown = items.filter((d) => !isBroken(d.id))
-  const at = gridPlacements(shown.length)
   return (
-    <ul className="v8d-grid" aria-label={label} data-testid={testId}>
-      {shown.map((d, i) => (
-        <li key={d.id} className="v8d-cell" style={gridCellStyle(at[i])}>
-          <V8ReactionTile d={d} index={i} skin={skin} tall={at[i].tall} />
-        </li>
-      ))}
-    </ul>
+    <ClassicGrid label={label} testId={testId}>
+      {items
+        .filter((d) => !isBroken(d.id))
+        .map((d) => (
+          <ClassicReactionTile key={d.id} d={d} state={LINK_STATE} />
+        ))}
+    </ClassicGrid>
   )
 }
 
-function V8ReactionTile({ d, index, skin, tall, rank = 0 }: { d: ReactionThumbData; index: number; skin: V8Skin; tall: boolean; rank?: number }) {
-  const field = skinField(useKnownPostSkin(d.id), skin, usePostField({ postId: d.id, sampleId: null, src: null, index: index + 1, skin }))
-  const caption = tileExcerpt(d.body)
-  const pictured = useFrontIsPicture(d)
-  return (
-    <Link
-      to={`/app/post/${d.id}`}
-      state={LINK_STATE}
-      aria-label={rank ? `Number ${rank}. ${reactionLabel(d)}` : reactionLabel(d)}
-      className="v8d-tile v8d-rxtile"
-      data-tall={tall ? '' : undefined}
-      data-kind="reaction"
-      data-ranked={rank > 0 ? '' : undefined}
-      data-post-id={d.id}
-      data-testid="mosaic-tile"
-      style={v8FieldStyle(field)}
-    >
-      <span className="v8d-tile-media" aria-hidden="true">
-        <ReactionThumbArt d={d} size="tile" field={field} />
-      </span>
-      {rank > 0 && (
-        <i className="v8d-rank" aria-hidden="true" data-testid="v8-rank">
-          {rank}
-        </i>
-      )}
-      <span className="v8d-tile-foot" aria-hidden="true">
-        {pictured && caption && <b className="v8d-tile-cap">{caption}</b>}
-        <small className="v8d-tile-by">
-          <span className="truncate">{firstName(d.reactor.displayName)}</span>
-          {d.likeCount > 0 && (
-            <>
-              <span>·</span>
-              <Heart className="size-3 shrink-0" strokeWidth={2.4} />
-              <span className="tabular-nums">{d.likeCount.toLocaleString('en')}</span>
-            </>
-          )}
-        </small>
-      </span>
-    </Link>
-  )
-}
-
-export function V8GridSkeleton({ label = 'Loading posts' }: { label?: string }) {
-  return (
-    <div className="v8d-grid v8d-skeleton" role="status" aria-label={label} data-testid="v8-grid-skeleton">
-      {[0, 1].map((c) => (
-        <div key={c} className="v8d-col">
-          {[0, 1].map((r) => (
-            <span key={r} className="v8d-skel-tile" data-tall={(c + r) % 2 === 0 ? '' : undefined} />
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
+export const V8GridSkeleton = ClassicGridSkeleton
 
 // ---------------------------------------------------------------------------
 // A section head: the title (Inter 800), an optional "See all" link and an optional sub line.
@@ -407,26 +101,18 @@ function SectionHead({ id, title, sub, subTestId, seeAll }: { id: string; title:
 }
 
 // ---------------------------------------------------------------------------
-// Discover (v8.2, founder review Dec 25: "simplify; For you should show what the member is likely to enjoy; Interests an
-// option showing the categories and creators"): one segmented control under the search, For you | Interests |
-// Reactions (Reactions moved here from Home). discover13.tsx draws the control and the address (?tab=); these are the
-// views. Only the reads Discover already makes.
-//
-// - For you (V8ForYou): one stream of posts. The member's interests first (one app_discover_topic_posts read each, in
-//   the order chosen, one from each in turn), then this week's Popular in those interests, then the rest of Popular
-//   (trending overall); with no interests chosen, the For you feed (app_discover_feed) then Popular. Each post once, the
-//   member's own left out. One compact "Creators you may like" row after the first tiles. Shown a page at a time.
-// - Interests (V8InterestsView): every interest as a colour tile, the member's own first and marked, each opening its
-//   interest page; then creators to follow (app_discover_creators).
-// - Reactions (V8ReactionsView): Top reactions (app_top_reactions) and the latest reactions from the people they follow
-//   and their Clique (app_reactions_feed). Each part hides when its read is missing or empty.
+// Discover itself: the topics as coloured chips (V8TopicChips), then For you (V8ForYou), one stream of posts: the
+// member's interests first (one app_discover_topic_posts read each, in the order chosen, one from each in turn), then
+// this week's Popular in those interests, then the rest of Popular (what is trending overall); with no interests chosen,
+// the For you feed (app_discover_feed) then Popular. Each post once, the member's own left out. One "Creators you may
+// like" row after the first tiles. Shown a page at a time.
 
 /** How many of the member's interests For you reads (one app_discover_topic_posts read each, the same read a pill makes). */
 export const FOR_YOU_READS = 3
 /** For you's page: the tiles shown at first and added by each Show more. */
-export const FOR_YOU_PAGE = 12
+export const FOR_YOU_PAGE = 18
 /** The Creators you may like row comes after this many tiles (or after the stream when it is shorter). */
-export const FOR_YOU_CREATORS_AFTER = 6
+export const FOR_YOU_CREATORS_AFTER = 12
 
 /**
  * The member's interests as Discover reads them: For you, then their own interests (a chosen topic counts as its
@@ -457,13 +143,6 @@ export function interleave(lists: ReadonlyArray<readonly Post[]>): Post[] {
       if (p && !seen.has(p.id)) (seen.add(p.id), out.push(p))
     }
   return out
-}
-
-/** "Travel", "Travel and Art", "your interests": what a line calls the interests it covers. */
-export function interestsTitle(interests: ReadonlyArray<{ label: string }>): string {
-  if (interests.length === 1) return interests[0].label
-  if (interests.length === 2) return `${interests[0].label} and ${interests[1].label}`
-  return 'your interests'
 }
 
 /**
@@ -499,15 +178,48 @@ function useDiscoverInterests() {
 
 type Creator = DiscoverPersonCard & { isNewCreator?: boolean }
 
+/** The topics, in colour: For you (Discover itself), the member's interests (else the catalog's), then every interest. */
+export function V8TopicChips({ forYou }: { forYou: boolean }) {
+  const { interests, known, own, ownInterests } = useDiscoverInterests()
+  const first = own ? ownInterests : interests.filter((i) => i.sensitivity === 'standard')
+  const shown = first.slice(0, 8)
+  return (
+    <nav aria-label="Topics">
+      <ul className="v8d-chips no-scrollbar" data-testid="discover-topics">
+        <li>
+          <Link to="/app/discover" replace className="v8d-chip" data-on={forYou ? 'true' : undefined} aria-current={forYou ? 'page' : undefined} data-testid="discover-pill-for-you">
+            For you
+          </Link>
+        </li>
+        {shown.map((i, n) => (
+          <li key={i.id}>
+            <Link to={interestPath(i)} className="v8d-chip" style={topicStyle(n)} aria-label={own ? `${i.label}, one of your interests` : undefined} data-mine={own ? '' : undefined} data-testid="topic-chip">
+              {i.label}
+            </Link>
+          </li>
+        ))}
+        {known && interests.length > 0 && (
+          <li>
+            <Link to="/app/discover/topics" className="v8d-chip" data-look="all" data-testid="discover-all-interests">
+              All interests
+            </Link>
+          </li>
+        )}
+      </ul>
+    </nav>
+  )
+}
+
+/** A topic's colour by its place: coral first, as the chips read best beside the cobalt For you. */
+const topicStyle = (n: number) => colourStyle(1 + (n % 5))
+
 /** For you. `feed` latest: the newest For you posts instead (Filters); `kind`: photos, videos or words only. */
-export function V8ForYou({ feed = 'popular', kind = null, onOwnInterests }: { feed?: 'popular' | 'latest'; kind?: PopularKind | null; onOwnInterests?: (own: boolean) => void }) {
+export function V8ForYou({ feed = 'popular', kind = null }: { feed?: 'popular' | 'latest'; kind?: PopularKind | null }) {
   const api = useAppApi()
   const me = useMaybeMyProfile()?.profile.id ?? null
-  const { known, own, ownInterests } = useDiscoverInterests()
+  const { known, ownInterests } = useDiscoverInterests()
   const isBroken = useBrokenMedia()
-  useEffect(() => {
-    if (known) onOwnInterests?.(own)
-  }, [known, own, onOwnInterests])
+  const reactionsOn = useReactionsOn()
   const sources = ownInterests.slice(0, FOR_YOU_READS)
   const ids = sources.map((i) => i.id).join(',')
   // The member's interests' reads (a failed one only leaves its posts out), or the For you feed with none chosen.
@@ -542,7 +254,7 @@ export function V8ForYou({ feed = 'popular', kind = null, onOwnInterests }: { fe
   const rowPeople = ranked.slice(0, 8)
   const what = feed === 'latest' ? 'Latest posts' : 'Posts for you'
   if (lists.error !== null && !lists.data) return <ErrorNote error={lists.error} />
-  if (loading && stream.length === 0) return <V8GridSkeleton label={`Loading ${what.toLowerCase()}`} />
+  if (loading && stream.length === 0) return <V8GridSkeleton label={`Loading ${what.toLowerCase()}`} lead />
   if (stream.length === 0)
     return (
       <div className="v8d-empty" data-testid="discover-empty">
@@ -568,9 +280,9 @@ export function V8ForYou({ feed = 'popular', kind = null, onOwnInterests }: { fe
         {what}
       </h2>
       <div data-testid="discover-grid">
-        <V8Grid posts={head} label={what} />
+        <V8Grid posts={head} label={what} lead={head.length > 3} />
         {row}
-        {tail.length > 0 && <V8Grid posts={tail} label={`More ${what.toLowerCase()}`} start={head.length} />}
+        {tail.length > 0 && <V8Grid posts={tail} label={`More ${what.toLowerCase()}`} />}
       </div>
       {stream.length > shown ? (
         <button type="button" className="v8d-btn v8d-more" data-look="secondary" onClick={() => setShown((n) => n + FOR_YOU_PAGE)} data-testid="discover-for-you-more">
@@ -584,6 +296,11 @@ export function V8ForYou({ feed = 'popular', kind = null, onOwnInterests }: { fe
               See this week’s popular posts
             </Link>
           )}
+          {feed !== 'latest' && reactionsOn && (
+            <Link to={TOP_REACTIONS_PATH} className="v8d-end-link" data-testid="discover-top-reactions-link">
+              Top reactions across Splitpost
+            </Link>
+          )}
         </p>
       )}
     </section>
@@ -592,7 +309,7 @@ export function V8ForYou({ feed = 'popular', kind = null, onOwnInterests }: { fe
 
 /** Creators you may like: one compact sideways row, each a face, the first name, what they post about and Follow. */
 function V8CreatorsRow({ people, sources, following, onFollow }: { people: Creator[]; sources: CatalogInterest[]; following: (id: string, base: boolean) => boolean; onFollow: (id: string) => (f: boolean) => void }) {
-  const skin = useV8Skin()
+  const rings = rowColours(people.map((c) => c.id))
   return (
     <section aria-labelledby="v8d-cyml" className="v8d-cyml" data-testid="discover-creators-row">
       <SectionHead
@@ -607,11 +324,10 @@ function V8CreatorsRow({ people, sources, following, onFollow }: { people: Creat
       <Scroller label="Creators you may like" className="v8d-rail v8d-cyml-rail">
         {people.map((c, i) => {
           const to = profilePath(c)
-          const ring = paletteField(i, skin).field
           const about = sources.find((s) => postsInInterest(c, s))?.label ?? c.postingTopics[0]?.label ?? (c.isNewCreator ? 'New creator' : null)
           const who = (
             <>
-              <span className="v8d-ring v8d-ring-big" style={{ '--v8d-ring': ring } as CSSProperties} aria-hidden="true">
+              <span className="v8d-ring v8d-ring-big" style={{ '--v8d-ring': rings[i].ring } as CSSProperties} aria-hidden="true">
                 <MemberAvatar member={c} size={64} />
               </span>
               <span className="v8d-face-name">{firstName(c.displayName)}</span>
@@ -637,177 +353,42 @@ function V8CreatorsRow({ people, sources, following, onFollow }: { people: Creat
 }
 
 // ---------------------------------------------------------------------------
-// Interests: every interest as a colour tile (the member's own first, marked), then creators to follow.
+// Every interest (See all interests, /app/discover/topics): soft tinted tiles, the member's own first and marked.
 
-/** An interest as a colour tile: a tag, its name in Archivo capitals (fitted), its description (else its topic count). */
-export function V8InterestTile({ interest: i, index, skin, className, testId, mine = false }: { interest: CatalogInterest; index: number; skin: V8Skin; className?: string; testId: string; mine?: boolean }) {
+function V8InterestTile({ interest: i, index, mine = false }: { interest: CatalogInterest; index: number; mine?: boolean }) {
   return (
-    <Link
-      to={interestPath(i)}
-      className={`v8d-it v8-press ${className ?? ''}`}
-      style={v8FieldStyle(paletteField(index + 1, skin))}
-      aria-label={mine ? `${i.label}, one of your interests` : undefined}
-      data-mine={mine ? '' : undefined}
-      data-testid={testId}
-    >
-      <Tag className="v8d-it-tag" strokeWidth={2.2} aria-hidden="true" />
+    <Link to={interestPath(i)} className="v8d-it" style={topicStyle(index)} aria-label={mine ? `${i.label}, one of your interests` : undefined} data-mine={mine ? '' : undefined} data-testid="topic-tile">
+      <span className="v8d-it-name">{i.label}</span>
+      <span className="v8d-it-desc">{i.description || `${i.topics.length} ${i.topics.length === 1 ? 'topic' : 'topics'}`}</span>
       {mine && (
         <span className="v8d-it-mine" aria-hidden="true" data-testid="discover-interest-mine">
           <Check className="size-3.5" strokeWidth={3} />
           Yours
         </span>
       )}
-      <FitTitle text={i.label} className="v8d-it-name" />
-      <span className="v8d-it-desc">{i.description || `${i.topics.length} ${i.topics.length === 1 ? 'topic' : 'topics'}`}</span>
     </Link>
   )
 }
 
-/** Every interest, two columns of colour tiles (See all interests, /app/discover/topics). */
-export function V8InterestsGrid({ interests }: { interests: CatalogInterest[] }) {
-  const skin = useV8Skin()
-  return (
-    <div className="v8d-it-grid" data-testid="topics-grid">
-      {interests.map((i, n) => (
-        <V8InterestTile key={i.id} interest={i} index={n} skin={skin} testId="topic-tile" />
-      ))}
-    </div>
-  )
-}
-
-/**
- * The Interests view: the member's interests first (marked "Yours"), then every other interest, all as colour tiles
- * opening the interest page; Edit (or Choose) your interests; then creators to follow from app_discover_creators.
- */
-export function V8InterestsView({ onOwnInterests, root = false }: { onOwnInterests?: (own: boolean) => void; /** v8.3: Discover itself (the interests only; creators live on each interest's page). */ root?: boolean } = {}) {
-  const api = useAppApi()
-  const skin = useV8Skin()
-  const me = useMaybeMyProfile()?.profile.id ?? null
-  const { myInterests, catalog, mine, interests, known, own, ownInterests } = useDiscoverInterests()
-  const creators = useLoad(async () => (root ? null : await loadCreatorsFrom(api, null)), [api, root], { cacheKey: `${CACHE}:v8:creators${root ? ':none' : ''}` })
-  const [followed, setFollowed] = useState<Record<string, boolean>>({})
-  useKeptGridScroll('discover:topics', catalog.data !== undefined)
-  useEffect(() => {
-    if (known) onOwnInterests?.(own)
-  }, [known, own, onOwnInterests])
+export function V8InterestsGrid() {
+  const { myInterests, mine, interests, own, ownInterests } = useDiscoverInterests()
   const ownIds = new Set(ownInterests.map((i) => i.id))
   const others = interests.filter((i) => !ownIds.has(i.id))
-  const people = root ? [] : (creators.data?.rows ?? []).filter((c) => c.id !== me && !c.followedByMe).slice(0, 6)
-  const canChoose = myInterests && mine.data?.available === true
-  let n = 0
   return (
-    <div className="flex flex-col" data-testid="discover-interests">
-      <section aria-labelledby="v8d-cats" className="v8d-sec v8d-sec-first">
-        <SectionHead
-          id="v8d-cats"
-          title="Interests"
-          sub={root ? null : own ? 'Yours first, then everything else on Splitpost' : 'Everything on Splitpost, by interest'}
-          seeAll={
-            canChoose && (
-              <Link to="/app/interests" className="v8d-lk" data-testid={own ? 'discover-edit-interests' : 'discover-choose-interests'}>
-                {own ? 'Edit' : 'Choose yours'}
-              </Link>
-            )
-          }
-        />
-        {catalog.error !== null ? (
-          <ErrorNote error={catalog.error} />
-        ) : !known ? (
-          <TopicsTilesSkeleton />
-        ) : (
-          <div data-testid="topics-grid" className="v8d-cats">
-            {own && ownInterests.length > 0 && (
-              <>
-                <h3 className="v8d-lhead v8d-cats-head">Your interests</h3>
-                <div className="v8d-it-grid" data-testid="discover-your-interests">
-                  {ownInterests.map((i) => (
-                    <V8InterestTile key={i.id} interest={i} index={n++} skin={skin} testId="topic-tile" mine />
-                  ))}
-                </div>
-              </>
-            )}
-            {others.length > 0 && (
-              <>
-                {own && ownInterests.length > 0 && <h3 className="v8d-lhead v8d-cats-head">More interests</h3>}
-                <div className="v8d-it-grid" data-testid="discover-all-interests">
-                  {others.map((i) => (
-                    <V8InterestTile key={i.id} interest={i} index={n++} skin={skin} testId="topic-tile" />
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-      </section>
-      {people.length > 0 && (
-        <section aria-labelledby="v8d-follow" className="v8d-sec" data-testid="discover-creators">
-          <SectionHead
-            id="v8d-follow"
-            title="Creators to follow"
-            sub="People posting in the interests here"
-            seeAll={
-              <Link to="/app/discover?tab=creators" replace className="v8d-lk" aria-label="See all creators" data-testid="discover-creators-see-all">
-                See all
-              </Link>
-            }
-          />
-          <ul className="v8d-new" role="list">
-            {people.map((c, i) => (
-              <li key={c.id}>
-                <V8CreatorRow creator={c} index={i} skin={skin} following={followed[c.id] ?? c.followedByMe} onFollow={(f) => setFollowed((m) => ({ ...m, [c.id]: f }))} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  )
-}
-
-function TopicsTilesSkeleton() {
-  return (
-    <div className="v8d-it-grid" role="status" aria-label="Loading interests" data-testid="v8-interests-loading">
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="v8d-skel-tile" />
-      ))}
-    </div>
-  )
-}
-
-/** A creator to follow: their picture in a coloured ring, their name, their topic and "New creator" (the server's flag), Follow. */
-function V8CreatorRow({ creator: c, index, skin, following, onFollow }: { creator: Creator; index: number; skin: V8Skin; following: boolean; onFollow: (f: boolean) => void }) {
-  const ring = skin === 'light' ? V8_LIGHT_RINGS[index % V8_LIGHT_RINGS.length] : paletteField(index, 'dark').field
-  const to = profilePath(c)
-  const topic = c.postingTopics[0]?.label ?? null
-  const body = (
-    <>
-      <span className="v8d-ring" style={{ '--v8d-ring': ring } as CSSProperties} aria-hidden="true">
-        <MemberAvatar member={c} size={52} />
-      </span>
-      <span className="v8d-row-text">
-        <b>{c.displayName}</b>
-        <span>
-          {topic ?? `@${c.username}`}
-          {c.isNewCreator === true && (
-            <>
-              {' · '}
-              <span data-testid="new-creator">New creator</span>
-            </>
-          )}
-        </span>
-      </span>
-    </>
-  )
-  return (
-    <div className="v8d-row" data-testid="creator-row">
-      {to ? (
-        <Link to={to} className="v8d-row-who" aria-label={`Open ${c.displayName}`}>
-          {body}
+    <div data-testid="topics-grid">
+      {myInterests && mine.data?.available === true && (
+        <Link to="/app/interests" className="v8d-lk v8d-it-edit" data-testid={own ? 'discover-edit-interests' : 'discover-choose-interests'}>
+          {own ? 'Edit your interests' : 'Choose your interests'}
         </Link>
-      ) : (
-        <span className="v8d-row-who">{body}</span>
       )}
-      <FollowButton person={{ ...c, followedByMe: following }} source="discover" onChange={onFollow} look="v8-row" />
+      <div className="v8d-it-grid">
+        {ownInterests.map((i, n) => (
+          <V8InterestTile key={i.id} interest={i} index={n} mine />
+        ))}
+        {others.map((i, n) => (
+          <V8InterestTile key={i.id} interest={i} index={ownInterests.length + n} />
+        ))}
+      </div>
     </div>
   )
 }
@@ -863,11 +444,11 @@ export function V8LatestReactionsPart({ first }: { first: ReactionItem[] }) {
 // Creators, Posts, Interests: the prototype's names), then Interests (interests and their topics), Creators and Posts.
 
 type SearchFilter = 'all' | 'creators' | 'posts' | 'topics'
-const SEARCH_FILTERS: Array<[SearchFilter, string, string | null]> = [
-  ['all', 'All', null],
-  ['creators', 'Creators', '#6D5BD0'],
-  ['posts', 'Posts', '#FF6B4A'],
-  ['topics', 'Interests', '#2B9A84'],
+const SEARCH_FILTERS: Array<[SearchFilter, string]> = [
+  ['all', 'All'],
+  ['creators', 'Creators'],
+  ['posts', 'Posts'],
+  ['topics', 'Interests'],
 ]
 const SEARCH_FILTER_KEYS: readonly SearchFilter[] = SEARCH_FILTERS.map(([k]) => k)
 
@@ -894,15 +475,13 @@ export function V8SearchResults({ q, cacheKey }: { q: string; cacheKey: string }
       ) : (
         <>
           <div role="group" aria-label="Show results" className="v8d-pills no-scrollbar" data-testid="v8-search-filters">
-            {SEARCH_FILTERS.map(([key, label, colour]) => (
+            {SEARCH_FILTERS.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 className="v8d-pill"
                 aria-pressed={filter === key}
                 data-on={filter === key ? 'true' : undefined}
-                data-dot={colour ? '' : undefined}
-                style={colour ? ({ '--v8d-pc': colour } as CSSProperties) : undefined}
                 onClick={() => setFilter(key)}
                 data-testid={`v8-search-filter-${key}`}
               >
@@ -1033,14 +612,12 @@ export function V8TopicView({
   myInterests: boolean
   node: string
 }) {
-  const skin = useV8Skin()
   const me = useMaybeMyProfile()?.profile.id ?? null
   const isBroken = useBrokenMedia()
   const navigate = useNavigate()
   // v8.3 Back: Top, New or Reactions is in the address (?sort=), so Back from a post opened here returns to it.
   const [sort, setSort] = useUrlChoice<TopicSort>('sort', TOPIC_SORTS)
   const list = (posts ?? []).filter((p) => !isBroken(p.id))
-  const hero = heroPost(list, isBroken)
   // Top: the most liked of the posts read so far (likes only, never Connection Points); New: newest first, as read.
   // Reactions (the prototype's third tab): the posts read so far that are reactions (takes), from the same batched read
   // the tiles' reaction badges use; the tab shows only once that read has answered and found some.
@@ -1057,27 +634,24 @@ export function V8TopicView({
   const [followed, setFollowed] = useState<Record<string, boolean>>({})
   // Shown once the read has answered, so its creators never arrive in front of a row already snapped in place.
   const people = creators.data !== undefined || creators.error !== null ? interestCreators(creators.data?.rows ?? [], list, interest, topic, me) : []
-  const solid = useScrolledPast(240)
+  const rings = rowColours(people.slice(0, 12).map((c) => c.id))
+  const solid = useScrolledPast(90)
   return (
     <section aria-label={title} className="v8d-topic" data-testid="topic-page" data-v8-push="" data-v8="topic">
-      <div className="v8d-bar" data-clear={solid ? undefined : ''} data-testid="v8-topic-bar">
+      <div className="v8d-bar" data-solid={solid ? '' : undefined} data-testid="v8-topic-bar">
         <BackButton parent={topic ? interestPath(interest) : '/app/discover'} className="v8d-back" />
         <span className="v8d-bar-title" aria-hidden={!solid}>
           {solid ? title : ''}
         </span>
         <ShareInterest title={title} />
       </div>
-      {hero ? (
-        <Picture post={hero}>{(src, onError, frame) => <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} post={hero} src={src} frame={frame ?? null} onError={onError} skin={skin} myInterests={myInterests} node={node} />}</Picture>
-      ) : (
-        <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} post={null} src={null} onError={() => undefined} skin={skin} myInterests={myInterests} node={node} />
-      )}
+      <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} myInterests={myInterests} node={node} />
       {!topic && interest.topics.length > 0 && (
         <nav aria-label={`Topics in ${interest.label}`}>
-          <ul className="v8d-pills v8d-subtopics no-scrollbar" data-testid="v8-subtopics">
+          <ul className="v8d-chips no-scrollbar" data-testid="v8-subtopics">
             {interest.topics.map((t, i) => (
               <li key={t.id}>
-                <Link to={`${interestPath(interest)}/${encodeURIComponent(t.id)}`} className="v8d-pill" data-dot="" style={{ '--v8d-pc': V8_PILL_COLOURS[skin][i % 5] } as CSSProperties}>
+                <Link to={`${interestPath(interest)}/${encodeURIComponent(t.id)}`} className="v8d-chip" style={topicStyle(i)}>
                   {t.label}
                 </Link>
               </li>
@@ -1098,12 +672,11 @@ export function V8TopicView({
           />
           <Scroller label={`Creators in ${title}`} className="v8d-rail v8d-cyml-rail">
             {people.slice(0, 12).map((c, i) => {
-              const ring = paletteField(i, skin).field
-              const to = profilePath(c)
+                  const to = profilePath(c)
               const about = c.listed ? (c.postingTopics.find((t) => t.id === node)?.label ?? c.postingTopics[0]?.label ?? (c.isNewCreator ? 'New creator' : null)) : 'Posts here'
               const inner = (
                 <>
-                  <span className="v8d-ring v8d-ring-big" style={{ '--v8d-ring': ring } as CSSProperties} aria-hidden="true">
+                  <span className="v8d-ring v8d-ring-big" style={{ '--v8d-ring': rings[i].ring } as CSSProperties} aria-hidden="true">
                     <MemberAvatar member={c} size={64} />
                   </span>
                   <span className="v8d-face-name">{firstName(c.displayName)}</span>
@@ -1142,7 +715,7 @@ export function V8TopicView({
       ) : (
         list.length > 0 && (
           <>
-            <div role="tablist" aria-label={`Posts in ${title}`} className="v8d-seg" data-testid="v8-interest-tabs">
+            <div role="tablist" aria-label={`Posts in ${title}`} className="v8-seg v8d-tabs" data-testid="v8-interest-tabs">
               {tabs.map(([key, label]) => (
                 <button
                   key={key}
@@ -1150,7 +723,6 @@ export function V8TopicView({
                   role="tab"
                   aria-selected={current === key}
                   tabIndex={current === key ? 0 : -1}
-                  className="v8d-seg-btn"
                   onClick={() => setSort(key)}
                   onKeyDown={(e) => {
                     // Arrow keys move between the tabs (and choose), wrapping at the ends.
@@ -1176,7 +748,7 @@ export function V8TopicView({
                   </Link>
                 </>
               ) : (
-                <V8Grid posts={shown} label={`Posts in ${title}`} start={1} testId="v8-interest-grid" />
+                <V8Grid posts={shown} label={`Posts in ${title}`} testId="v8-interest-grid" />
               )}
             </div>
             {more && (
@@ -1191,32 +763,20 @@ export function V8TopicView({
   )
 }
 
-function TopicHero({ interest, topic, title, blurb, post, src, frame = null, onError, skin, myInterests, node }: { interest: CatalogInterest; topic: { id: string; label: string } | null; title: string; blurb: string; post: Post | null; src: string | null; frame?: string | null; onError: () => void; skin: V8Skin; myInterests: boolean; node: string }) {
-  const field = useV8Field({ id: post?.id ?? null, src, index: 0, skin })
+function TopicHero({ interest, topic, title, blurb, myInterests, node }: { interest: CatalogInterest; topic: { id: string; label: string } | null; title: string; blurb: string; myInterests: boolean; node: string }) {
   return (
-    <header className="v8d-thero" data-image={post && (src || frame) ? 'post' : 'none'} data-post-id={post?.id} style={v8FieldStyle(field)} data-testid="v8-topic-hero">
-      {post && (
-        <span className="v8d-thero-media" aria-hidden="true">
-          <Cover src={src} onError={onError} testId="v8-topic-cover" frame={frame} />
-          <span className="v8d-thero-fade" />
-        </span>
+    <header className="v8d-thero" style={personStyle(interest.id)} data-testid="v8-topic-hero">
+      <span className="v8d-thero-kick">{topic ? 'Topic' : 'Interest'}</span>
+      <h1 className="v8d-thero-name">{title}</h1>
+      {topic && (
+        <Link to={interestPath(interest)} className="v8d-thero-part">
+          Part of {interest.label}
+        </Link>
       )}
-      <div className="v8d-thero-body">
-        <span className="v8d-thero-kick">
-          <Tag className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
-          {topic ? 'Topic' : 'Interest'}
-        </span>
-        <FitTitle as="h1" text={title} className="v8d-thero-name" />
-        {topic && (
-          <Link to={interestPath(interest)} className="v8d-thero-part">
-            Part of {interest.label}
-          </Link>
-        )}
-        <p className="v8d-thero-blurb">{blurb}</p>
-        <div className="v8d-thero-acts">
-          {myInterests && <InterestButton interest={interest} node={node} look="v8" />}
-          <ShareInterest title={title} inline />
-        </div>
+      <p className="v8d-thero-blurb">{blurb}</p>
+      <div className="v8d-thero-acts">
+        {myInterests && <InterestButton interest={interest} node={node} look="v8" />}
+        <ShareInterest title={title} inline />
       </div>
     </header>
   )

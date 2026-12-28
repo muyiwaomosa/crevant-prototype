@@ -14,7 +14,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { ActivityFeedItem, ActivityFeedPage, AppApi, Features } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { ActivityBell, ActivityPage, MessagesLink, MessagesPage, bellTotal, unreadTotal } from './activity'
-import { conversationPath, conversationTitle, conversationsUnread, feedDays, filterFrom, groupRows, sortConversations } from './activityFeed'
+import { conversationPath, conversationTitle, conversationsUnread, feedDays, filterFrom, groupRows, mergeFeeds, sortConversations } from './activityFeed'
 
 const NOW = new Date('2026-12-18T15:00:00')
 beforeEach(() => {
@@ -724,5 +724,119 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
     fireEvent.change(select, { target: { value: 'conversations' } })
     expect((await screen.findAllByTestId('activity-conversation')).map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual(['/app/post/p3', '/app/post/p4', '/app/post/p2'])
+  })
+})
+
+describe('design_v3: the calmer Activity', () => {
+  const V3 = { ...ON, designV2: true, designV3: true, conversations: true, conversationsAvailable: true }
+  const post = (at: string, over: object = {}) => ({ ...it_({ at: local(at), actor: ben, postId: `np-${at}` }), kind: 'post' as const, ...over })
+  const kinds = () => screen.getAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))
+
+  it('mergeFeeds: one list, newest first; while either has more pages, nothing past the point it has been read to', () => {
+    const a = it_({ at: local('2026-12-18T14:00:00') })
+    const b = it_({ at: local('2026-12-18T10:00:00') })
+    const p = post('2026-12-18T12:00:00')
+    const q = post('2026-12-18T08:00:00')
+    const keys = (r: ReturnType<typeof mergeFeeds>) => r.shown.map((x) => x.key)
+    const all = mergeFeeds([a, b], false, [p, q], false)
+    expect([keys(all), all.older]).toEqual([[a.key, p.key, b.key, q.key], { items: false, posts: false }])
+    // More notifications to read after b: q waits, and the notifications are read next.
+    const early = mergeFeeds([a, b], true, [p, q], false)
+    expect([keys(early), early.older]).toEqual([[a.key, p.key, b.key], { items: true, posts: false }])
+    // More posts to read after p: b waits, and the posts are read next.
+    const posts = mergeFeeds([a, b], false, [p], true)
+    expect([keys(posts), posts.older]).toEqual([[a.key, p.key], { items: false, posts: true }])
+    // Both have more: only the one that stopped later is read next.
+    expect(mergeFeeds([a, b], true, [p, q], true).older).toEqual({ items: true, posts: false })
+    // No posts at all: the notifications exactly as read.
+    expect(mergeFeeds([a, b], true, [], false)).toEqual({ shown: [a, b], older: { items: true, posts: false } })
+  })
+
+  it('three tabs, kept in the address: Notifications, Conversations with its unread count, My Activity; ?view=mine opens the last', async () => {
+    const over = { activityFeed: feed([it_({})]), myConversations: vi.fn(async () => [{ postId: 'p3', author: cy, excerpt: 'Busy thread', lastActivity: local('2026-12-18T12:00:00'), unread: 4 }]) }
+    showRoutes(V3, over, '/app/activity')
+    await screen.findByTestId('activity-row')
+    const tabs = within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button')
+    expect(tabs.map((b) => b.dataset.testid)).toEqual(['activity-filter-all', 'activity-filter-conversations', 'activity-filter-mine'])
+    expect(tabs.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    expect([tabs[0].textContent, tabs[2].textContent]).toEqual(['Notifications', 'My Activity'])
+    await waitFor(() => expect(tabs[1].textContent).toContain(', 4 unread'))
+    fireEvent.click(tabs[1])
+    expect(await screen.findByText('Busy thread')).toBeTruthy()
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=conversations')
+    fireEvent.click(tabs[2])
+    expect(tabs[2].getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByTestId('activity-row')).toBeNull()
+    cleanup()
+    const myActivity = vi.fn(async () => [])
+    showRoutes(V3, { ...over, myActivity }, '/app/activity?view=mine')
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=mine'))
+    await waitFor(() => expect(myActivity).toHaveBeenCalled())
+  })
+
+  it('new posts sit among the notifications in time order; Show earlier reads the list that stopped first and loses nothing', async () => {
+    const at = (min: number) => new Date(NOW.getTime() - (min + 1) * 60_000).toISOString()
+    // A full page of notifications down to 30 minutes ago, then one more; a new post between and one after them.
+    const first = Array.from({ length: 30 }, (_, k) => it_({ at: at(k + 1), postId: `x${k}` }))
+    const last = it_({ at: at(60), kind: 'repost', postId: 'last' })
+    const activityFeed = vi.fn(async (before?: string | null): Promise<ActivityFeedPage> => ({ readThrough: null, items: before ? [last] : first }))
+    const near = { ...post('2026-12-18T12:00:00'), at: at(0) }
+    const far = { ...post('2026-12-18T11:00:00'), at: at(45) }
+    const activityNewPosts = vi.fn(async () => ({ readThrough: null, items: [near, far] }))
+    showRoutes(V3, { activityFeed, activityNewPosts } as unknown as Partial<AppApi>, '/app/activity')
+    await waitFor(() => expect(kinds()).toEqual(['post', ...first.map(() => 'like')]))
+    fireEvent.click(screen.getByTestId('activity-load-more'))
+    await waitFor(() => expect(kinds()).toEqual(['post', ...first.map(() => 'like'), 'post', 'repost']))
+    expect(activityFeed.mock.calls[1][0]).toBe(first[29].at)
+    expect(activityNewPosts).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('activity-load-more')).toBeNull()
+  })
+
+  it('Follow in place on a single follow; a grouped follow and someone already followed are told apart; a failed follow changes nothing', async () => {
+    const follow = vi.fn(async (_id: string): Promise<void> => undefined).mockRejectedValueOnce(new Error('offline'))
+    const unfollow = vi.fn(async () => undefined)
+    const row = (actor: typeof ana, at: string) => it_({ kind: 'follow', postId: null, actor, at: local(at) })
+    // Ana alone today; Ben and Cy together yesterday; Dee, already followed, before that.
+    const items = [row(ana, '2026-12-18T14:00:00'), row(ben, '2026-12-17T14:00:00'), row(cy, '2026-12-17T13:00:00'), row(dee, '2026-12-10T13:00:00')]
+    showRoutes(V3, { activityFeed: feed(items), following: vi.fn(async () => [dee]), follow, unfollow } as unknown as Partial<AppApi>, '/app/activity')
+    const button = await screen.findByRole('button', { name: 'Follow Ana Ruiz' })
+    expect(screen.getAllByTestId('activity-follow')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Following Dee Moss, tap to unfollow' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button)
+    await waitFor(() => expect(follow).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+    expect(button.textContent).toBe('Follow')
+    fireEvent.click(button)
+    await waitFor(() => expect(button.textContent).toBe('Following'))
+    expect(follow.mock.calls[1][0]).toBe('a1')
+    // Still on the list: nothing navigated.
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity')
+    fireEvent.click(button)
+    await waitFor(() => expect(button.textContent).toBe('Follow'))
+    expect(unfollow).toHaveBeenCalledWith('a1')
+  })
+
+  it('no Follow while who the member follows is unknown', async () => {
+    showRoutes(V3, { activityFeed: feed([it_({ kind: 'follow', postId: null })]), following: vi.fn(async () => { throw new Error('offline') }) } as unknown as Partial<AppApi>, '/app/activity')
+    await screen.findByTestId('activity-row')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('activity-follow')).toBeNull()
+  })
+
+  it('Mark all as read only when something is unread (a new post counts), then it goes; the dots clear', async () => {
+    const markActivityRead = vi.fn(async () => undefined)
+    const markAllActivityRead = vi.fn(async () => undefined)
+    showRoutes(V3, { activityFeed: feed([it_({})]), activityNewPosts: vi.fn(async () => ({ readThrough: null, items: [post('2026-12-18T12:00:00', { unread: true })] })), markActivityRead, markAllActivityRead } as unknown as Partial<AppApi>, '/app/activity')
+    const all = await screen.findByRole('button', { name: 'Mark all as read' })
+    expect(screen.getAllByTestId('activity-unread-dot')).toHaveLength(1)
+    fireEvent.click(all)
+    await waitFor(() => expect(screen.queryByTestId('activity-unread-dot')).toBeNull())
+    expect(screen.queryByTestId('activity-mark-all')).toBeNull()
+    expect(markAllActivityRead).toHaveBeenCalledTimes(1)
+    expect(markActivityRead).toHaveBeenCalledTimes(1)
+    cleanup()
+    showRoutes(V3, { activityFeed: feed([it_({})]) }, '/app/activity')
+    await screen.findByTestId('activity-row')
+    expect(screen.queryByTestId('activity-mark-all')).toBeNull()
   })
 })

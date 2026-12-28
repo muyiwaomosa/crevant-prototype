@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { MemberSummary, Post, PostMedia } from '../api'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
-import { MemberAvatar, PostItem, useLoad } from '../components'
+import { MemberAvatar, useLoad } from '../components'
 import { V8RailSkeleton } from './HomeSkeletons'
 import { PhotoThumb } from '../media'
 import { useListCacheKey } from '../navigation'
@@ -12,9 +12,10 @@ import { SplitGlyph } from '../designV3'
 import { VideoThumb, useVideoLinks } from '../video'
 import { V8Capsule, v8FieldStyle } from '../v8Primitives'
 import { paletteField, ringFor, useV8Field, type V8Field, type V8Skin } from '../v8Colour'
-import { PhotoSrc, V8Icon, clock, compactCount, firstOf, reducedMotion, useV8Skin } from './homeShared'
-import { InlineReaction, useFoldedInto, useRegisterRail } from './homeFold'
+import { PhotoSrc, V8Icon, clock, compactCount, firstOf, useV8Skin } from './homeShared'
+import { useFoldedInto, useRegisterRail } from './homeFold'
 import { useSequencePoster } from './reactionPoster'
+import { personStyle } from './person'
 
 /**
  * v8 Home (design_v3): the reactions.
@@ -25,8 +26,7 @@ import { useSequencePoster } from './reactionPoster'
  * - V8TopReactionsRail: "Top reactions", the most-liked reactions in the last 24 hours (app_top_reactions 'today'),
  *   each a ranked colour card. The plain "50/50" chip only while live_points and reaction_identity are on (founder
  *   decision 1: no new points wording). See all opens the Top reactions page.
- * - V8ReactionStrip: under a post with reactions, "Noor and 2 others reacted", which opens into the reactions (a capsule
- *   rail, then one row each) and "Add your reaction".
+ * - V8ReactionFaces: under a post with reactions, the reactors' faces and "Lena and Marcus reacted".
  *
  * Both rails answer nothing on a database without the reads (member Production) or while reactions is off: they hide,
  * with no error. Ranking is the server's, by likes only, never Connection Points.
@@ -243,38 +243,38 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
 }
 
 // ---------------------------------------------------------------------------
-// The strip under a card.
+// The faces under a post.
 
-const noun = (p: Post) => (p.media?.kind === 'video' ? 'Video reaction' : p.media?.kind === 'photo' ? 'Photo reaction' : 'Written reaction')
+const noun = (p: Post) => (p.media?.kind === 'photo' ? 'photo reaction' : 'reaction')
 
-/** "Noor reacted", "Noor and 1 other reacted", "Noor and 2 others reacted". */
-export function stripLine(lead: string, total: number): string {
-  const others = Math.max(0, total - 1)
-  return others === 0 ? `${lead} reacted` : `${lead} and ${others} ${others === 1 ? 'other' : 'others'} reacted`
+/** The names in the line under a post: "Lena reacted", "Lena and Marcus reacted", "Lena, Marcus and 3 others reacted". */
+export function facesLine(names: readonly string[], total: number): Array<{ name?: string; text?: string }> {
+  const shown = names.slice(0, 2)
+  const others = Math.max(0, total - shown.length)
+  if (shown.length === 0) return [{ text: total === 1 ? '1 reaction' : `${total} reactions` }]
+  const rest = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'} reacted` : ' reacted'
+  if (shown.length === 1) return [{ name: shown[0] }, { text: rest }]
+  return [{ name: shown[0] }, { text: others > 0 ? ', ' : ' and ' }, { name: shown[1] }, { text: rest }]
 }
 
+/** The faces shown before the line. */
+const FACES = 3
+
 /**
- * Under a card with reactions (`count`, from the cards' batched reaction read): closed, the first reaction's picture,
- * "Noor and 2 others reacted" and its words; open (a spring on the grid rows), the reactions as capsules, one row each,
- * and "Add your reaction" with the React pill where the member may react. The reactions are read once the strip is
- * near the screen (app_post_takes, the post's own reactions list).
+ * Under a post with reactions (`count`, from the cards' batched reaction read): the faces of whoever reacted, each in
+ * their own colour, and "Lena and Marcus reacted". A face opens that person's reaction; the line opens the first, and
+ * from there the rest are a swipe away. The reactions are read once the row is near the screen (app_post_takes).
  *
- * v8.1, consolidated reactions (v8/homeFold.tsx): the strip registers itself, so reactions to this post that are also in
- * Home's feed fold into it instead of following it as separate cards; they lead the strip (people the member follows)
- * and are always in its list, whatever the read returns. Each row (and each capsule) opens its reaction INLINE, the
- * ordinary card with its players, attribution and controls (InlineReaction), and closes it again; a reaction is only
- * mounted, and so only ever tracked, while it is open.
+ * The row registers itself (v8/homeFold.tsx), so reactions to this post that are also in Home's feed fold into it
+ * instead of following it as posts of their own; those lead the faces.
  */
-export function V8ReactionStrip({ postId, count, react, skin }: { postId: string; count: number; react: ReactNode; skin: V8Skin }) {
+export function V8ReactionFaces({ post, count }: { post: Post; count: number }) {
   const api = useAppApi()
   const ref = useRef<HTMLDivElement>(null)
-  const bodyId = useId()
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
-  const [open, setOpen] = useState(false)
-  const [shown, setShown] = useState<string | null>(null)
   const [takes, setTakes] = useState<Post[] | null>(null)
-  useRegisterRail(postId)
-  const folded = useFoldedInto(postId)
+  useRegisterRail(post.id)
+  const folded = useFoldedInto(post.id)
   useEffect(() => {
     if (near || !ref.current) return
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' })
@@ -284,157 +284,48 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
   useEffect(() => {
     if (!near || !api.postTakes) return
     let live = true
-    api.postTakes(postId).then(
+    api.postTakes(post.id).then(
       (t) => live && setTakes(t ?? []),
       () => live && setTakes([]),
     )
     return () => {
       live = false
     }
-  }, [api, postId, near])
+  }, [api, post.id, near])
   const list = strippedList(folded, takes ?? [])
-  const lead = list[0]
+  // One face for each person, however many times they reacted.
+  const people = list.filter((t, i) => list.findIndex((x) => x.author.id === t.author.id) === i)
   const total = Math.max(count, list.length)
-  const line = lead ? stripLine(firstOf(lead.author.displayName), total) : total === 1 ? '1 reaction' : `${total} reactions`
-  const toggleOne = (id: string) => setShown((s) => (s === id ? null : id))
-  const close = () => {
-    setOpen(false)
-    setShown(null)
-  }
+  const line = facesLine(people.map((t) => firstOf(t.author.displayName)), total)
+  const said = line.map((l) => l.name ?? l.text).join('')
   return (
-    <div ref={ref} className="v8h-rs" data-open={open ? 'true' : 'false'} data-testid="v8-reaction-strip" data-count={total} data-folded={folded.length}>
-      {!open && (
-        <button type="button" className="v8h-rs-closed" aria-expanded={false} aria-controls={bodyId} onClick={() => setOpen(true)} data-testid="v8-reaction-strip-toggle">
-          <span className="v8h-rs-f" aria-hidden="true">
-            {lead ? <TakeThumb post={lead} /> : null}
-          </span>
-          <span className="v8h-rs-t">
-            <b>{line}</b>
-            {lead && lead.body.trim() !== '' && <span>{lead.body.trim()}</span>}
-          </span>
-          <span className="v8h-rs-c" aria-hidden="true">
-            <V8Icon name="chev" size={20} />
-          </span>
-        </button>
-      )}
-      <div id={bodyId} className="v8h-rs-body" hidden={!open}>
-        {open && (
-          <div>
-            <button type="button" className="v8h-rs-h" aria-expanded onClick={close} data-testid="v8-reaction-strip-close">
-              <b>{total === 1 ? '1 reaction' : `${total} reactions`}</b>
-              <span className="v8h-rs-c" aria-hidden="true">
-                <V8Icon name="chev" size={20} />
-              </span>
-            </button>
-            {list.length > 0 && (
-              <ul className="v8h-rail v8h-caps" aria-label="Reactions">
-                {list.map((t, i) => (
-                  <li key={t.id}>
-                    <V8Capsule
-                      onClick={() => setShown(t.id)}
-                      ring={ringFor(i, skin).ring}
-                      ringText={ringFor(i, skin).text}
-                      faces={[<MemberAvatar key="r" member={t.author} size={58} ring="none" />, <span key="t" className="v8h-face-fill"><TakeThumb post={t} /></span>]}
-                      badge={t.likeCount > 0 ? (<><V8Icon name="heart" size={10} stroke={2.6} />{compactCount(t.likeCount)}</>) : null}
-                      name={firstOf(t.author.displayName)}
-                      sub={noun(t)}
-                      label={`${watchVerb(t)} ${t.author.displayName}’s ${noun(t).toLowerCase()} here`}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            <ul className="v8h-rr-list" data-testid="v8-reaction-rows">
-              {list.map((t) => (
-                <ReactionRow key={t.id} take={t} open={shown === t.id} onToggle={() => toggleOne(t.id)} />
-              ))}
-            </ul>
-            {total > list.length && list.length > 0 && (
-              <Link to={takesPath(postId)} className="v8h-rs-all" data-testid="v8-reaction-strip-all">
-                See all {total} reactions
+    <div ref={ref} className="v8f-rx" data-testid="v8-reaction-faces" data-count={total} data-folded={folded.length}>
+      {people.length > 0 && (
+        <ul className="v8f-rx-faces">
+          {people.slice(0, FACES).map((t) => (
+            <li key={t.id}>
+              <Link to={`/app/post/${t.id}`} className="v8f-rx-face" style={personStyle(t.author.id)} aria-label={`${t.author.displayName}’s ${noun(t)}`} data-testid="v8-reaction-face" data-post-id={t.id}>
+                <MemberAvatar member={t.author} size={38} ring="none" />
+                <i aria-hidden="true">
+                  <V8Icon name="play" size={9} />
+                </i>
               </Link>
-            )}
-            {react && (
-              <div className="v8h-rs-add" data-testid="v8-reaction-strip-add">
-                <span>Add your reaction</span>
-                {react}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to={list[0] ? `/app/post/${list[0].id}` : takesPath(post.id)} className="v8f-rx-line" aria-label={`${said}. ${total === 1 ? 'See the reaction' : 'See the reactions'}`} data-testid="v8-reaction-line">
+        <span>{line.map((l, i) => (l.name ? <b key={i}>{l.name}</b> : l.text))}</span>
+        <V8Icon name="chev" size={20} />
+      </Link>
     </div>
   )
 }
 
-/** The strip's reactions: those folded in from the feed first (feed order), then the read's, each once. */
+/** The post's reactions: those folded in from the feed first (feed order), then the read's, each once. */
 export function strippedList(folded: readonly Post[], read: readonly Post[]): Post[] {
   const seen = new Set<string>()
   const out: Post[] = []
   for (const p of [...folded, ...read]) if (!seen.has(p.id)) (seen.add(p.id), out.push(p))
   return out
 }
-
-const watchVerb = (p: Post) => (p.media?.kind === 'video' ? 'Watch' : p.media?.kind === 'photo' ? 'See' : 'Read')
-
-/** One reaction in the strip: its row opens the reaction inline (the ordinary card), and closes it. */
-function ReactionRow({ take: t, open, onToggle }: { take: Post; open: boolean; onToggle: () => void }) {
-  const panel = useId()
-  const row = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
-  // Opened from its capsule (not its own row): bring it into view.
-  useEffect(() => {
-    if (open && card.current && document.activeElement !== row.current) card.current.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }, [open])
-  return (
-    <li data-open={open ? 'true' : 'false'}>
-      <button
-        ref={row}
-        type="button"
-        className="v8h-rr"
-        aria-expanded={open}
-        aria-controls={panel}
-        aria-label={`${open ? 'Close' : watchVerb(t)} ${t.author.displayName}’s ${noun(t).toLowerCase()}${!open && t.body.trim() ? `: ${t.body.trim()}` : ''}`}
-        onClick={onToggle}
-        data-testid="v8-reaction-row"
-        data-post-id={t.id}
-      >
-        <span aria-hidden="true">
-          <MemberAvatar member={t.author} size={40} ring="none" />
-        </span>
-        <span className="v8h-rr-tx" aria-hidden="true">
-          <b>{t.author.displayName}</b>
-          <span>{t.body.trim() || noun(t)}</span>
-        </span>
-        {t.media && (
-          <span className="v8h-rr-v" aria-hidden="true">
-            <TakeThumb post={t} />
-          </span>
-        )}
-        <span className="v8h-rr-c" aria-hidden="true">
-          <V8Icon name="chev" size={18} />
-        </span>
-      </button>
-      <div ref={card} id={panel} className="v8h-rr-open" hidden={!open} data-testid="v8-reaction-inline">
-        {open && (
-          <InlineReaction.Provider value>
-            <PostItem post={t} />
-          </InlineReaction.Provider>
-        )}
-      </div>
-    </li>
-  )
-}
-
-/** A reaction's picture in the strip: its photo or video poster, or its creator's face (a written or recorded take). */
-function TakeThumb({ post }: { post: Post }) {
-  if (post.media?.kind === 'photo') return <PhotoThumb post={post} />
-  if (post.media?.kind === 'video') return <VideoThumb post={post} />
-  // A written reaction: an open quote on the strip's colour.
-  return (
-    <span className="v8h-take-face v8h-take-words">
-      <V8Icon name="quote" size={22} />
-    </span>
-  )
-}
-

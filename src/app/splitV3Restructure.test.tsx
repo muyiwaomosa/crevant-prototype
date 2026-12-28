@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// My Split restructure (design_v3, founder concept v6, Dec 24): the title, the ring with "+N this week", "How you earn" as
-// compact rows whose full cards open in a sheet, one quiet line of the existing disclaimer, and every other section in
-// one "More" group, each row opening its exact existing content in place. Nothing reworded, every gate the page's own;
-// with design_v3 off My Split is exactly as before.
+// My Split under design_v3 (the calmer look, founder approved, Dec 28, 2026): one ring with one figure, three ways to earn
+// whose full cards open in a sheet, and every other section behind one row, History and rules, each opening its exact
+// existing content in place. Every gate the page's own; with design_v3 off My Split is exactly as before.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +15,7 @@ import { MEMBER_PROMISE } from './guideCopy'
 import { resetRevisedEngineForTests } from './revisedEngine'
 import { MySplitPage } from './split'
 import { clearSessionCaches } from './sessionCaches'
-import { weekPill, weekSummary } from './designV3Split'
+import { mainEarnCards } from './designV3Split'
 import { progress } from '../test/splitJourneySample'
 
 afterEach(() => {
@@ -25,7 +24,7 @@ afterEach(() => {
   resetRevisedEngineForTests()
 })
 
-const css = readFileSync(join(__dirname, 'designV3.css'), 'utf8')
+const css = readFileSync(join(__dirname, 'v8', 'split.css'), 'utf8')
 const BASE: Features = { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true }
 const V3: Partial<Features> = { splitJourney: true, designV2: true, designV3: true }
 
@@ -147,101 +146,94 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 30)))
 const inForce = () => fakeApi({ features: { livePoints: true }, connections: connections(true), qualification: qualification(), sources: SOURCES, history: [entry(1, 5, 2), entry(2, 3, 30), entry(3, 7, 24 * 10), entry(4, 4, 5, 'pending_review')] })
 const moreKeys = () => screen.getAllByTestId('v3-split-more-item').filter((li) => !li.hidden).map((li) => li.dataset.key)
 const moreRow = (key: string) => screen.getAllByTestId('v3-split-more-row').find((b) => b.dataset.key === key)!
+const openHistory = () => fireEvent.click(screen.getByTestId('v3-split-more-toggle'))
 const morePanel = (key: string) => screen.getAllByTestId('v3-split-more-panel').find((p) => p.dataset.key === key)!
 
-describe('My Split restructure (design_v3): the top', () => {
-  it('the title and one line, the ring (no tick) with the balance and Connection Points, Simulated, and +N this week from the member’s own points', async () => {
+describe('My Split (design_v3): the card', () => {
+  it('one ring, one figure: the points toward qualifying, the balance beneath; no tick, no claims', async () => {
     renderAt(inForce())
     const hero = await screen.findByTestId('v3-split-hero')
     expect(screen.getByRole('heading', { level: 1, name: 'My Split' })).toBeTruthy()
-    expect(screen.getByTestId('v3-split-subtitle').textContent).toBe('Points for showing up for your Clique.')
-    expect(within(hero).getByTestId('v3-split-ring-svg')).toBeTruthy()
+    expect(within(hero).getByRole('heading', { level: 2, name: 'Your Connection Points' })).toBeTruthy()
+    expect(within(hero).getByTestId('v3-split-ring').getAttribute('data-pct')).toBe('24')
+    await waitFor(() => expect(within(hero).getByTestId('v3-split-ring').textContent).toBe('120.5 of 500 to qualify'))
+    expect(within(hero).getByTestId('v3-split-balance').textContent).toMatch(/^[\d,.]+$/)
+    expect(hero.textContent).toMatch(/points in total/)
     expect(hero.querySelector('.lucide-check, [data-lucide="check"]')).toBeNull()
-    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toBe('Connection Points')
-    expect(within(hero).getByTestId('v3-split-simulated').textContent).toBe('Simulated')
-    // The week: the two confirmed entries in the last seven days (5 + 3); the pending one and the older one are not counted.
-    await waitFor(() => expect(within(hero).getByTestId('v3-split-week-pill').textContent).toBe('+8 this week'))
     expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-    // The shell header shows the balance: the page's title does not repeat it.
-    expect(screen.getByTestId('v3-split-head').textContent).not.toMatch(/CP|\d/)
   })
 
-  it('the pill says This week: 0 with nothing this week, and is never invented without the member’s entries', () => {
-    expect(weekPill(weekSummary([]))).toBe('This week: 0')
-    expect(weekPill(null)).toBeNull()
-    expect(weekPill({ confirmed: 1240.5, pending: 0, days: 1, creators: 1 })).toBe('+1,240.5 this week')
+  it('points still being checked are said, never added', async () => {
+    renderAt(inForce())
+    const hero = await screen.findByTestId('v3-split-hero')
+    await waitFor(() => expect(hero.textContent).toContain('4 CP being checked, not counted yet.'))
   })
 })
 
-describe('My Split restructure (design_v3): How you earn', () => {
-  it('one compact row per earn card, gated as today; each opens its full card in a sheet, word for word, and focus returns to the row', async () => {
+describe('My Split (design_v3): Ways to earn', () => {
+  it('three tiles, the rest under History and rules, gated as today; each opens its full card in a sheet, word for word, and focus returns', async () => {
     renderAt(inForce())
     const earn = await screen.findByTestId('v3-split-earn')
-    expect(within(earn).getByRole('heading', { level: 2, name: 'How you earn' })).toBeTruthy()
-    const rows = await within(earn).findAllByTestId('v3-split-earn-row')
-    expect(rows.map((r) => r.dataset.card)).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
-    // Today's long cards are not on the page any more.
-    expect(screen.queryByTestId('split-earn-more')).toBeNull()
-    const expected: Record<string, string> = {
-      engage: 'Earn 1 CP for each qualified engagement with a new post from your Clique, multiplied by your connection with that creator.',
-      invite: 'Earn 10 CP per qualified referral, once, when your friend qualifies.',
+    expect(within(earn).getByRole('heading', { level: 2, name: 'Ways to earn' })).toBeTruthy()
+    const tiles = await within(earn).findAllByTestId('v3-split-earn-row')
+    expect(tiles.map((r) => r.dataset.card)).toEqual(['engage', 'create', 'invite'])
+    expect(tiles.map((r) => r.textContent)).toEqual(['+1 CP, Engage with your Clique', '+1 CP, Create posts', '+10 CP, Invite a friend'])
+    openHistory()
+    const more = within(screen.getByTestId('v3-split-earn-more')).getAllByTestId('v3-split-earn-row')
+    expect(more.map((r) => r.dataset.card)).toEqual(['connect', 'stay'])
+    const words: Record<string, [string, string]> = {
+      connect: ['Connect', 'Add creators to your Clique. Their new posts are the ones that earn.'],
+      engage: ['Engage', 'Earn 1 CP for each qualified engagement with a new post from your Clique, multiplied by your connection with that creator.'],
+      stay: ['Stay connected', 'Next: Sam Okafor reaches 1.5x in 1 more active month.'],
+      create: ['Create', 'Earn when others meaningfully engage with your content: 1 CP for each qualified engagement, with the same multiplier.'],
+      invite: ['Invite', 'Earn 10 CP per qualified referral, once, when your friend qualifies.'],
     }
-    for (const row of rows) {
+    for (const row of [...tiles, ...more]) {
       expect(row.tagName).toBe('BUTTON')
       expect(row.getAttribute('aria-haspopup')).toBe('dialog')
-      const name = row.querySelector('.sp3-earn-row-title')!.textContent!
-      const line = row.querySelector('.sp3-earn-line')!.textContent!
       row.focus()
       fireEvent.click(row)
       const sheet = await screen.findByTestId('v3-split-earn-sheet')
-      expect(sheet.getAttribute('aria-label')).toBe(name.split(' · ')[0])
+      const [title, detail] = words[row.dataset.card!]
+      expect(sheet.getAttribute('aria-label')).toBe(title)
       const card = within(sheet).getByTestId('split-earn-card')
       expect(card.dataset.card).toBe(row.dataset.card)
-      // The row's line is the card's own words; the sheet holds them in full, with the card's action.
-      expect(within(card).getByTestId('split-earn-detail').textContent).toBe(line)
-      if (expected[row.dataset.card!]) expect(line).toBe(expected[row.dataset.card!])
+      expect(within(card).getByTestId('split-earn-detail').textContent).toContain(detail)
       expect(within(card).getByTestId('split-earn-action').getAttribute('href')).toMatch(/^\/app/)
+      if (row.dataset.card === 'stay') expect(within(card).getByTestId('split-earn-value').textContent).toBe('up to 3.75x')
       fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
       await waitFor(() => expect(screen.queryByTestId('v3-split-earn-sheet')).toBeNull())
       expect(document.activeElement).toBe(row)
     }
-    const stay = rows.find((r) => r.dataset.card === 'stay')!
-    fireEvent.click(stay)
-    const sheet = await screen.findByTestId('v3-split-earn-sheet')
-    expect(within(sheet).getByTestId('split-earn-value').textContent).toBe('up to 3.75x')
-    expect(within(sheet).getByTestId('split-earn-detail').textContent).toContain('Next: Sam Okafor reaches 1.5x in 1 more active month.')
   })
 
-  it('the existing disclaimer, verbatim, small and muted under the rows', async () => {
-    renderAt(inForce())
-    const line = await screen.findByTestId('v3-split-disclaimer')
-    await waitFor(() => expect(within(line).getByTestId('split-next-zero')).toBeTruthy())
-    expect(within(line).getByTestId('split-next-zero').textContent).toBe('Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.')
-    expect(within(line).getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
-    expect(css).toMatch(/\.sp3-split-disclaimer \{[^}]*font: 400 13px/)
-    expect(css).toMatch(/\.sp3-split-disclaimer \{[^}]*color: var\(--sp3-ink2\)/)
+  it('with nobody in the Clique yet, building one comes first', () => {
+    const card = (key: string, primary = false) => ({ key, primary, title: key, detail: '', value: null, action: '', to: '' }) as never
+    expect(mainEarnCards([card('connect', true), card('engage'), card('stay'), card('create'), card('invite')]).map((c) => c.key)).toEqual(['connect', 'create', 'invite'])
+    expect(mainEarnCards([card('connect'), card('invite')]).map((c) => c.key)).toEqual(['invite'])
   })
 
-  it('Rules opens How points work in More (the rules and, in force, the promise word for word)', async () => {
+  it('that the points are simulated is always in view; what earns nothing is in History and rules, word for word', async () => {
     renderAt(inForce())
-    const rules = await screen.findByTestId('v3-split-rules')
-    expect(rules.textContent).toBe('Rules')
-    await screen.findByTestId('split-connections')
-    expect(moreRow('how-points-work').getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(rules)
-    await waitFor(() => expect(moreRow('how-points-work').getAttribute('aria-expanded')).toBe('true'))
-    expect(morePanel('how-points-work').hidden).toBe(false)
-    const panel = morePanel('how-points-work')
-    expect(within(panel).getByTestId('split-revised-rules')).toBeTruthy()
-    expect(within(panel).getByTestId('split-promise').textContent).toBe(MEMBER_PROMISE)
-    await waitFor(() => expect(document.activeElement).toBe(moreRow('how-points-work')))
+    const more = await screen.findByTestId('v3-split-more')
+    const note = within(more).getByTestId('v3-split-disclaimer-simulated')
+    expect(note.textContent).toBe('Simulated points. No cash value.')
+    expect(note.closest('[hidden]')).toBeNull()
+    await waitFor(() => expect(within(more).getByTestId('split-next-zero').textContent).toBe('Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'))
+    expect(within(more).getByTestId('split-next-zero').closest('[hidden]')).toBeTruthy()
   })
 })
 
-describe('My Split restructure (design_v3): More', () => {
-  it('one row per section shown today, each opening its exact content in place', async () => {
+describe('My Split (design_v3): History and rules', () => {
+  it('closed at first; open, one row per section shown today, each opening its exact content in place', async () => {
     renderAt(inForce())
     await screen.findByTestId('split-connections')
+    const toggle = screen.getByTestId('v3-split-more-toggle')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)!.hidden).toBe(true)
+    openHistory()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)!.hidden).toBe(false)
     await screen.findByTestId('split-journey-sources')
     await settle()
     expect(moreKeys()).toEqual(['connection', 'today', 'week', 'connections', 'levels', 'sources', 'creators', 'activity', 'referrals', 'how-points-work'])
@@ -278,6 +270,9 @@ describe('My Split restructure (design_v3): More', () => {
     expect(moreRow('connections').textContent).toBe('Your Clique2 connections')
     expect(moreRow('levels').textContent).toMatch(/^Your journey.+, next .+$/)
     expect(moreRow('week').textContent).toBe('This week2 active days · 0 creators')
+    // In force, the promise is there word for word, beside the rules.
+    expect(within(morePanel('how-points-work')).getByTestId('split-revised-rules')).toBeTruthy()
+    expect(within(morePanel('how-points-work')).getByTestId('split-promise').textContent).toBe(MEMBER_PROMISE)
     // The milestone keeps its words: the qualifying line, the provisional threshold's label and the simulated line.
     const snap = within(morePanel('connection')).getByTestId('split-snapshot')
     expect(within(snap).getByTestId('split-snapshot-labels').textContent).toContain('Simulated points. No cash value.')
@@ -288,6 +283,10 @@ describe('My Split restructure (design_v3): More', () => {
     await screen.findByTestId('split-connections')
     await waitFor(() => expect(moreRow('referrals').getAttribute('aria-expanded')).toBe('true'))
     expect(morePanel('referrals').hidden).toBe(false)
+    expect(morePanel('referrals').closest('[hidden]')).toBeNull()
+    // Closing the group closes the section with it.
+    openHistory()
+    expect(screen.getByTestId('v3-split-more-toggle').getAttribute('aria-expanded')).toBe('false')
   })
 
   it('a section that draws nothing has no row (no achievements, no sources, Champions off)', async () => {
@@ -300,7 +299,7 @@ describe('My Split restructure (design_v3): More', () => {
   })
 })
 
-describe('My Split restructure (design_v3): gates and accessibility', () => {
+describe('My Split (design_v3): gates and accessibility', () => {
   it('live_points off: no multipliers, no 50/50, no promise and no revised wording anywhere, the rows included', async () => {
     renderAt(fakeApi({ connections: connections(true), qualification: qualification(), sources: SOURCES }))
     await screen.findByTestId('split-connections')
@@ -326,31 +325,24 @@ describe('My Split restructure (design_v3): gates and accessibility', () => {
     expect(screen.queryByTestId('split-next-zero')).toBeNull()
   })
 
-  it('rows are named buttons, 44px or more, with a visible focus ring; the muted words are AA on the card and the ground', async () => {
+  it('every control is a named button, 44px or more, with a visible focus ring', async () => {
     renderAt(inForce())
     await screen.findAllByTestId('v3-split-earn-row')
-    for (const b of [...screen.getAllByTestId('v3-split-earn-row'), ...screen.getAllByTestId('v3-split-more-row'), screen.getByTestId('v3-split-rules')]) {
+    for (const b of [...screen.getAllByTestId('v3-split-earn-row'), ...screen.getAllByTestId('v3-split-more-row'), screen.getByTestId('v3-split-more-toggle')]) {
       expect(b.tagName).toBe('BUTTON')
       expect(b.textContent!.trim().length).toBeGreaterThan(0)
     }
-    const rule = (sel: string) => {
-      const i = css.indexOf(`${sel} {`)
+    for (const sel of [".sp3-earn-list .sp3-earn-row", ".sp3-earn-list[data-look='rows'] .sp3-earn-row", '.sp3-more .sp3-more-head', '.sp3-more .sp3-more-row']) {
+      const i = css.indexOf(`:root[data-design-v3] .sp3-split-page ${sel} {`)
       expect(i, sel).toBeGreaterThan(-1)
-      return css.slice(i, css.indexOf('}', i))
+      expect(Number(css.slice(i, css.indexOf('}', i)).match(/min-height: (\d+)px/)![1]), sel).toBeGreaterThanOrEqual(44)
     }
-    expect(rule('.sp3-earn-row,\n.sp3-more-row')).toMatch(/min-height: (4[4-9]|[5-9]\d)px/)
-    expect(rule('.sp3-more-row')).toMatch(/min-height: (4[4-9]|[5-9]\d)px/)
-    expect(rule('.sp3-earn-rules')).toMatch(/min-height: 44px/)
-    expect(css).toMatch(/\.sp3-earn-row:focus-visible,\n\.sp3-more-row:focus-visible,\n\.sp3-earn-rules:focus-visible \{[^}]*outline: 2px solid/)
-    // Words take the AA tokens (tested for contrast in designV3.test.tsx): ink on the card, ink2 for the lines.
-    expect(rule('.sp3-earn-line,\n.sp3-more-status')).toMatch(/color: var\(--sp3-ink2\)/)
-    expect(rule('.sp3-earn-rules')).toMatch(/color: var\(--sp3-link\)/)
-    // The ring's track is quiet (no tick, no apricot).
-    expect(css.slice(css.indexOf('My Split restructure'))).not.toMatch(/apricot|#f5a|#e8a/i)
+    expect(css).toMatch(/\.sp3-earn-row:focus-visible \{[^}]*outline: 2px solid/)
+    expect(css).toMatch(/\.sp3-more :is\(\.sp3-more-head, \.sp3-more-row\):focus-visible \{[^}]*outline: 2px solid/)
   })
 })
 
-describe('My Split restructure: design_v3 off is exactly as before', () => {
+describe('My Split: design_v3 off is exactly as before', () => {
   it('no title line, no ring, no rows, no More group; Earn more points and the folds as today', async () => {
     renderAt(fakeApi({ features: { designV3: false, livePoints: true }, connections: connections(true), qualification: qualification() }))
     await screen.findByTestId('split-earn-more')

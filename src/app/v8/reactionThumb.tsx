@@ -1,12 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CornerDownRight, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import type { MemberSummary, Post, PostMedia, PostReaction, ReactionItem, ReactionMediaInfo } from '../api'
 import { MemberAvatar } from '../components'
 import { usePhotoLinks } from '../media'
 import { useVideoLinks } from '../video'
 import { markMediaBroken } from '../mosaicGrid'
-import type { V8Field } from '../v8Colour'
-import { v8FieldStyle } from '../v8Primitives'
+import { personStyle } from './person'
 import { useSequencePoster, useTakeClipPicture, type TakeClipPicture } from './reactionPoster'
 import { useFeaturesState } from '../onboarding'
 import { VideoFrame } from './videoFrame'
@@ -87,8 +86,6 @@ export function thumbFromTake(p: Post, reaction: PostReaction | null): ReactionT
   }
 }
 
-const first = (m: MemberSummary) => m.displayName.trim().split(/\s+/)[0] || m.displayName
-
 /** "Priya reacted to Marcus's post", for the link's name (the thumbnail itself is decoration). */
 export function reactionLabel(d: ReactionThumbData): string {
   const what = d.creator ? `reacted to ${d.creator.displayName}'s post` : 'reacted to a post'
@@ -143,16 +140,8 @@ function VideoCard({ frame, className }: { frame: string | null; className?: str
 
 const hasPic = (p: Pic) => !!p.src || p.video
 
-function Ribbon({ d }: { d: ReactionThumbData }) {
-  return (
-    <span className="v8rt-ribbon" data-testid="v8-reaction-ribbon">
-      <CornerDownRight className="size-3.5 shrink-0" strokeWidth={2.6} aria-hidden="true" />
-      <span className="truncate">{d.creator ? `Reacted to ${first(d.creator)}` : 'Reaction'}</span>
-    </span>
-  )
-}
-
-export type ThumbSize = 'tile' | 'hero' | 'mini'
+/** tile: a grid; card: the reactions on a post; hero: large; mini: a row; home: the reaction post in Home's feed. */
+export type ThumbSize = 'tile' | 'card' | 'hero' | 'mini' | 'home'
 
 /** A take's first clip, when it may be a recorded video reaction (askClips) and take_sequencing is on; else null. */
 export function useTakeClip(d: ReactionThumbData): TakeClipPicture | null | undefined {
@@ -166,25 +155,40 @@ export function useFrontIsPicture(d: ReactionThumbData): boolean {
   return !!d.own || d.sequence?.kind === 'video' || !!clip
 }
 
-/**
- * The thumbnail's picture area (it fills its box), the founder's pick of three (Dec 26, "Stacked"): the original as a
- * smaller card tilted behind (its picture, else its creator's face), the reaction in front (its picture or poster, else
- * its words in navy on white), the reactor's face ringed in seafoam and, from tile size up, a "Reacted to X" ribbon.
- * Words to words: the two faces and the quote. The tilt is slight, so a full grid stays calm.
- */
-export function ReactionThumbArt({ d, size, field }: { d: ReactionThumbData; size: ThumbSize; field: V8Field }) {
+/** A recorded reaction's own picture (its first clip), or null when it has other media, or words. */
+function useClipPic(d: ReactionThumbData): Pic | null {
   // v8.3: a sequenced video reaction has no own media to sign; its first clip's poster stands in, so the front card
   // always has a picture when the database says there is one (else the neutral video card, as for any video).
   const seq = useSequencePoster(d.own ? null : d.id, d.sequence)
   // A take that may be a recorded video reaction (no own media, nothing said): its first clip's poster, else that
   // clip's own frame, with a play badge. A take with no clips is a words reaction and keeps the words card.
   const clip = useTakeClip(d)
-  const seqPic: Pic | null =
-    !d.own && d.sequence?.kind === 'video'
+  return !d.own && d.sequence?.kind === 'video'
       ? { src: seq, video: true, placeholder: !seq }
       : !d.own && clip
         ? { src: clip.poster, video: true, placeholder: !clip.poster, frame: clip.poster ? null : clip.frame }
         : null
+}
+
+/** The two pictures, for the soft light behind the Cinema cards (cinema.css blurs them). Decoration only. */
+export function ReactionGlow({ d }: { d: ReactionThumbData }) {
+  const clip = useClipPic(d)
+  return (
+    <span className="cine-glow" aria-hidden="true">
+      <PicOf post={d.own}>{(own) => <span style={personStyle(d.reactor.id)}><Img pic={clip ?? own} /></span>}</PicOf>
+      <PicOf post={d.original}>{(orig) => <span style={personStyle((d.creator ?? d.reactor).id)}><Img pic={orig} /></span>}</PicOf>
+    </span>
+  )
+}
+
+/**
+ * The thumbnail's picture area (it fills its box): the "corner frame" (founder approved, Dec 28, 2026). The reaction
+ * fills a rounded tile and the original sits in the bottom left corner, cut out of it, so both posts show once, neither
+ * is tilted or covered, and a cut out corner always means "a reaction". Same shape in every size. A words reaction shows
+ * its words on its maker's colour; an original without a picture shows its creator's face.
+ */
+export function ReactionThumbArt({ d, size, children }: { d: ReactionThumbData; size: ThumbSize; children?: ReactNode }) {
+  const seqPic = useClipPic(d)
   return (
     <PicOf post={d.original}>
       {(orig) => (
@@ -192,8 +196,9 @@ export function ReactionThumbArt({ d, size, field }: { d: ReactionThumbData; siz
           {(ownPic) => {
             const own = seqPic ?? ownPic
             return (
-            <span className="v8rt" data-size={size} data-has-original={hasPic(orig) ? '' : undefined} data-has-own={hasPic(own) ? '' : undefined} style={v8FieldStyle(field)} aria-hidden="true" data-testid="v8-reaction-thumb">
-              <Stack d={d} size={size} orig={orig} own={own} />
+            <span className="v8rt" data-size={size} data-has-original={hasPic(orig) ? '' : undefined} data-has-own={hasPic(own) ? '' : undefined} style={personStyle(d.reactor.id)} aria-hidden="true" data-testid="v8-reaction-thumb">
+              <CornerFrame d={d} size={size} orig={orig} own={own} />
+              {children}
             </span>
             )
           }}
@@ -203,43 +208,29 @@ export function ReactionThumbArt({ d, size, field }: { d: ReactionThumbData; siz
   )
 }
 
-/** (B) Stacked: the original as a smaller tilted card behind, the reaction in front with its maker's ring. */
-function Stack({ d, size, orig, own }: { d: ReactionThumbData; size: ThumbSize; orig: Pic; own: Pic }) {
+const FACE: Record<ThumbSize, number> = { tile: 26, card: 26, hero: 56, mini: 14, home: 56 }
+
+/** The reaction fills the tile; the original in the cut out corner (its picture, else its creator's face). */
+function CornerFrame({ d, size, orig, own }: { d: ReactionThumbData; size: ThumbSize; orig: Pic; own: Pic }) {
+  const words = d.body.trim()
   return (
     <>
-      <span className="v8rt-stack-back">{hasPic(orig) ? <Img pic={orig} /> : <span className="v8rt-stack-none"><MemberAvatar member={d.creator ?? d.reactor} size={size === 'mini' ? 18 : 44} /></span>}</span>
-      <span className="v8rt-stack-front" data-words={hasPic(own) ? undefined : ''}>
-        {hasPic(own) ? <Img pic={own} /> : <span className="v8rt-stack-quote">{size === 'mini' ? '“”' : `“${d.body.trim() || 'Reacted'}”`}</span>}
-      </span>
-      {size !== 'mini' && (
-        <>
-          <span className="v8rt-stack-face">
-            <MemberAvatar member={d.reactor} size={size === 'hero' ? 56 : 40} />
+      <span className="v8rt-main" data-words={hasPic(own) ? undefined : ''}>
+        {hasPic(own) ? (
+          <Img pic={own} />
+        ) : size === 'mini' || words === '' ? (
+          <span className="v8rt-face">
+            <MemberAvatar member={d.reactor} size={FACE[size] * 1.4} />
           </span>
-          <Ribbon d={d} />
-          {d.durationMs > 0 ? <Dur ms={d.durationMs} /> : own.video && (own.src || own.frame) ? <PlayBadge /> : null}
-        </>
-      )}
+        ) : (
+          <span className="v8rt-words">{words}</span>
+        )}
+      </span>
+      <span className="v8rt-corner" data-testid="v8-reaction-original">
+        <span className="v8rt-corner-pic" style={personStyle((d.creator ?? d.reactor).id)}>
+          {hasPic(orig) ? <Img pic={orig} /> : d.creator ? <MemberAvatar member={d.creator} size={FACE[size]} /> : null}
+        </span>
+      </span>
     </>
   )
 }
-
-/** A video front card whose length is not known here (a recorded reaction's first clip): a play mark only. */
-function PlayBadge() {
-  return (
-    <span className="v8rt-dur" data-testid="v8-reaction-play">
-      <Play className="size-3 fill-current" strokeWidth={2} />
-    </span>
-  )
-}
-
-function Dur({ ms }: { ms: number }) {
-  const s = Math.round(ms / 1000)
-  return (
-    <span className="v8rt-dur">
-      <Play className="size-3 fill-current" strokeWidth={2} />
-      {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
-    </span>
-  )
-}
-

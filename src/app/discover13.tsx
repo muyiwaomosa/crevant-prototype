@@ -16,7 +16,7 @@ import { capacityLabel, useCliqueLimit } from './cliqueLimit'
 import { MosaicGrid, MosaicSkeleton, mosaicKind, useBrokenMedia, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
-import { V8ForYou, V8Grid, V8InterestsGrid, V8InterestsView, V8SearchResults, V8TopicView } from './v8/discover'
+import { V8ForYou, V8Grid, V8InterestsGrid, V8SearchResults, V8TopicChips, V8TopicView } from './v8/discover'
 import { useReactionsOn } from './reactions'
 import { TOP_REACTIONS_PATH } from './v8/topReactionsPath'
 
@@ -647,21 +647,14 @@ function SignatureDiscover() {
   // the blended For you (below), the tabs kept for Topics and Creators.
   const v3 = useDesignV3On()
   const lead = v3 ? null : headerLead
-  // v8 (design_v3): the sub line says what the page is made from: the member's interests (when they chose some) and
-  // this week's Popular. Known once the member's interests are (the views report it).
-  const [ownInterests, setOwnInterests] = useState<boolean | null>(null)
-  // v8.3 (design_v3, founder Dec 25: "combine all 3 tabs into Interests"): no views. Discover is the title, the search
-  // and the interests (the member's first); choosing one opens its page (its posts, reactions and creators). The rest
-  // stays reachable, each old address landing somewhere that works (?tab=):
-  // - creators: the creators as their own screen under a Back bar (See all, and the Clique's Add to Clique);
-  // - posts (also ?feed=latest or ?kind=, v8.2's Filters): the posts stream (V8ForYou) with its Filters, under a Back bar;
-  // - reactions: the Top reactions page (while reactions is on; else Discover itself);
-  // - topics (or none): Discover itself.
+  // The calmer look (design_v3; founder approved, Dec 28, 2026): the search, the topics in colour, then For you in the
+  // classic grid. Each old address lands somewhere that works (?tab=): creators is its own screen under a Back bar (See
+  // all, and the Clique's Add to Clique); posts, topics or none (also ?feed=latest or ?kind=, the Filters) is Discover
+  // itself; reactions is the Top reactions page (while reactions is on; else Discover itself).
   const rawTab = params.get('tab')
   const reactionsOn = useReactionsOn()
-  const postsView = v3 && !searching && rawTab !== 'creators' && (rawTab === 'posts' || params.has('kind') || params.get('feed') === 'latest')
   const toTopReactions = v3 && !searching && rawTab === 'reactions' && reactionsOn
-  const section = v3 && !searching && (tab === 'creators' || postsView)
+  const section = v3 && !searching && tab === 'creators'
   const postsControls = (
     <div className="flex items-center gap-2">
       <div role="group" aria-label="Show posts" className={v3 ? 'v8d-feed-chips' : 'flex flex-1 gap-2'}>
@@ -718,31 +711,11 @@ function SignatureDiscover() {
               <button type="button" onClick={leaveSection} aria-label="Back to Discover" className="v8d-back" data-testid="discover-section-back">
                 <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
               </button>
-              <h1 className="v8d-search-title">{postsView ? 'Posts' : 'Creators'}</h1>
-              {postsView ? (
-                <button
-                  type="button"
-                  aria-expanded={filtersOpen}
-                  aria-controls={panelId}
-                  aria-label={kind || feed === 'latest' ? `Filters, ${feed === 'latest' ? 'Latest' : 'For you'}${kind ? `, ${kindLabel} only` : ''}` : 'Filters'}
-                  onClick={() => setFiltersOpen((o) => !o)}
-                  className="v8d-filters"
-                  data-testid="discover-filters"
-                >
-                  <SlidersHorizontal className="size-6" strokeWidth={2} aria-hidden="true" />
-                  {(kind || feed === 'latest') && <span className="v8d-filters-on" aria-hidden="true" data-testid="discover-filters-on" />}
-                </button>
-              ) : (
-                <span className="w-11" aria-hidden="true" />
-              )}
+              <h1 className="v8d-search-title">Creators</h1>
+              <span className="w-11" aria-hidden="true" />
             </div>
           ) : (
-            <div className="v8d-bigt">
-              <h1 className="sp3-title">Discover</h1>
-              <p className="v8d-bigt-sub" data-testid="discover-sub">
-                {ownInterests === null ? '\u00a0' : ownInterests ? V8_DISCOVER_SUB.yours : V8_DISCOVER_SUB.none}
-              </p>
-            </div>
+            <h1 className="sr-only">Discover</h1>
           )
         ) : lead ? (
           <HeaderLead slot={lead} replacesBrand>
@@ -762,7 +735,7 @@ function SignatureDiscover() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={v3 ? 'Interests, creators, posts' : 'Search Splitpost'}
+            placeholder={v3 ? 'Search people, posts, interests' : 'Search Splitpost'}
             autoComplete="off"
             enterKeyHint="search"
             className="h-12 w-full rounded-full border-0 bg-[var(--sig-field-bg)] pl-12 pr-12 text-base text-[var(--sig-field-text)] placeholder:text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)] [&::-webkit-search-cancel-button]:hidden"
@@ -779,38 +752,39 @@ function SignatureDiscover() {
               <X className="size-5" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
+          {v3 && !query && (
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls={panelId}
+              aria-label={kind || feed === 'latest' ? `Filters, ${feed === 'latest' ? 'Latest' : 'For you'}${kind ? `, ${kindLabel} only` : ''}` : 'Filters'}
+              onClick={() => setFiltersOpen((o) => !o)}
+              className="v8d-filters"
+              data-testid="discover-filters"
+            >
+              <SlidersHorizontal className="size-5" strokeWidth={2} aria-hidden="true" />
+              {(kind || feed === 'latest') && <span className="v8d-filters-on" aria-hidden="true" data-testid="discover-filters-on" />}
+            </button>
+          )}
         </form>
         )}
       </header>
-      <div className={v3 ? 'relative min-h-[60vh] overflow-x-clip pb-6 pt-1' : 'relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5'} data-testid="discover-sheet" data-design={v3 ? 'v3' : undefined}>
+      <div className={v3 ? 'v8d-sheet relative min-h-[60vh] pb-6' : 'relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5'} data-testid="discover-sheet" data-design={v3 ? 'v3' : undefined}>
         {searching ? (
           v3 ? <V8SearchResults q={q} cacheKey={`${CACHE}:signature-search:${q}`} /> : <SignatureSearchResults q={q} />
         ) : (
           v3 ? (
             toTopReactions ? (
               <Navigate to={TOP_REACTIONS_PATH} replace />
-            ) : postsView ? (
-              <div data-testid="discover-panel-posts" className="v8d-section-view">
-                {filtersOpen && <V8Filters id={panelId} feed={feed} kind={kind} onFeed={(f) => change('feed', f === 'popular' ? null : f)} onKind={(k) => change('kind', k)} />}
-                <V8ForYou feed={feed} kind={kind} />
-              </div>
             ) : section ? (
               <div data-testid="discover-panel-creators" className="v8d-section-view">
                 <AllCreators porcelain />
               </div>
             ) : (
-              <div data-testid="discover-panel-topics" className="v8d-view">
-                <V8InterestsView root onOwnInterests={setOwnInterests} />
-                <nav aria-label="More on Discover" className="v8d-more-links" data-testid="discover-more-links">
-                  <Link to="/app/discover?tab=posts" replace className="v8d-more-link" data-testid="discover-all-posts">
-                    Browse all posts
-                  </Link>
-                  {reactionsOn && (
-                    <Link to={TOP_REACTIONS_PATH} className="v8d-more-link" data-testid="discover-top-reactions-link">
-                      Top reactions across Splitpost
-                    </Link>
-                  )}
-                </nav>
+              <div data-testid="discover-panel-posts" className="v8d-view">
+                {filtersOpen && <V8Filters id={panelId} feed={feed} kind={kind} onFeed={(f) => change('feed', f === 'popular' ? null : f)} onKind={(k) => change('kind', k)} />}
+                <V8TopicChips forYou={feed === 'popular' && !kind} />
+                <V8ForYou feed={feed} kind={kind} />
               </div>
             )
           ) : (
@@ -848,12 +822,6 @@ function SignatureDiscover() {
  * it has nothing to show. Discover's ranking is the server's and stays apart from Connection Points.
  */
 const FOR_YOU = 'for-you'
-/** v8.3 Discover's sub line: what the page is (the interests, the member's first when they chose some). */
-export const V8_DISCOVER_SUB = {
-  yours: 'Your interests first. Choose one for its posts and creators',
-  none: 'Choose an interest for its posts and creators',
-} as const
-
 /** For you's Filters (v8.2): For you or Latest, the kind of post, Popular this week, and Personalize your feed. */
 function V8Filters({ id, feed, kind, onFeed, onKind }: { id: string; feed: DiscoverFeed; kind: PopularKind | null; onFeed: (f: DiscoverFeed) => void; onKind: (k: PopularKind | null) => void }) {
   const { myInterests } = useUx13Discover()
@@ -922,11 +890,6 @@ export function discoverPills(catalog: CatalogInterest[], mine: MyInterests | nu
   }
   if (out.length > 0) return out.slice(0, 8)
   return [{ id: FOR_YOU, label: 'For you', interest: null }, ...catalog.filter((i) => i.sensitivity === 'standard').slice(0, 6).map((i) => ({ id: i.id, label: i.label, interest: i }))]
-}
-
-/** The hero's post: the first with a picture that shows (a photo, or a video with its poster), else none. */
-export function heroPost(posts: Post[], broken: (postId: string) => boolean = () => false): Post | null {
-  return posts.find((p) => hasPicture(p) && !broken(p.id)) ?? null
 }
 
 /**
@@ -1254,7 +1217,7 @@ function AllTopics({ cacheKey, scrollId }: { cacheKey?: string; scrollId?: strin
   if (catalog.error !== null) return <ErrorNote error={catalog.error} />
   if (catalog.loading && !catalog.data) return <TopicsSkeleton />
   // v8.1 (design_v3): the interests as Discover's colour tiles.
-  if (v3) return <V8InterestsGrid interests={catalog.data?.interests ?? []} />
+  if (v3) return <V8InterestsGrid />
   return (
     <div className="grid grid-cols-2 gap-2.5 py-3.5" data-testid="topics-grid">
       {catalog.data?.interests.map((i, n) => (

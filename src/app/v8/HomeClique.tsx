@@ -7,7 +7,8 @@ import { cliqueMemberLabel } from '../designV3Clique'
 import { setCompact } from '../designV3'
 import { useKeptScrollX } from '../navigation'
 import { latestPostTime, type StripMember } from '../ux13Layout'
-import { V8_LIGHT_BLOCKS, useV8Field, type V8Skin } from '../v8Colour'
+import { useV8Field, type V8Skin } from '../v8Colour'
+import { personColour } from './person'
 import { V8Icon, firstOf, useV8Skin } from './homeShared'
 
 /**
@@ -307,15 +308,10 @@ export function V8HomeClique({ members, samples }: { members: StripMember[]; sam
   )
 }
 
-/** Light: cobalt, coral, saffron, seafoam, violet in turn (the prototype's Clique). */
-export function lightRing(index: number): string {
-  return V8_LIGHT_BLOCKS[((index % V8_LIGHT_BLOCKS.length) + V8_LIGHT_BLOCKS.length) % V8_LIGHT_BLOCKS.length].field
-}
-
 function CliqueTile({ member: c, index, skin, label, where = 'row' }: { member: StripMember; index: number; skin: V8Skin; label: string; where?: 'row' | 'panel' }) {
   const url = useAvatarUrl(c.id)
   const field = useV8Field({ id: url ? `avatar:${c.id}` : null, src: url, index, skin })
-  const ring = skin === 'light' ? lightRing(index) : field.field
+  const ring = personColour(c.id).ring
   const fresh = c.unseenCount > 0
   const latest = latestPostTime(c)
   return (

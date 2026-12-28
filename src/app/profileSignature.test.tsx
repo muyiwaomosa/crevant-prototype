@@ -551,7 +551,8 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     const header = await screen.findByTestId('profile-header')
     await waitFor(() => expect(screen.getByTestId('profile-header').dataset.designV3).toBe('on'))
     // Never the username twice, never the name twice, anywhere on the page's header.
-    expect(countIn(header, '@grace')).toBe(1)
+    // (Read out once; the bar's own @grace is decoration.)
+    expect(within(header).getAllByText('@grace').filter((e) => !e.closest('[aria-hidden="true"]'))).toHaveLength(1)
     expect(within(header).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Grace Mensah'])
     expect(await within(header).findByTestId('profile-followed-by')).toBeTruthy()
     expect(screen.getByTestId('profile-followed-by').textContent).toBe('Followed by Lena Fischer and Noor Haddad')
@@ -570,11 +571,11 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(row.textContent).not.toMatch(MONEY)
     // Nothing about support is read or written.
     expect(log.filter((k) => /support/i.test(k))).toEqual([])
-    // v8.2: the member's counts as the tile row only; Posts (posts and reactions together) is the one list, so no tabs.
+    // The member's counts as one row, never a Clique's; then the tabs.
     await waitFor(() => expect(within(header).getByTestId('v8-stat-posts').textContent).toBe('120Posts'))
     expect(within(header).getByTestId('v8-stat-reactions').textContent).toBe('8Reactions')
-    expect(screen.queryByTestId('profile-tabs')).toBeNull()
-    expect(screen.getByTestId('profile-posts-heading').textContent).toBe('Posts')
+    expect(within(header).queryByTestId('v8-stat-clique')).toBeNull()
+    expect(within(screen.getByTestId('profile-tabs')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Posts', 'Reactions'])
   })
 
   it('Staging (gate open): the Support sheet leads with one-time support and monthly membership, both "Coming later", then the free ways', async () => {

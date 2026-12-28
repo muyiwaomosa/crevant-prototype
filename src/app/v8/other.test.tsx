@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// v8 redesign, the "other" bucket (design_v3): the post page, Top reactions (every state), the React sheet, Settings
+// v8 redesign, the "other" bucket (design_v3): the post page, an opened reaction (Cinema cards), Top reactions (every state), the React sheet, Settings
 // Appearance (Light by default, Dark, Match device kept), Insights, Your Clique and the shared helpers, in both skins,
 // against the real members area; and design_v3 off unchanged.
 import { readFileSync } from 'node:fs'
@@ -16,10 +16,12 @@ import { clearSessionCaches } from '../sessionCaches'
 import type { AppApi, Features, Post } from '../api'
 import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE } from '../designV2'
 import { THEME_ATTRIBUTE, THEME_KEY, effectiveThemeChoice, resetThemeForTests, themeChosen } from '../theme'
-import { V8_ON_MEDIA_BAR, clock, shortCount, splitHeadline } from './otherShared'
+import { V8_ON_MEDIA_BAR, clock, shortCount } from './otherShared'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
 
-const css = readFileSync(join(__dirname, 'other.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const read = (file: string) => readFileSync(join(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = read('other.css')
+const feedCss = read('feed.css')
 
 const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
 const MARCUS = { id: '00000000-0000-4000-8000-000000000002', username: 'marcus', displayName: 'Marcus Bell' }
@@ -136,11 +138,6 @@ describe('shared helpers', () => {
     expect([shortCount(9), shortCount(999), shortCount(3500), shortCount(27000), shortCount(1_200_000)]).toEqual(['9', '999', '3.5k', '27k', '1.2M'])
     expect([clock(6), clock(24), clock(65), clock(300)]).toEqual(['0:06', '0:24', '1:05', '5:00'])
   })
-  it('splitHeadline: the first line, a sentence, or a break at punctuation; the rest goes to the body', () => {
-    expect(splitHeadline('Figs\nfrom the market')).toEqual({ head: 'Figs', rest: 'from the market' })
-    expect(splitHeadline('First light over the ridge, after a four-hour climb in the dark.')).toEqual({ head: 'First light over the ridge', rest: 'after a four-hour climb in the dark.' })
-    expect(splitHeadline('Short one.')).toEqual({ head: 'Short one.', rest: '' })
-  })
   it('theme: Light is the default only with design_v3 on and nothing chosen; Match device stays a choice', () => {
     expect(effectiveThemeChoice('system', false, true)).toBe('light')
     expect(effectiveThemeChoice('system', false, false)).toBe('system')
@@ -256,21 +253,28 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
         videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
       } as never,
     )
-  it('v8 layout: the headline, the counts pill, React, and the reactions rail; the status bar goes dark over the photo', async () => {
+  it('the calm layout: the caption, the actions with React, and the reactions; the top is the page’s own ground, so the status bar stays light', async () => {
     setSkin(skin)
     renderApp(api(), `/app/post/${ORIGINAL.id}`)
     await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
     const article = screen.getByTestId('post')
     expect(document.querySelector('[data-v8-page="post"]')).toBeTruthy()
     expect(within(article).getByTestId('post-caption').textContent).toContain('First light over the ridge')
-    expect(within(article).getByTestId('post-actions')).toBeTruthy()
+    const actions = within(article).getByTestId('post-actions')
+    expect(within(actions).getByTestId('like-action')).toBeTruthy()
+    expect(within(actions).getByTestId('comment-count').textContent).toBe('2 comments')
+    expect(await within(actions).findByRole('button', { name: 'React' })).toBeTruthy()
     expect(screen.getByTestId('nav-back').getAttribute('aria-label')).toBeTruthy()
     const rail = await screen.findByTestId('v8-post-reactions')
     // The rail draws its heading before the reaction count is read: wait for the count itself.
-    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('1 reaction'))
-    await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
+    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('Reactions, 1'))
+    const item = within(rail).getByRole('link', { name: 'Theo Adeyemi’s photo reaction' })
+    expect(item.getAttribute('href')).toBe(`/app/post/${REACTION.id}`)
+    expect(within(rail).getByRole('button', { name: 'Add your reaction' })).toBeTruthy()
+    expect(meta.content).not.toBe(V8_ON_MEDIA_BAR)
+    await noViolations(article)
   })
-  it('v8.1 blog reading page: a story under the hero and headline, set for reading, with hidden ad slots; then the counts and reactions', async () => {
+  it('v8.1 blog reading page: a story under the photo, the actions and the caption, set for reading, with hidden ad slots; then the reactions', async () => {
     setSkin(skin)
     const story = ['The furnace was heated seven times hotter.', '## Into the fire', '> We will not serve your gods.', 'They walked in the flames, unbound.', 'A fourth figure walked with them.', 'Not a hair of their heads was singed.', '---', 'They came out without even the smell of smoke.'].join('\n\n')
     const extras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { skin: 'saffron', story }])))
@@ -279,13 +283,12 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const article = screen.getByTestId('post')
     expect(article.hasAttribute('data-story')).toBe(true)
     expect(screen.getByTestId('v8-post-readtime').textContent).toContain('1 min read')
-    // Hero, headline, then the story, then the counts.
+    // The photo, the actions, the caption, the story, then the reactions.
     const hero = within(article).getByTestId('v8-post-hero')
     const cap = within(article).getByTestId('post-caption')
     const actions = within(article).getByTestId('post-actions')
-    expect(hero.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(cap.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(read.contains(actions)).toBe(true)
+    const order = [hero, actions, cap, read, await within(article).findByTestId('v8-post-reactions')]
+    order.slice(1).forEach((el, k) => expect(order[k].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING, String(k)).toBeTruthy())
     expect(within(read).getByRole('heading', { name: 'Into the fire' })).toBeTruthy()
     expect(read.querySelector('blockquote')?.textContent).toContain('We will not serve your gods.')
     expect(read.querySelectorAll('hr')).toHaveLength(1)
@@ -361,7 +364,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     )
     await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
     const rail = await screen.findByTestId('v8-post-reactions')
-    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('1 reaction'))
+    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('Reactions, 1'))
     await act(async () => new Promise((r) => setTimeout(r, 40)))
     expect(screen.queryByTestId('v8-react')).toBeNull()
     expect(screen.queryByTestId('v8-add-yours')).toBeNull()
@@ -417,9 +420,8 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(screen.queryByTestId('v8-react')).toBeNull()
     expect(screen.queryByTestId('v8-add-yours')).toBeNull()
   })
-  // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media fully first, the
-  // author line and the caption after it, below its bottom edge; a video at the full width with its controls clear.
-  it.each(['photo', 'video'] as const)('FA-05: a %s post’s media comes first, the author line and the caption after it', async (kind) => {
+  // The calmer look (founder approved, Dec 28): who it is by, the media with nothing over it, the actions, the caption.
+  it.each(['photo', 'video'] as const)('a %s post: the author line, the media with nothing over it, the actions, then the caption', async (kind) => {
     setSkin(skin)
     const post: Post = kind === 'photo' ? ORIGINAL : { ...ORIGINAL, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true } as Post['media'] }
     renderApp(
@@ -435,9 +437,11 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const caption = within(article).getByTestId('post-caption')
     const actions = within(article).getByTestId('post-actions')
     const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    // Reading order: media, author line, caption, the counts pill; none of them inside the media block.
-    expect(after(media, who) && after(who, caption) && after(caption, actions)).toBe(true)
-    for (const n of [who, caption, actions]) expect(hero.contains(n)).toBe(false)
+    expect(after(who, media) && after(media, actions) && after(actions, caption)).toBe(true)
+    // Nothing else is drawn in the media's box.
+    expect(hero.children).toHaveLength(1)
+    expect(hero.children[0].contains(media)).toBe(true)
+    expect(caption.textContent).toBe(post.body)
   })
   // v8.3 (founder, Dec 27: the picture "magnified" when a post was opened): the post page frames the picture exactly as
   // the Home card does (tileShape.ts frameRatio from the stored width and height).
@@ -453,40 +457,22 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const hero = await screen.findByTestId('v8-post-hero')
     const { frameRatio } = await import('./tileShape')
     expect(hero.dataset.ratio).toBe(ratio)
-    expect(hero.style.getPropertyValue('--v8o-ratio')).toBe(String(frameRatio(post.media, true)))
+    expect(hero.style.getPropertyValue('--v8h-ratio')).toBe(String(frameRatio(post.media, true)))
     expect(frameRatio(post.media, true).toFixed(3)).toBe(ratio)
   })
 })
 
-describe('the post page’s media first (FA-05 on the post page, founder decision Dec 25 2026): other.css', () => {
-  const rule = (selector: string) => {
-    const at = css.indexOf(`${selector} {`)
-    expect(at, selector).toBeGreaterThan(-1)
-    return css.slice(at, css.indexOf('}', at))
-  }
-  it('the author line and the caption start below the media: no pull-up over it', () => {
-    expect(css).not.toMatch(/\.v8o-post-body[^{]*\{[^}]*margin-top:\s*-/)
-    expect(rule(":root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,\n:root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body")).toMatch(/margin-top: 0;/)
-  })
-  it('v8.3 (founder, Dec 27: "keep the size the same"): the photo and the video keep the Home card’s shape and framing, full width, never a taller cropped hero', () => {
-    const frame = rule(":root[data-design-v3] .v8o-hero [data-testid='post-photo'],\n:root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio]")
-    expect(frame).toMatch(/aspect-ratio: var\(--v8o-ratio\) !important;/)
-    expect(frame).toMatch(/width: 100% !important;/)
-    expect(frame).toMatch(/height: auto !important;/)
-    expect(frame).toMatch(/min-height: 0 !important;/)
+describe('the post page’s media: feed.css', () => {
+  it('the photo and the video keep the Home card’s shape at full width, with no cap that would crop them', () => {
+    const at = feedCss.indexOf(':root[data-design-v3] .v8f-media [data-media-frame] {')
+    expect(at).toBeGreaterThan(-1)
+    const frame = feedCss.slice(at, feedCss.indexOf('}', at))
+    expect(frame).toMatch(/aspect-ratio: var\(--v8h-ratio\) !important;/)
     expect(frame).toMatch(/max-height: none !important;/)
-    // The old taller hero (a fixed height and minimum that cropped and zoomed a landscape picture) is gone.
-    expect(css).not.toMatch(/min-height: 420px/)
-    expect(css).not.toMatch(/min\(62vh, 520px\)/)
-    expect(css).not.toMatch(/min\(70vh, 600px\)/)
-    // A video fills that frame as on the Home card (cover); full screen still shows it whole.
-    expect(rule(':root[data-design-v3] .v8o-hero video')).toMatch(/object-fit: cover;/)
-    expect(rule(':root[data-design-v3] .v8o-hero video:fullscreen')).toMatch(/object-fit: contain;/)
-    expect(css).not.toMatch(/\.v8o-hero \[data-testid='post-video'\] \{/)
   })
-  it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
-    expect(rule(":root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade")).toMatch(/display: none;/)
-    expect(rule(':root[data-design-v3] .v8o-hero-fade')).toMatch(/height: 56px;/)
+  it('every rule is gated on design_v3', () => {
+    const selectors = [...feedCss.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@') && !/^(from|to|\d+%)$/.test(x))
+    for (const x of selectors) for (const part of topLevel(x)) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
   })
 })
 
@@ -656,68 +642,73 @@ const feedApi = (switches: Partial<Features>, newPosts: unknown, extra: Partial<
     ...extra,
   } as never)
 
-describe.each(['light', 'dark'] as const)('Activity, New posts, %s skin', (skin) => {
-  it('a New posts view lists them ("posted"); opening one marks it read', async () => {
+describe.each(['light', 'dark'] as const)('Activity, new posts among the notifications, %s skin', (skin) => {
+  const liked = { key: 'l1', kind: 'like', at: ago(2), actor: THEO, postId: ORIGINAL.id, commentId: null, excerpt: null, unread: false, media: null }
+  const withLike = { activityFeed: async () => ({ readThrough: null, items: [liked] }) }
+  it('new posts are listed with the notifications, newest first, with no view of their own; opening one marks it read', async () => {
     setSkin(skin)
     const marked: string[][] = []
-    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, { readThrough: null, items: [newPost('n1', 1, true), newPost('n2', 30, false)] }, { markActivityRead: async (k: string[]) => void marked.push(k) } as never), '/app/activity')
-    const chip = await screen.findByTestId('activity-filter-posts')
-    expect(chip.textContent).toBe('New posts')
-    fireEvent.click(chip)
-    const rows = await screen.findAllByTestId('activity-row')
-    expect(rows).toHaveLength(2)
-    expect(rows[0].getAttribute('data-kind')).toBe('post')
-    expect(rows[0].textContent).toContain('Marcus Bell posted')
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, { readThrough: null, items: [newPost('n1', 1, true), newPost('n2', 30, false)] }, { ...withLike, markActivityRead: async (k: string[]) => void marked.push(k) } as never), '/app/activity')
+    await waitFor(() => expect(screen.getAllByTestId('activity-row')).toHaveLength(3))
+    const rows = screen.getAllByTestId('activity-row')
+    expect(rows.map((r) => r.getAttribute('data-kind'))).toEqual(['post', 'like', 'post'])
+    expect(rows[0].textContent).toContain('Marcus Bell shared a new post')
     expect(rows[0].getAttribute('data-unread')).toBe('true')
-    fireEvent.click(within(rows[0]).getByRole('link'))
+    expect(rows[0].textContent).toContain('Unread')
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+    await noViolations(screen.getByTestId('activity-feed'))
+    const link = within(rows[0]).getByRole('link')
+    expect(link.getAttribute('href')).toBe(`/app/post/${ORIGINAL.id}`)
+    fireEvent.click(link)
     await waitFor(() => expect(marked).toEqual([['n1']]))
   })
-  it('the read fails: no New posts view (it shows only when the read answers)', async () => {
+  it.each([
+    ['fails', async () => { throw new Error('boom') }],
+    ['answers null', async () => null],
+  ])('the new-posts read %s: the notifications alone, with no error', async (_name, activityNewPosts) => {
     setSkin(skin)
-    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null, { activityNewPosts: async () => { throw new Error('boom') } } as never), '/app/activity')
-    await screen.findByTestId('activity-filter')
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null, { ...withLike, activityNewPosts } as never), '/app/activity')
+    await screen.findByTestId('activity-row')
     await act(async () => new Promise((r) => setTimeout(r, 20)))
-    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
-  })
-  it('null: no New posts view', async () => {
-    setSkin(skin)
-    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null), '/app/activity')
-    await screen.findByTestId('activity-filter')
-    await act(async () => new Promise((r) => setTimeout(r, 20)))
-    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+    expect(screen.getAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))).toEqual(['like'])
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 
 describe('Activity with design_v3 off', () => {
-  it('the new-posts read is never made and there is no New posts view', async () => {
+  it('the new-posts read is never made and no new post is listed', async () => {
     const read = vi.fn(async () => ({ readThrough: null, items: [newPost('n1', 1, true)] }))
     renderApp(feedApi({ designV2: true, ...FEED_SWITCHES }, null, { activityNewPosts: read } as never), '/app/activity')
     await screen.findByTestId('activity-filter')
     await act(async () => new Promise((r) => setTimeout(r, 20)))
     expect(read).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+    expect(screen.queryByTestId('activity-row')).toBeNull()
   })
 })
 
 // ---------------------------------------------------------------------------
-// Splitpost v8.3: the reaction view (reactionView.tsx). Stacked by default (nothing covers anything), picture in
-// picture on request (remembered on this device), the original at its own shape and never cropped.
-describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) => {
+// An opened reaction as Cinema cards (reactionCinema.tsx, cinemaCards.tsx): the reaction and its original as two cards,
+// with one control for both.
+describe.each(['light', 'dark'] as const)('an opened reaction (Cinema cards), %s skin', (skin) => {
   const LANDSCAPE: Post = { ...ORIGINAL, id: '00000000-0000-4000-b000-000000000084', body: 'Rehearsal, from the back row.', media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 2000, poster: false } as never }
   const TEXT: Post = { ...ORIGINAL, id: '00000000-0000-4000-b000-000000000104', body: 'Hot take: the best bread is the one you share.', media: null }
   const VIDEO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000085', body: 'I followed the lowest sound. It was the toaster.', media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 6000, poster: false } as never }
-  const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, alt: null } as never }
+  const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, description: 'The same ridge under snow' } as never }
   const WORDS: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000087', body: 'Wild garlic pesto, every spring.', media: null }
+  const SECOND: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000088', author: { ...THEO, id: '00000000-0000-4000-8000-000000000009', username: 'ines', displayName: 'Ines Duarte' }, body: 'Mine was the kettle.', media: VIDEO_REACTION.media }
   const asOriginal = (p: Post) => ({ id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media })
-  const open = (reaction: Post, original: Post, switches: Partial<Features> = {}, extra: Record<string, unknown> = {}) => {
+  const VIDEO_STATUS = { enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }
+  const LINKS = { videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }])) }
+  const open = (reaction: Post, original: Post, switches: Partial<Features> = {}, extra: Record<string, unknown> = {}, allowed = false) => {
     setSkin(skin)
+    const posts = [reaction, original, SECOND]
     renderApp(
       makeApi(
         { ...V3, reactions: true, reactionsAvailable: true, reactionIdentity: true, takeV2: true, videoPosts: true, videoPlayback: true, ...switches },
         {
-          post: async (id: string) => (id === reaction.id ? reaction : id === original.id ? original : null),
+          post: async (id: string) => posts.find((p) => p.id === id) ?? null,
           postTakes: async () => [],
-          postReactions: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, i === reaction.id ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: original.author, original: asOriginal(original) } } : { takes: 0, takeAllowed: false, reaction: null }])) as never,
+          postReactions: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, i === original.id ? { takes: 1, takeAllowed: allowed, reaction: null } : { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: original.author, original: asOriginal(original) } }])) as never,
           comments: async () => [],
           ...extra,
         } as never,
@@ -725,175 +716,303 @@ describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) =
       `/app/post/${reaction.id}`,
     )
   }
-  const frame = () => screen.findByTestId('v8-reaction-frame')
+  const player = () => screen.findByTestId('reaction-player')
+  /** jsdom plays nothing: play and pause as a browser reports them. */
+  const media = () => {
+    const playing = new Set<HTMLMediaElement>()
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) {
+      return !playing.has(this)
+    })
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async function (this: HTMLMediaElement) {
+      if (playing.has(this)) return
+      playing.add(this)
+      this.dispatchEvent(new Event('play'))
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+      if (playing.delete(this)) this.dispatchEvent(new Event('pause'))
+    })
+    return { playing, play }
+  }
+  const videoOf = async (side: 'own' | 'original') =>
+    waitFor(() => {
+      const v = screen.getByTestId(`reaction-${side}`).querySelector('video')
+      expect(v).toBeTruthy()
+      return v as HTMLVideoElement
+    })
 
-  it('a video reaction to a landscape video: stacked by default, the original full width at 16:9 and never cropped, the reaction under it', async () => {
+  it('names both people, each linked, with the reaction first; the words, the actions and the original’s page are there; dark to the top', async () => {
     open(VIDEO_REACTION, LANDSCAPE)
-    const f = await frame()
-    expect(f.dataset.layout).toBe('stacked')
-    expect(f.dataset.shape).toBe('landscape')
-    expect(f.dataset.flow).toBe('stack')
-    const original = within(f).getByTestId('v8-rxf-original')
-    const reaction = within(f).getByTestId('v8-rxf-reaction')
-    expect(Number(original.style.aspectRatio)).toBeCloseTo(16 / 9, 3)
-    expect(Number(reaction.style.aspectRatio)).toBeCloseTo(4 / 3, 3)
-    // Each in its own cell: the original comes first and nothing sits over it (no window in this layout).
-    expect(original.compareDocumentPosition(reaction) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(f).queryByTestId('v8-rxf-swap')).toBeNull()
-    // The original's video and photo are fitted (contain) in their frame; the CSS says so for every place it can show.
-    expect(css).toMatch(/\.v8o-rxf-media, \.v8o-rxf-main\) video \{[^}]*object-fit: contain/)
-    expect(css).toMatch(/\.v8o-rxf-cell\[data-side='original'\], \.v8o-rxf-main\) img \{[^}]*object-fit: contain !important/)
-    // The reaction's video plays and counts as before; the original's plays here as a preview.
-    expect(within(original).getByTestId('post-video')).toBeTruthy()
-    expect(within(reaction).getByTestId('post-video')).toBeTruthy()
-    // The chips: the original's links to its page; both say whose and what.
-    const chip = within(original).getByRole('link', { name: 'Open Marcus Bell’s original video' })
-    expect(chip.getAttribute('href')).toBe(`/app/post/${LANDSCAPE.id}`)
-    expect(within(reaction).getByTestId('v8-rxf-reaction-chip-sub').textContent).toBe('Video reaction')
-    // The colour block: who reacted to what, and the words in capitals.
-    expect(screen.getByTestId('v8-reacted-to').textContent).toContain('reacted to “Rehearsal, from the back row.”')
-    expect(screen.getByTestId('post-caption').textContent).toContain('I followed the lowest sound. It was the toaster.')
+    const p = await player()
+    expect(p.getAttribute('aria-label')).toBe('Theo Adeyemi’s reaction to Marcus Bell’s video')
+    expect(p.dataset.lead).toBe('reaction')
+    expect(within(p).getByRole('link', { name: 'Theo Adeyemi’s profile' }).getAttribute('href')).toBe('/app/u/theo')
+    expect(within(p).getByRole('link', { name: 'Open Marcus Bell’s video' }).getAttribute('href')).toBe(`/app/post/${LANDSCAPE.id}`)
+    expect(within(screen.getByTestId('reaction-own')).getByTestId('post-video')).toBeTruthy()
+    expect(within(screen.getByTestId('reaction-original')).getByTestId('post-video')).toBeTruthy()
+    expect(screen.getByTestId('post-caption').textContent).toBe('I followed the lowest sound. It was the toaster.')
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+    expect(within(p).getByRole('button', { name: /^More options for this post by Theo Adeyemi/ })).toBeTruthy()
+    await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
     await noViolations(screen.getByTestId('post'))
   })
 
-  it('picture in picture on request: remembered on this device; the frame keeps the original’s shape; the window swaps and moves', async () => {
-    open(VIDEO_REACTION, LANDSCAPE)
-    await frame()
-    fireEvent.click(screen.getByRole('button', { name: 'Picture in picture' }))
-    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBe('pip')
-    const f = screen.getByTestId('v8-reaction-frame')
-    expect(f.dataset.layout).toBe('pip')
-    expect(Number(f.style.getPropertyValue('--rxf-r'))).toBeCloseTo(16 / 9, 3)
-    const pip = within(f).getByTestId('v8-rxf-swap')
-    // The window keeps its own shape (the portrait reaction's), and is small (30% of the width, CSS).
-    expect(Number(pip.dataset.ratio)).toBeCloseTo(9 / 16, 2)
-    expect(css).toMatch(/\.v8o-rxf-pip \{[^}]*width: 30%/)
-    expect(pip.getAttribute('aria-label')).toBe('Show Theo Adeyemi’s video reaction larger')
-    expect(pip.dataset.corner).toBe('top-right')
-    fireEvent.click(pip)
-    expect(f.dataset.main).toBe('reaction')
-    expect(screen.getByTestId('v8-rxf-status').textContent).toBe('Showing Theo Adeyemi’s video reaction larger')
-    expect(within(f).getByTestId('v8-rxf-swap').getAttribute('aria-label')).toBe('Show Marcus Bell’s original video larger')
-    fireEvent.click(screen.getByTestId('v8-rxf-move'))
-    expect(within(f).getByTestId('v8-rxf-swap').dataset.corner).toBe('bottom-right')
+  it('long words from the reactor open in full on a tap; short ones have no More', async () => {
+    const long = 'I kept going back to the bridge. '.repeat(8).trim()
+    open({ ...VIDEO_REACTION, body: long }, LANDSCAPE)
+    await player()
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(screen.getByTestId('post-caption').hasAttribute('data-open')).toBe(false)
+    fireEvent.click(more)
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('post-caption').hasAttribute('data-open')).toBe(true)
     cleanup()
-    // Opened again: picture in picture, as last chosen.
     open(VIDEO_REACTION, LANDSCAPE)
-    expect((await frame()).dataset.layout).toBe('pip')
-    fireEvent.click(screen.getByTestId('reaction-layout-stacked'))
-    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBeNull()
-    expect(screen.getByTestId('v8-reaction-frame').dataset.layout).toBe('stacked')
+    await player()
+    expect(screen.queryByTestId('v8-cinema-caption-more')).toBeNull()
   })
 
-  it('a photo reaction to a portrait photo: side by side at the original’s height; Swap puts the reaction first', async () => {
+  it('until it is known how the reaction was made, an empty stage with Close: never another look first; the reactions are read once', async () => {
+    let settle: (v: Record<string, unknown>) => void = () => {}
+    const takeSegments = vi.fn(() => new Promise<Record<string, unknown>>((r) => (settle = r)))
+    const postTakes = vi.fn(async () => [])
+    open(VIDEO_REACTION, LANDSCAPE, { takeSequencing: true }, { takeSegments, postTakes })
+    const wait = await screen.findByTestId('v8-reaction-loading')
+    expect(within(wait).getByRole('button', { name: 'Close' })).toBeTruthy()
+    expect(within(wait).getByRole('status').textContent).toBe('Loading reaction')
+    expect(screen.queryByTestId('reaction-player')).toBeNull()
+    expect(document.querySelector('[data-variant="reaction"]')).toBeNull()
+    await waitFor(() => expect(takeSegments).toHaveBeenCalled())
+    settle({})
+    await player()
+    expect(screen.queryByTestId('v8-reaction-loading')).toBeNull()
+    expect(postTakes.mock.calls.filter((c: unknown[]) => c[0] === LANDSCAPE.id)).toEqual([[LANDSCAPE.id]])
+  })
+
+  it('words on a card: their links open, and a tap on them shows the card full, then both again', async () => {
+    open({ ...VIDEO_REACTION, media: null, body: 'Read https://example.com/bread first' } as Post, LANDSCAPE)
+    const p = await player()
+    const words = within(screen.getByTestId('reaction-own')).getByText(/first/)
+    expect(within(words).getByRole('link').getAttribute('href')).toBe('https://example.com/bread')
+    fireEvent.click(words)
+    expect(p.dataset.full).toBe('reaction')
+    fireEvent.click(words)
+    expect(p.dataset.full).toBeUndefined()
+  })
+
+  it('one control plays both videos from the start, pauses both, and rests the shorter original at its end; neither has controls of its own', async () => {
+    const { playing } = media()
+    open(VIDEO_REACTION, LANDSCAPE, {}, LINKS)
+    const own = await videoOf('own')
+    const theirs = await videoOf('original')
+    for (const [v, seconds] of [[own, 6], [theirs, 2]] as const) {
+      expect(v.controls).toBe(false)
+      Object.defineProperty(v, 'duration', { value: seconds })
+    }
+    expect(playing.size).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Play Theo Adeyemi’s reaction to Marcus Bell’s video' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy())
+    expect([...playing].sort()).toEqual([own, theirs].sort())
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy())
+    expect(playing.size).toBe(0)
+    // Moving along the reaction moves the original with it; past its 2 seconds the original rests at its end.
+    const bar = screen.getByRole('slider', { name: 'Reaction timeline' })
+    fireEvent.change(bar, { target: { value: '1500' } })
+    expect([own.currentTime, theirs.currentTime]).toEqual([1.5, 1.5])
+    fireEvent.change(bar, { target: { value: '5000' } })
+    expect([own.currentTime, theirs.currentTime]).toEqual([5, 2])
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await waitFor(() => expect(playing.has(own)).toBe(true))
+    expect(playing.has(theirs)).toBe(false)
+  })
+
+  it('swap puts the original first without remounting either video; a tap shows one full, a second brings both back; each is said', async () => {
+    open(VIDEO_REACTION, LANDSCAPE, {}, LINKS)
+    const p = await player()
+    const videos = [await videoOf('own'), await videoOf('original')]
+    const said = () => screen.getByTestId('reaction-announce').textContent
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Theo’s reaction and Marcus’s video' }))
+    expect(p.dataset.lead).toBe('original')
+    expect(said()).toBe('Marcus’s video first')
+    fireEvent.click(screen.getByRole('button', { name: 'Show Theo’s reaction full' }))
+    expect(p.dataset.full).toBe('reaction')
+    expect(said()).toBe('Showing Theo’s reaction')
+    fireEvent.click(screen.getByRole('button', { name: 'Show Marcus’s video' }))
+    expect(p.dataset.full).toBe('original')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show both' })[0])
+    expect(p.dataset.full).toBeUndefined()
+    expect(said()).toBe('Showing both')
+    expect([await videoOf('own'), await videoOf('original')]).toEqual(videos)
+    expect(videos.every((v) => v.isConnected)).toBe(true)
+  })
+
+  it('the original’s sound goes full, lowered, muted, and is remembered on this device; the reaction’s own sound is untouched', async () => {
+    open(VIDEO_REACTION, LANDSCAPE, {}, LINKS)
+    const own = await videoOf('own')
+    const theirs = await videoOf('original')
+    const button = screen.getByTestId('reaction-original-sound')
+    const seen = new Set<string>()
+    for (let k = 0; k < 3; k++) {
+      fireEvent.click(button)
+      const level = button.dataset.level!
+      seen.add(level)
+      expect(button.getAttribute('aria-label')).toBe(`Marcus Bell’s sound: ${level}`)
+      expect(theirs.muted).toBe(level === 'muted')
+      if (level === 'lowered') expect(theirs.volume).toBeLessThan(1)
+      expect([own.muted, own.volume]).toEqual([false, 1])
+    }
+    expect([...seen].sort()).toEqual(['full', 'lowered', 'muted'])
+    while (button.dataset.level !== 'muted') fireEvent.click(button)
+    cleanup()
+    open(VIDEO_REACTION, LANDSCAPE, {}, LINKS)
+    await player()
+    expect(screen.getByTestId('reaction-original-sound').dataset.level).toBe('muted')
+  })
+
+  it('like, comment and share the reaction; React answers the original, only where its creator allows it', async () => {
+    const like = vi.fn(async () => undefined)
+    open(VIDEO_REACTION, LANDSCAPE, {}, { like, postMeta: async () => ({}), videoStatus: async () => VIDEO_STATUS }, true)
+    await player()
+    const actions = screen.getByTestId('post-actions')
+    fireEvent.click(within(actions).getByTestId('like-action'))
+    await waitFor(() => expect(like).toHaveBeenCalledWith(VIDEO_REACTION.id))
+    expect(within(actions).getByTestId('like-action').getAttribute('aria-pressed')).toBe('true')
+    expect(within(actions).getByTestId('comment-count').textContent).toBe('2 comments')
+    expect(await within(actions).findByRole('button', { name: 'Share' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: /comment/i })).toBeTruthy()
+    fireEvent.click(await within(actions).findByRole('button', { name: 'React to Marcus Bell’s video' }))
+    const sheet = await screen.findByTestId('v8-react-sheet')
+    expect(sheet.textContent).toContain('React to Marcus’s video.')
+    cleanup()
+    clearLoadCache()
+    open(VIDEO_REACTION, LANDSCAPE, {}, { videoStatus: async () => VIDEO_STATUS }, false)
+    await player()
+    await act(async () => new Promise((r) => setTimeout(r, 40)))
+    expect(screen.queryByTestId('v8-react')).toBeNull()
+  })
+
+  it('the other reactions to the same post: Next opens the next one, and they are listed below without this one', async () => {
+    open(VIDEO_REACTION, LANDSCAPE, {}, { postTakes: async () => [VIDEO_REACTION, SECOND] })
+    await player()
+    await waitFor(() => expect(screen.getByTestId('v8-cinema-count').textContent).toBe('1 of 2'))
+    const more = await screen.findByTestId('v8-post-reactions')
+    expect(within(more).getAllByTestId('v8-reaction-item').map((a) => a.getAttribute('href'))).toEqual([`/app/post/${SECOND.id}`])
+    expect((screen.getByRole('button', { name: 'Previous reaction' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Next reaction' }))
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-post-id')).toBe(SECOND.id))
+    expect((await player()).getAttribute('aria-label')).toBe('Ines Duarte’s reaction to Marcus Bell’s video')
+  })
+
+  it('a photo reaction (legacy) to a photo: both pictures with their descriptions, no play, sound or clock', async () => {
     open(PHOTO_REACTION, ORIGINAL)
-    const f = await frame()
-    expect(f.dataset.flow).toBe('side')
-    expect(f.dataset.shape).toBe('portrait')
-    expect(Number(within(f).getByTestId('v8-rxf-original').style.aspectRatio)).toBeCloseTo(0.8, 3)
-    expect(Number(within(f).getByTestId('v8-rxf-reaction').style.aspectRatio)).toBeCloseTo(0.8, 3)
-    expect(within(f).getByRole('img', { name: 'Marcus Bell’s original photo' })).toBeTruthy()
-    expect(within(f).getByRole('img', { name: 'Theo Adeyemi’s photo reaction' })).toBeTruthy()
-    const swap = screen.getByRole('button', { name: 'Swap Marcus Bell’s original and Theo Adeyemi’s reaction' })
-    fireEvent.click(swap)
-    expect(f.dataset.first).toBe('reaction')
-    const cells = within(f).getByTestId('v8-rxf-cells').children
-    expect(cells[0].getAttribute('data-side')).toBe('reaction')
-    expect(screen.getByTestId('v8-rxf-status').textContent).toBe('Theo Adeyemi’s reaction first')
+    const p = await player()
+    expect(p.dataset.state).toBe('still')
+    expect(within(screen.getByTestId('reaction-own')).getByRole('img', { name: 'The same ridge under snow' })).toBeTruthy()
+    expect(within(screen.getByTestId('reaction-original')).getByRole('img', { name: 'Photo by Marcus Bell' })).toBeTruthy()
+    expect(within(p).getByRole('link', { name: 'Open Marcus Bell’s photo' }).getAttribute('href')).toBe(`/app/post/${ORIGINAL.id}`)
+    for (const id of ['reaction-toggle', 'reaction-original-sound', 'reaction-scrubber']) expect(screen.queryByTestId(id)).toBeNull()
+    fireEvent.click(screen.getByTestId('v8-cinema-swap'))
+    expect(p.dataset.lead).toBe('original')
   })
 
-  it('a written reaction: the original alone (no window, no layout row), the words in the colour block', async () => {
+  it('a written reaction (legacy): its words on its card, once', async () => {
     open(WORDS, ORIGINAL)
-    const f = await frame()
-    expect(within(f).queryByTestId('v8-rxf-reaction')).toBeNull()
-    expect(screen.queryByTestId('reaction-layout-bar')).toBeNull()
-    expect(screen.getByTestId('post-caption').textContent).toContain('Wild garlic pesto, every spring.')
+    await player()
+    expect(screen.getByTestId('reaction-own').textContent).toContain('Wild garlic pesto, every spring.')
+    expect(screen.getAllByText('Wild garlic pesto, every spring.')).toHaveLength(1)
   })
 
-  it('a reaction to a written post: the original’s words on its colour, linking to it; Stacked only (a window would cover the words)', async () => {
+  it('a reaction to a written post: the original’s words on its card, linking to it', async () => {
     open(PHOTO_REACTION, TEXT)
-    const f = await frame()
-    expect(f.dataset.shape).toBe('text')
-    const card = within(f).getByTestId('v8-rxf-original')
-    expect(card.getAttribute('href')).toBe(`/app/post/${TEXT.id}`)
-    expect(card.getAttribute('aria-label')).toBe('Open Marcus Bell’s original post: Hot take: the best bread is the one you share.')
-    expect(within(card).getByTestId('v8-rxf-words').textContent).toBe(TEXT.body)
-    expect(screen.queryByTestId('reaction-layout-pip')).toBeNull()
-    window.localStorage.setItem('splitpost.reaction_layout', 'pip')
-    cleanup()
-    open(PHOTO_REACTION, TEXT)
-    expect((await frame()).dataset.layout).toBe('stacked')
+    await player()
+    const card = screen.getByTestId('reaction-original')
+    expect(card.textContent).toContain(TEXT.body)
+    expect(within(card).getByTestId('watch-original').getAttribute('href')).toBe(`/app/post/${TEXT.id}`)
+  })
+
+  it('an original that is gone: no Cinema cards; the page says so and keeps the reaction, its actions and a way back', async () => {
+    open(PHOTO_REACTION, ORIGINAL, {}, { postReactions: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: false, reaction: { state: 'removed', originalCreator: MARCUS, original: null } }])) })
+    const stage = await screen.findByTestId('v8-reaction-stage')
+    await waitFor(() => expect(stage.textContent).toMatch(/no longer available|removed|deleted/i))
+    expect(screen.queryByTestId('reaction-player')).toBeNull()
+    expect(stage.textContent).toContain(PHOTO_REACTION.body)
+    expect(within(stage).getAllByRole('link', { name: /Theo Adeyemi/ }).length).toBeGreaterThan(0)
+    expect(within(screen.getByTestId('post-actions')).getByTestId('like-action')).toBeTruthy()
+    expect(screen.getByTestId('nav-back')).toBeTruthy()
   })
 
   it('the 50/50 chip only while live_points and reaction_identity are both on', async () => {
     open(PHOTO_REACTION, ORIGINAL)
-    await frame()
-    expect(screen.queryByTestId('v8-split-chip')).toBeNull()
+    await player()
+    expect(screen.queryByTestId('reaction-split-badge')).toBeNull()
     cleanup()
     open(PHOTO_REACTION, ORIGINAL, { livePoints: true })
-    await frame()
-    expect(await screen.findByTestId('v8-split-chip')).toBeTruthy()
+    await player()
+    fireEvent.click(await screen.findByTestId('reaction-split-badge'))
+    expect(screen.getByTestId('reaction-split-explanation').textContent).toContain('Marcus Bell')
   })
 
-  // v8.3 (founder, Dec 26: "why are 2 reaction videos showing? This part needs to be simplified"): the page's stage plays
-  // the reaction with its original; under the actions there is no second copy (the take's embed and its identity line).
-  it('one original on the page: no take embed or identity line under the actions (the stage shows both people and both videos)', async () => {
+  // Founder, Dec 26: "why are 2 reaction videos showing? This part needs to be simplified".
+  it('each video is on the page once: no take embed or identity line under the actions', async () => {
     open(VIDEO_REACTION, LANDSCAPE)
-    const f = await frame()
+    await player()
     const page = screen.getByTestId('post')
     await act(async () => new Promise((r) => setTimeout(r, 20)))
-    expect(within(page).queryByTestId('reaction-embed')).toBeNull()
-    expect(within(page).queryByTestId('reaction-identity')).toBeNull()
-    expect(within(page).queryByTestId('reaction-original-card')).toBeNull()
-    // Two videos in all: the original's (in the frame, once) and the reaction's.
+    for (const id of ['reaction-embed', 'reaction-identity', 'reaction-original-card']) expect(within(page).queryByTestId(id)).toBeNull()
     expect(within(page).getAllByTestId('post-video')).toHaveLength(2)
-    expect(within(within(f).getByTestId('v8-rxf-original')).getAllByTestId('post-video')).toHaveLength(1)
-    expect(within(page).getAllByRole('link', { name: 'Open Marcus Bell’s original video' })).toHaveLength(1)
-    // The colour block still says who reacted to what, once.
-    expect(within(page).getAllByTestId('v8-reacted-to')).toHaveLength(1)
+    expect(within(page).getAllByTestId('watch-original')).toHaveLength(1)
   })
 
-  it('a reaction that shares a comment still quotes it, once, in the colour block', async () => {
+  it('a reaction that shares a comment still quotes it, once, linking to it', async () => {
     const quoted = { state: 'available', author: MARCUS, comment: { id: '00000000-0000-4000-c000-000000000001', postId: LANDSCAPE.id, body: 'Front row next time.', createdAt: ago(5) } }
     open(VIDEO_REACTION, LANDSCAPE, { conversationsAvailable: true }, { takeComments: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, quoted])) })
-    await frame()
+    await player()
     const quote = await screen.findByTestId('take-comment')
     expect(quote.textContent).toContain('Front row next time.')
+    expect(quote.textContent).toContain('Marcus Bell')
     expect(screen.getAllByTestId('take-comment')).toHaveLength(1)
-    expect(screen.getByTestId('v8-reaction-box').contains(quote)).toBe(true)
-    expect(screen.queryByTestId('reaction-embed')).toBeNull()
+    expect(screen.getByTestId('post').contains(quote)).toBe(true)
   })
 
-  it('a recorded reaction: its own player plays it with the original, once; nothing repeats it under the actions', async () => {
+  it('a recorded reaction: its clips play in order as one sequence with the original, once', async () => {
+    const { playing } = media()
     const pieces = [
       { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
       { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
     ]
     open(VIDEO_REACTION, LANDSCAPE, { takeSequencing: true }, {
+      ...LINKS,
       takeSegments: async (ids: string[]) => (ids.includes(VIDEO_REACTION.id) ? { [VIDEO_REACTION.id]: pieces } : {}),
       takeClipLinks: async () => ({ [`${VIDEO_REACTION.id}:1`]: { src: 'https://x.test/1.mp4', poster: null }, [`${VIDEO_REACTION.id}:2`]: { src: 'https://x.test/2.mp4', poster: null } }),
-      videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: null }])),
     })
-    const stage = await screen.findByTestId('v8-reaction-stage')
+    const clips = await waitFor(() => {
+      const list = within(screen.getByTestId('reaction-own')).getAllByTestId('reaction-clip') as HTMLVideoElement[]
+      expect(list).toHaveLength(2)
+      return list
+    })
     const page = screen.getByTestId('post')
-    await within(stage).findByTestId('recorded-reaction')
-    await act(async () => new Promise((r) => setTimeout(r, 20)))
-    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
-    expect(within(page).getAllByTestId('recorded-reaction')).toHaveLength(1)
     expect(within(page).getAllByTestId('reaction-player')).toHaveLength(1)
-    expect(within(page).getAllByTestId('reaction-original')).toHaveLength(1)
+    expect(within(page).getAllByTestId('reaction-original-video')).toHaveLength(1)
     expect(within(page).getAllByTestId('watch-original')).toHaveLength(1)
     expect(within(page).queryByTestId('reaction-embed')).toBeNull()
-    // Who reacted to whom: said once, by the stage's own header.
-    expect(within(page).getAllByTestId('reaction-identity')).toHaveLength(1)
-    expect(stage.contains(within(page).getByTestId('reaction-identity'))).toBe(true)
-    // The actions are still there, after the stage.
+    expect(within(page).queryByTestId('post-video')).toBeNull()
+    fireEvent.click(screen.getByTestId('reaction-toggle'))
+    await waitFor(() => expect(playing.has(clips[0])).toBe(true))
+    expect(playing.has(screen.getByTestId('reaction-original-video') as HTMLVideoElement)).toBe(true)
+    expect(playing.has(clips[1])).toBe(false)
+    playing.delete(clips[0])
+    fireEvent.ended(clips[0])
+    await waitFor(() => expect(playing.has(clips[1])).toBe(true))
+    expect(playing.has(clips[0])).toBe(false)
+    playing.delete(clips[1])
+    fireEvent.ended(clips[1])
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Watch Theo Adeyemi\'s reaction to Marcus Bell\'s video again' })).toBeTruthy())
     expect(within(page).getByTestId('post-actions')).toBeTruthy()
   })
 })
 
-describe('the reaction view with design_v3 off', () => {
-  it('is today’s classic reaction post: no v8 frame or layout row', async () => {
+describe('an opened reaction with design_v3 off', () => {
+  it('is today’s classic reaction post: no Cinema cards', async () => {
     const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, alt: null } as never }
     renderApp(
       makeApi(
@@ -909,7 +1028,7 @@ describe('the reaction view with design_v3 off', () => {
     await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-post-id')).toBe(PHOTO_REACTION.id))
     await waitFor(() => expect(screen.queryByTestId(/^reaction-(immersive|split-card|embed)$/)).toBeTruthy())
     expect(screen.getByTestId('post').getAttribute('data-v8')).toBeNull()
-    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
-    expect(screen.queryByTestId('reaction-layout-bar')).toBeNull()
+    expect(screen.queryByTestId('v8-cinema-swap')).toBeNull()
+    expect(document.querySelector('.cine')).toBeNull()
   })
 })

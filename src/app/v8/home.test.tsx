@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-// v8 Home (design_v3), against the real members area in both skins: Your Clique (circles opening catch-up, the fold
-// into the capsule on scroll and back), the cards as colour blocks laid out as the post page (picture clean on top, the
-// author line, caption and counts on the colour) with the counts pill and React, each original's reactions strip
-// (closed line, open list, Add your reaction) and the fold, the Trending carousel (v8.2: Discover's Popular read, never
-// counted as views), no Reactions or Top reactions rail on Home (v8.2: they move to Discover; the rails themselves are
-// covered on their own), Home's loading states, and design_v3 off exactly as before (none of it).
+// Home (design_v3), against the real members area in both skins: Your Clique (circles opening catch-up, the fold into the
+// capsule on scroll and back), the white cards (author, picture, reactor faces, one row of actions, caption) with Repost
+// and Save in More, reaction posts as a corner frame and their fold, no Trending or reactions rail (the rails are covered
+// on their own), Home's loading states, and design_v3 off exactly as before (none of it).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,14 +19,15 @@ import type { AppApi, Features, Post, PostReactionInfo, Relationship } from '../
 import { DESIGN_V3_ATTRIBUTE } from '../designV2'
 import { THEME_ATTRIBUTE, THEME_KEY, resetThemeForTests } from '../theme'
 import { capsuleLabel, cliqueKicker } from './HomeClique'
-import { V8ReactionsRail, V8TopReactionsRail, stripLine, strippedList } from './HomeReactions'
-import { TRENDING_MAX, trendingPosts } from './HomeTrending'
+import { V8ReactionsRail, V8TopReactionsRail, facesLine, strippedList } from './HomeReactions'
 import { foldReactions } from './homeFold'
-import { visibleIndex } from '../pages'
+import { personColour } from './person'
 import { resetBrokenMedia } from '../mosaicGrid'
 import { clock, compactCount } from './homeShared'
 
-const css = readFileSync(join(__dirname, 'home.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const readCss = (file: string) => readFileSync(join(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readCss('home.css')
+const feedCss = readCss('feed.css')
 
 const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
 const person = (n: number, name: string) => ({ id: `00000000-0000-4000-8000-00000000010${n}`, username: name.toLowerCase(), displayName: `${name} Example` })
@@ -56,8 +55,8 @@ const item = (p: Post, likes: number) => ({
   likedByMe: false,
 })
 
-type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }>; popular?: Post[] | 'throws'; videos?: boolean }
-function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras, popular, videos = true }: Opts = {}): AppApi {
+type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }>; videos?: boolean }
+function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras, videos = true }: Opts = {}): AppApi {
   const never = new Promise<never>(() => {})
   const feed = (kind: 'rail' | 'top') => {
     if (reads === 'empty') return async () => []
@@ -97,8 +96,6 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     ;(known as Record<string, unknown>).topReactions = feed('top')
   }
   // Splitpost v8.1 (20270131600000): skins and stories; without it the read answers null (missing), as the Proxy does.
-  // Discover's Popular read (ux13Topics.popularPosts), which Home's Trending carousel reuses (v8.2).
-  if (popular) known.ux13Topics = { popularPosts: popular === 'throws' ? async () => Promise.reject(new Error('nope')) : vi.fn(async () => popular) } as unknown as AppApi['ux13Topics']
   if (extras) known.postExtras = async (ids: string[]) => Object.fromEntries(ids.filter((id) => extras[id]).map((id) => [id, extras[id]]))
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : async () => null) }) as unknown as AppApi
 }
@@ -131,7 +128,7 @@ const scrollTo = (y: number) =>
     await new Promise((r) => setTimeout(r, 40))
   })
 
-// IntersectionObserver for the strips' lazy read: everything is near the screen.
+// IntersectionObserver for the faces' lazy read: everything is near the screen.
 const observed = new Set<Element>()
 class NearIO {
   constructor(private cb: IntersectionObserverCallback) {}
@@ -176,45 +173,47 @@ describe('v8 Home wording helpers', () => {
     expect(capsuleLabel([{ unseenCount: 0 }])).toBe('Your Clique, all caught up. Show Clique')
     expect(capsuleLabel([{ unseenCount: 3 }], true)).toBe('Your Clique, 3 new posts. Hide Clique')
   })
-  it('counts, clocks and the strip line', () => {
+  it('counts, clocks and the line under a post', () => {
     expect([compactCount(41), compactCount(2140), compactCount(27_400), compactCount(1_200_000)]).toEqual(['41', '2.1k', '27k', '1.2M'])
     expect([clock(6), clock(75)]).toEqual(['0:06', '1:15'])
-    expect(stripLine('Noor', 1)).toBe('Noor reacted')
-    expect(stripLine('Noor', 2)).toBe('Noor and 1 other reacted')
-    expect(stripLine('Noor', 3)).toBe('Noor and 2 others reacted')
+    const line = (names: string[], total: number) => facesLine(names, total).map((l) => l.name ?? l.text).join('')
+    expect(line(['Noor'], 1)).toBe('Noor reacted')
+    expect(line(['Noor'], 2)).toBe('Noor and 1 other reacted')
+    expect(line(['Noor', 'Lena'], 2)).toBe('Noor and Lena reacted')
+    expect(line(['Noor', 'Lena', 'Marcus'], 5)).toBe('Noor, Lena and 3 others reacted')
+    // Who they are is not known yet (or not readable): the count alone.
+    expect(line([], 1)).toBe('1 reaction')
+    expect(line([], 4)).toBe('4 reactions')
   })
 })
 
 describe('v8 Home styles', () => {
   it('apply only under design_v3 and turn motion off with reduced motion', () => {
-    const selectors = [...css.matchAll(/(^|\})\s*([^{}@]+)\{/g)].map((m) => m[2].trim()).filter((s) => !/^(from|to|\d+%)$/.test(s))
-    for (const s of selectors) for (const part of s.split(',').map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/)
-  })
-  it('v8.2: the picture card as the post page: the author line in the flow under the picture, no scrim, a short soft edge on a photo and none on a video', () => {
-    const rule = (sel: string) => {
-      const i = css.indexOf(`${sel} {`)
-      expect(i, sel).toBeGreaterThan(-1)
-      return css.slice(i, css.indexOf('}', i))
+    for (const sheet of [css, feedCss]) {
+      // Commas inside :is(...) do not start a new selector.
+      const selectors = [...sheet.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim().replace(/\([^()]*\)/g, '')).filter((x) => !x.startsWith('@') && !/^(from|to|\d+%)$/.test(x))
+      expect(selectors.length).toBeGreaterThan(20)
+      for (const part of selectors.flatMap((x) => x.split(',')).map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
     }
-    const card = ":root[data-design-v3] .v8-block.v8h-card[data-layout='dark']"
-    expect(rule(`${card} .v8-block-head`)).toMatch(/position: relative;[^}]*inset: auto;/)
-    expect(rule(`${card} .v8-block-body`)).toMatch(/margin-top: 0;/)
-    expect(rule(`${card} .v8-block-fade`)).toMatch(/height: 40px;/)
-    expect(rule(`${card}:has([data-testid='post-video']) .v8-block-fade`)).toMatch(/display: none;/)
-    expect(rule(`${card} .v8-chip`)).toMatch(/background: transparent;/)
-    // No scrim over the picture any more.
-    expect(css).not.toMatch(/\.v8-block-media::before/)
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/)
+    // The cards themselves have no motion to turn off.
+    expect(feedCss).not.toMatch(/animation|transition/)
   })
-  it('v8.2: Your Clique as circles of the same size (104px), name under; the trending carousel snaps sideways and respects reduced motion', () => {
-    const at = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf('}', css.indexOf(`${sel} {`)))
-    expect(at(':root[data-design-v3] .v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
-    expect(at(':root[data-design-v3] .v8h-cq-pic')).toMatch(/border-radius: 50%;/)
-    expect(at(':root[data-design-v3] .v8h-cq-tile')).toMatch(/width: 104px;[^}]*height: 136px;/)
-    expect(at(':root[data-design-v3] .v8h-trend-list')).toMatch(/overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/)
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root\[data-design-v3\] \.v8h-trend-list \{\s*scroll-behavior: auto;/)
-    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*:root\[data-design-v3\] \.v8h-trend-arrows \{\s*display: inline-flex;/)
-    expect(at(':root[data-design-v3] .v8h-trend-arrow')).toMatch(/width: 44px;[^}]*height: 44px;/)
+  const at = (sheet: string, sel: string) => {
+    const i = sheet.indexOf(`:root[data-design-v3] ${sel} {`)
+    expect(i, sel).toBeGreaterThan(-1)
+    return sheet.slice(i, sheet.indexOf('}', i))
+  }
+  it('every control on a card is at least 44px tall, and More at least 44px wide too', () => {
+    for (const sel of ['.v8f-chip', '.v8f-react', '.v8f-rx-line', '.v8f-menu-act', '.v8f-cf-to']) expect(at(feedCss, sel), sel).toMatch(/min-height: (4[4-9]|[5-9]\d)px;/)
+    expect(at(feedCss, '.v8f-rx-face')).toMatch(/width: 46px;\s*height: 46px;/)
+    expect(at(feedCss, '.v8f-more > div > button')).toMatch(/width: 44px;\s*height: 44px;/)
+    expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 44px;\s*min-height: 44px;/)
+  })
+  it('Your Clique as circles of the same size (104px), name under', () => {
+    expect(at(css, '.v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
+    expect(at(css, '.v8h-cq-pic')).toMatch(/border-radius: 50%;/)
+    expect(at(css, '.v8h-cq-tile')).toMatch(/width: 104px;[^}]*height: 136px;/)
   })
 })
 
@@ -361,7 +360,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(screen.queryByTestId('clique-fold')).toBeNull()
   })
 
-  it('a reaction is a video (Dec 27): with video posts off, no card offers React, and the reactions strip and its list still show', async () => {
+  it('a reaction is a video (Dec 27): with video posts off, no card offers React, and who reacted still shows', async () => {
     renderApp(makeApi({ videos: false }))
     await loaded()
     await settle()
@@ -373,12 +372,11 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(screen.queryByTestId('add-take')).toBeNull()
     expect(screen.queryByTestId('v8-react')).toBeNull()
     // Existing reactions are still there to read.
-    const strip = await within(photo).findByTestId('v8-reaction-strip')
-    expect(strip.textContent).toContain('reacted')
-    expect(within(photo).queryByTestId('v8-reaction-strip-add')).toBeNull()
+    const faces = await within(photo).findByTestId('v8-reaction-faces')
+    await waitFor(() => expect(faces.textContent).toContain('Lena and Marcus reacted'))
   })
 
-  it('cards are colour blocks: chip, caption on the colour, the counts pill (Like, Comment, Repost, Save, Share) and the React pill', async () => {
+  it('a card: who posted, the picture, Like, Comment, Share and React, then the caption; no block of colour behind it', async () => {
     renderApp(makeApi())
     await loaded()
     await settle()
@@ -386,327 +384,94 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     const cards = screen.getAllByTestId('post')
     const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
     const text = cards.find((c) => c.dataset.postId === TEXT.id)!
-    for (const c of [photo, text]) {
-      expect(c.dataset.variant).toBe('v8')
+    for (const [c, p] of [[photo, PHOTO], [text, TEXT]] as const) {
       expect(c.dataset.skin).toBe(skin)
-      const block = within(c).getByTestId('v8-block')
-      expect(block.getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
-      expect(within(c).getByTestId('v8-card-chip').getAttribute('href')).toMatch(/^\/app\/u\//)
-      const counts = within(c).getByTestId('post-actions')
-      // Save and Repost wait for the batched post read, React for the reactions read.
-      for (const id of ['like-action', 'comment-toggle', 'repost-action', 'save-action', 'share-action']) expect(await within(counts).findByTestId(id), id).toBeTruthy()
-      expect((await within(c).findByTestId('add-take')).textContent).toContain('React')
-      expect(block.contains(within(c).getByTestId('post-caption'))).toBe(true)
+      expect(within(c).queryByTestId('v8-block')).toBeNull()
+      expect(within(c).getByRole('link', { name: `${p.author.displayName}’s profile` }).getAttribute('href')).toBe(`/app/u/${p.author.username}`)
+      const acts = within(c).getByTestId('post-actions')
+      for (const id of ['like-action', 'comment-toggle', 'share-action']) expect(await within(acts).findByTestId(id), id).toBeTruthy()
+      const react = await within(acts).findByTestId('add-take')
+      expect(react.textContent).toContain('React')
+      expect(react.getAttribute('aria-label')).toBe(`React to ${p.author.displayName}’s ${p.media ? 'photo' : 'post'}`)
+      expect(within(c).getByTestId('post-caption').textContent).toBe(p.body)
+      expect(within(c).getByTestId('post-caption').closest('a')!.getAttribute('href')).toBe(`/app/post/${p.id}`)
+      // The React pill is in the author's own colour, the same everywhere they show.
+      expect(c.closest<HTMLElement>('[data-testid="post-flat"]')!.style.getPropertyValue('--pt')).toBe(personColour(p.author.id).tint)
     }
-    // v8.2: a picture post is laid out as its post page in both skins (founder: on Home "the colors are overshadowing
-    // the post"): the picture full width and clean first, then the colour block with the author line on the colour
-    // (never on the picture), the caption and the counts; the caption links to the post page.
-    const block = within(photo).getByTestId('v8-block')
-    expect(block.dataset.layout).toBe('dark')
-    const cap = within(photo).getByTestId('post-caption')
-    const media = within(photo).getByTestId('v8-card-media')
-    const chip = within(photo).getByTestId('v8-card-chip')
-    expect(chip.dataset.on).toBe('block')
-    expect(media.contains(chip)).toBe(false)
-    expect(!!(media.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
-    expect(!!(chip.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
-    expect(!!(media.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
-    const capLink = cap.closest('a')!
-    expect(capLink.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
-    // No story, no read-time kicker (and no skin read: Auto, today's colour).
+    // A picture post reads author, picture, actions, caption; nothing sits on the picture.
+    const order = [within(photo).getByTestId('v8-card-chip'), within(photo).getByTestId('v8-card-media'), within(photo).getByTestId('post-actions'), within(photo).getByTestId('post-caption')]
+    for (let i = 1; i < order.length; i++) {
+      expect(!!(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING), String(i)).toBe(true)
+      expect(order[i - 1].contains(order[i])).toBe(false)
+    }
+    // No story, no read-time line.
     expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
-    // A text post is the light layout in both skins (no picture to fade).
-    expect(within(text).getByTestId('v8-block').dataset.layout).toBe('light')
-    const r = await axe.run(photo, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
-    expect(r.violations.map((v) => v.id)).toEqual([])
+    for (const c of [photo, text]) {
+      const r = await axe.run(c, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+      expect(r.violations.map((v) => v.id)).toEqual([])
+    }
   })
 
-  it('an original with reactions has the strip: "Lena and 1 other reacted", opening into the list with Add your reaction', async () => {
+  it('More on a card holds Repost and Save, both working from there', async () => {
+    const api = makeApi()
+    const save = vi.fn(async () => undefined)
+    const repost = vi.fn(async () => undefined)
+    Object.assign(api as unknown as Record<string, unknown>, { save, repost })
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(screen.getAllByTestId('post').every((c) => c.dataset.variant === 'v8')).toBe(true))
+    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
+    // Not on the card itself.
+    for (const id of ['repost-action', 'save-action']) expect(within(photo).queryByTestId(id), id).toBeNull()
+    const more = within(photo).getByRole('button', { name: 'More options for this post by Priya Example' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more)
+    const menu = within(photo).getByTestId('overflow-menu')
+    await waitFor(() => expect(within(menu).getByTestId('repost-action').textContent).toBe('Repost, 3 reposts'))
+    const button = await within(menu).findByRole('button', { name: 'Save' })
+    const r = await axe.run(menu, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+    fireEvent.click(button)
+    await waitFor(() => expect(within(menu).getByRole('button', { name: 'Saved (tap to remove)' }).getAttribute('aria-pressed')).toBe('true'))
+    expect(save).toHaveBeenCalledWith(PHOTO.id)
+    fireEvent.click(within(menu).getByTestId('repost-action'))
+    await waitFor(() => expect(repost).toHaveBeenCalledWith(PHOTO.id))
+  })
+
+  it('an original with reactions shows who reacted: a face opens that reaction, the line opens the first', async () => {
     renderApp(makeApi())
     await loaded()
     await waitFor(() => expect(screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)?.dataset.variant).toBe('v8'))
-    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
-    const toggle = await within(photo).findByTestId('v8-reaction-strip-toggle')
-    await waitFor(() => expect(toggle.textContent).toContain('Lena and 1 other reacted'))
-    expect(toggle.textContent).toContain('Same figs, my kitchen')
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(toggle)
-    const close = within(photo).getByTestId('v8-reaction-strip-close')
-    expect(close.getAttribute('aria-expanded')).toBe('true')
-    expect(close.textContent).toContain('2 reactions')
-    // v8.1: each row opens its reaction inline (the ordinary card), and closes it.
-    const rows = within(photo).getAllByTestId('v8-reaction-row')
-    expect(rows.map((r) => r.dataset.postId)).toEqual(['t-1', 't-2'])
-    expect(rows.map((r) => r.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
-    expect(rows[0].getAttribute('aria-label')).toBe('Read Lena Example’s written reaction: Same figs, my kitchen')
-    fireEvent.click(rows[0])
-    expect(rows[0].getAttribute('aria-expanded')).toBe('true')
-    const inline = document.getElementById(rows[0].getAttribute('aria-controls')!)!
-    expect(inline.hidden).toBe(false)
-    expect(within(inline).getByTestId('post').dataset.postId).toBe('t-1')
-    fireEvent.click(rows[0])
-    expect(rows[0].getAttribute('aria-expanded')).toBe('false')
-    expect(within(inline).queryByTestId('post')).toBeNull()
-    const add = within(photo).getByTestId('v8-reaction-strip-add')
-    expect(add.textContent).toContain('Add your reaction')
-    expect(within(add).getByTestId('add-take').getAttribute('aria-label')).toBe('React to Priya Example’s photo')
-    fireEvent.click(close)
-    expect(within(photo).getByTestId('v8-reaction-strip-toggle')).toBeTruthy()
+    const cards = screen.getAllByTestId('post')
+    const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
+    const faces = await within(photo).findByTestId('v8-reaction-faces')
+    const line = within(faces).getByTestId('v8-reaction-line')
+    await waitFor(() => expect(line.textContent).toBe('Lena and Marcus reacted'))
+    expect(line.getAttribute('aria-label')).toBe('Lena and Marcus reacted. See the reactions')
+    expect(line.getAttribute('href')).toBe('/app/post/t-1')
+    const people = within(faces).getAllByTestId('v8-reaction-face')
+    expect(people.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['Lena Example’s reaction', '/app/post/t-1'],
+      ['Marcus Example’s reaction', '/app/post/t-2'],
+    ])
+    // A post nobody reacted to has no such row.
+    expect(within(cards.find((c) => c.dataset.postId === TEXT.id)!).queryByTestId('v8-reaction-faces')).toBeNull()
   })
 
-  it('v8.2: no Reactions or Top reactions rail on Home (founder: "looks out of place"; they move to Discover) and their reads are not made; each post keeps its strip', async () => {
-    const api = makeApi()
+  it('no Trending, no Reactions or Top reactions rail on Home, and none of their reads are made', async () => {
     const reads = vi.fn(async () => [])
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features> })
+    ;(api as unknown as Record<string, unknown>).ux13Topics = { popularPosts: reads }
     const spied = new Proxy(api as object, { get: (t, k: string) => (k === 'reactionsFeed' || k === 'topReactions' ? reads : (t as Record<string, unknown>)[k]) }) as AppApi
     renderApp(spied)
     await loaded()
     await settle()
-    for (const id of ['v8-reactions-rail', 'v8-home-top', 'v8-rail-skeleton']) expect(screen.queryByTestId(id), id).toBeNull()
+    for (const id of ['v8-home-trending', 'v8-reactions-rail', 'v8-home-top', 'v8-rail-skeleton']) expect(screen.queryByTestId(id), id).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Trending' })).toBeNull()
     expect(reads).not.toHaveBeenCalled()
-    // The reactions strip under an original stays on Home.
-    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
-    expect(await within(photo).findByTestId('v8-reaction-strip')).toBeTruthy()
+    expect(screen.getAllByTestId('post')).toHaveLength(2)
   })
 
-  const POPULAR = [
-    post('pop-1', LENA, 'Sunrise over the harbour, worth the 5am alarm', { authorInMyClique: false, likeCount: 2140, media: { kind: 'photo', width: 1200, height: 1500, description: 'Harbour' } as Post['media'] }),
-    post('pop-2', MARCUS, 'Three ingredients, ten minutes: the only pasta you need this week', { authorInMyClique: false, likeCount: 860 }),
-    post('pop-mine', ME as typeof PRIYA, 'My own popular post', { authorInMyClique: false, isMine: true }),
-    post('pop-3', PRIYA, 'Market day, again', { likeCount: 312 }),
-  ]
-
-  // v8.3 (founder, Dec 26: "still not seeing thumbnail for reaction posts"): a take in Trending is the reaction thumbnail.
-  const takeOf = (ids: string[]) => (api: AppApi) => {
-    ;(api as unknown as Record<string, unknown>).postReactions = async (asked: string[]) =>
-      Object.fromEntries(
-        asked.map((id) => [
-          id,
-          {
-            takes: 0,
-            takeAllowed: true,
-            reaction: ids.includes(id) ? { state: 'available', originalCreator: PRIYA, original: { id: 'orig-1', author: PRIYA, body: 'The original', createdAt: ago(9), media: null } } : null,
-          } as PostReactionInfo,
-        ]),
-      )
-  }
-
-  it('v8.3 Trending: a take shows the approved reaction thumbnail (both people, "Reacted to"), keeps its card, and is kept when its own picture fails', async () => {
-    const TAKE_PHOTO = post('pop-take', LENA, 'Update!!!', { authorInMyClique: false, likeCount: 75, media: { kind: 'photo', width: 1200, height: 1500, description: 'Kitchen' } as Post['media'] })
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [TAKE_PHOTO, POPULAR[0], POPULAR[1]] })
-    takeOf(['pop-take'])(api)
-    // No link for the take's own photo (it fails): the card stays, as the reaction thumbnail.
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    // The reactions read resolves after the first render: wait for the art itself.
-    const art = await within(list).findByTestId('v8-reaction-thumb')
-    const card = art.closest('a')!
-    expect(card.dataset.testid).toBe('v8-home-trending-card')
-    expect(card.dataset.kind).toBe('reaction')
-    expect(card.getAttribute('href')).toBe('/app/post/pop-take')
-    expect(card.getAttribute('aria-label')).toBe("Trending number 1. Lena Example reacted to Priya Example's post: Update!!!. 75 likes")
-    expect(within(card).getByTestId('v8-reaction-ribbon').textContent).toBe('Reacted to Priya')
-    expect(within(card).queryByTestId('v8-home-trending-picture')).toBeNull()
-    // The creator row, rank and likes, as every card.
-    expect(card.querySelector('.v8h-tc-by b')?.textContent).toBe('Lena Example')
-    expect(card.querySelector('.v8h-tc-rank')?.textContent).toBe('1')
-    expect(card.querySelector('.v8h-tc-likes')?.textContent).toBe('75')
-    await settle()
-    expect(within(list).getAllByTestId('v8-home-trending-card').map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-take', '/app/post/pop-1', '/app/post/pop-2'])
-    // Ordinary posts are unchanged.
-    expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('photo')
-    expect(css).toMatch(/\.v8h-tc\[data-kind='reaction'\] \.v8h-tc-media::after \{\s*display: none;/)
-  })
-
-  it('v8.3 Trending: a words take is the reaction thumbnail (its words on the front card), never a plain caption card', async () => {
-    const WORDS_TAKE = post('pop-cutie', MARCUS, 'Such a cutie', { authorInMyClique: false, likeCount: 40 })
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], WORDS_TAKE, POPULAR[1]] })
-    takeOf(['pop-cutie'])(api)
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    await waitFor(() => expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('reaction'))
-    const card = within(list).getAllByTestId('v8-home-trending-card')[1]
-    expect(within(card).getByTestId('v8-reaction-thumb')).toBeTruthy()
-    expect(card.querySelector('.v8rt-stack-quote')?.textContent).toBe('“Such a cutie”')
-    // No caption in capitals on the colour: the words are only on the thumbnail's front card.
-    expect(card.querySelector('.v8h-tc-cap')).toBeNull()
-    expect(card.getAttribute('aria-label')).toBe("Trending number 2. Marcus Example reacted to Priya Example's post: Such a cutie. 40 likes")
-    // The plain words post next to it is still a words card.
-    expect(within(list).getAllByTestId('v8-home-trending-card')[2].dataset.kind).toBe('text')
-  })
-
-  it('v8.3 (founder, Dec 27): a recorded video reaction (its video is take clips, no media of its own) shows its first clip, not its words', async () => {
-    const RECORDED = post('10000000-0000-4000-8000-0000000000c7', MARCUS, 'Such a cutie', { authorInMyClique: false, likeCount: 40 })
-    const api = makeApi({ switches: { ux13Discover: true, takeSequencing: true } as Partial<Features>, popular: [POPULAR[0], RECORDED, POPULAR[1]] })
-    takeOf([RECORDED.id])(api)
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
-    const takeClipLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === RECORDED.id).map((id) => [`${id}:1`, { src: '/clip1.mp4', poster: '/clip1.jpg' }])))
-    Object.assign(api as unknown as Record<string, unknown>, { takeClipLinks })
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    await waitFor(() => expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('reaction'))
-    const card = within(list).getAllByTestId('v8-home-trending-card')[1]
-    const pic = await within(card).findByTestId('v8-reaction-picture')
-    expect(pic.getAttribute('src')).toBe('/clip1.jpg')
-    expect(pic.closest('.v8rt-stack-front')).toBeTruthy()
-    expect(within(card).getByTestId('v8-reaction-play')).toBeTruthy()
-    expect(card.querySelector('.v8rt-stack-quote')).toBeNull()
-    // Its words now sit under the art, as for any reaction with a picture.
-    expect(card.querySelector('.v8h-tc-cap')?.textContent).toBe('Such a cutie')
-    // One batched clip read for the takes on screen.
-    expect(takeClipLinks).toHaveBeenCalledTimes(1)
-  })
-
-  it('v8.3 Trending: a video without a poster shows its own frame (muted, inline, never playing), not a closed-up card', async () => {
-    const VID = post('pop-vid', MARCUS, 'Morning run', { authorInMyClique: false, likeCount: 30, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster: false } as unknown as Post['media'] })
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [VID, POPULAR[1]] })
-    ;(api as unknown as Record<string, unknown>).videoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-vid').map((id) => [id, { src: '/run.mp4', poster: null }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    const frame = (await within(list).findByTestId('v8-home-trending-frame')) as HTMLVideoElement
-    expect(frame.tagName).toBe('VIDEO')
-    expect(frame.getAttribute('src')).toBe('/run.mp4#t=0.5')
-    expect(frame.muted).toBe(true)
-    expect(frame.autoplay).toBe(false)
-    expect(frame.controls).toBe(false)
-    expect(frame.getAttribute('preload')).toBe('metadata')
-    expect(frame.hasAttribute('playsinline')).toBe(true)
-    expect(frame.getAttribute('aria-hidden')).toBe('true')
-    expect(frame.closest('a')!.dataset.kind).toBe('video')
-    await settle()
-    expect(within(list).getAllByTestId('v8-home-trending-card').map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-vid', '/app/post/pop-2'])
-  })
-
-  it('v8.3 Trending: a landscape picture\'s card shows it whole at 16:9, full width, over a blurred fill, with a compact colour block at the standard height', async () => {
-    const LAND = { kind: 'photo', width: 1920, height: 1080, description: 'Bridge' } as Post['media']
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], post('pop-land', MARCUS, 'The bridge at night', { authorInMyClique: false, likeCount: 500, media: LAND })] })
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    const cards = within(list).getAllByTestId('v8-home-trending-card')
-    expect(cards.map((c) => c.dataset.shape)).toEqual(['portrait', 'landscape'])
-    expect(cards.map((c) => c.closest('li')!.dataset.shape)).toEqual([undefined, 'landscape'])
-    // The rules: the wider item, the 16:9 picture and the two-line words; the card's height is the same for every card.
-    expect(css).toMatch(/\.v8h-trend-list > li\[data-shape='landscape'\] \{\s*width: min\(440px, calc\(100vw - 40px\)\);/)
-    expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-media img \{\s*object-fit: contain;/)
-    expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-body \{\s*flex: none;/)
-    // The landscape picture whole, over a blurred copy that fills the rest (decoration only); a portrait card has none.
-    // The card draws before its picture link resolves: wait for the fill itself.
-    expect((await within(cards[1]).findByTestId('v8-home-trending-fill')).getAttribute('src')).toBe('/pop-land.jpg')
-    expect(within(cards[1]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/pop-land.jpg')
-    expect(within(cards[0]).queryByTestId('v8-home-trending-fill')).toBeNull()
-    expect(css).not.toMatch(/\.v8h-tc\[data-shape='landscape'\] \{[^}]*height/)
-  })
-
-  it('v8.3 (founder, Dec 27: "a line in the post ... before the blurry part"): a Trending card has no seam: the picture feathers into its blurred copy and the soft edge melts into the colour', async () => {
-    const LAND = { kind: 'photo', width: 1920, height: 1080, description: 'Bridge' } as Post['media']
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], post('pop-land', MARCUS, 'The bridge at night', { authorInMyClique: false, likeCount: 500, media: LAND })] })
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    const cards = within(list).getAllByTestId('v8-home-trending-card')
-    // The landscape picture's box is the picture's own shape (its feathered edges are the picture's edges); a portrait
-    // picture is unchanged.
-    await within(cards[1]).findByTestId('v8-home-trending-fill')
-    const pic = within(cards[1]).getByTestId('v8-home-trending-picture')
-    expect(pic.classList.contains('v8h-tc-pic')).toBe(true)
-    expect(Number(pic.style.getPropertyValue('--v8h-tc-ratio'))).toBeCloseTo(1920 / 1080, 5)
-    const portrait = await within(cards[0]).findByTestId('v8-home-trending-picture')
-    expect(portrait.classList.contains('v8h-tc-pic')).toBe(false)
-    // The rules: the clean picture feathered top and bottom into the blur (no hard light-to-dark line)...
-    const rule = (sel: string) => {
-      const at = css.indexOf(`${sel} {`)
-      expect(at, sel).toBeGreaterThan(-1)
-      return css.slice(at, css.indexOf('}', at))
-    }
-    const feather = rule(":root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-pic")
-    expect(feather).toMatch(/aspect-ratio: var\(--v8h-tc-ratio, 16 \/ 9\);/)
-    expect(feather).toMatch(/object-fit: cover;/)
-    expect(feather).toMatch(/-webkit-mask-image: linear-gradient\(180deg, transparent, #000 18px, #000 calc\(100% - 18px\), transparent\);/)
-    expect(feather).toMatch(/\bmask-image: linear-gradient\(180deg, transparent, #000 18px, #000 calc\(100% - 18px\), transparent\);/)
-    // ...the darker ground behind the picture ends in the card's colour under the soft edge (no dark hairline at a
-    // fractional pixel), and the soft edge is above the picture and reaches the picture area's foot.
-    expect(rule(':root[data-design-v3] .v8h-tc-media')).toMatch(/background: linear-gradient\(180deg, color-mix\(in srgb, var\(--v8-f\) 80%, #000\) calc\(100% - 28px\), var\(--v8-f\)\);/)
-    const edge = rule(':root[data-design-v3] .v8h-tc-media::after')
-    expect(edge).toMatch(/z-index: 1;/)
-    expect(edge).toMatch(/inset: auto 0 0;/)
-    expect(edge).toMatch(/background: linear-gradient\(180deg, transparent, var\(--v8-f\)\);/)
-    // No border or outline between the picture and the colour block.
-    expect(rule(':root[data-design-v3] .v8h-tc-body')).not.toMatch(/border|box-shadow/)
-  })
-
-  it('v8.3 Trending: a video whose record has no size learns its shape from its frame, so a landscape one gets the landscape card', async () => {
-    const REC = post('pop-rec', MARCUS, 'Screen recording', { authorInMyClique: false, likeCount: 40, media: { kind: 'video', width: 0, height: 0, description: null, durationMs: 126000, poster: false } as unknown as Post['media'] })
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [REC, POPULAR[1]] })
-    ;(api as unknown as Record<string, unknown>).videoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-rec').map((id) => [id, { src: '/rec.mp4', poster: null }]))
-    renderApp(api)
-    await loaded()
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    const frame = (await within(list).findByTestId('v8-home-trending-frame')) as HTMLVideoElement
-    const card = frame.closest('a') as HTMLElement
-    expect(card.dataset.shape).toBeUndefined()
-    expect(card.closest('li')!.dataset.shape).toBeUndefined()
-    Object.defineProperty(frame, 'videoWidth', { value: 1920, configurable: true })
-    Object.defineProperty(frame, 'videoHeight', { value: 1080, configurable: true })
-    fireEvent.loadedMetadata(frame)
-    await waitFor(() => expect(card.dataset.shape).toBe('landscape'))
-    expect(card.closest('li')!.dataset.shape).toBe('landscape')
-  })
-
-  it('v8.2 Trending: a swipeable list of large cards after the second card (Discover’s Popular read), each opening its post, never counted as a view', async () => {
-    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: POPULAR })
-    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
-    renderApp(api)
-    await loaded()
-    const trend = await screen.findByTestId('v8-home-trending')
-    expect(within(trend).getByRole('heading', { level: 2, name: 'Trending' })).toBeTruthy()
-    const list = within(trend).getByRole('list', { name: 'Trending posts' })
-    const cards = within(list).getAllByTestId('v8-home-trending-card')
-    // Popular's order, without the member's own post.
-    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-1', '/app/post/pop-2', '/app/post/pop-3'])
-    expect(cards[0].getAttribute('aria-label')).toBe('Trending number 1. Photo by Lena Example: Sunrise over the harbour, worth the 5am alarm')
-    expect(cards[1].dataset.kind).toBe('text')
-    // The card draws before its picture link resolves: wait for the picture itself.
-    expect((await within(cards[0]).findByTestId('v8-home-trending-picture')).getAttribute('src')).toBe('/harbour.jpg')
-    expect(cards[0].getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
-    // Previous and Next for a desktop pointer, naming the list they move; Previous is off at the start.
-    const prev = within(trend).getByTestId('v8-home-trending-prev')
-    const next = within(trend).getByTestId('v8-home-trending-next')
-    expect(prev.getAttribute('aria-label')).toBe('Previous trending posts')
-    expect(next.getAttribute('aria-label')).toBe('Next trending posts')
-    expect(prev.getAttribute('aria-controls')).toBe(list.id)
-    expect((prev as HTMLButtonElement).disabled).toBe(true)
-    // In the slot the Top reactions rail had: after the second card.
-    const feed = screen.getByTestId('home-feed')
-    const order = [...feed.querySelectorAll('[data-testid="post"], [data-testid="v8-home-trending"]')].filter((n) => !n.closest('[data-testid="v8-reaction-strip"]')).map((n) => n.getAttribute('data-testid'))
-    expect(order.slice(0, 3)).toEqual(['post', 'post', 'v8-home-trending'])
-    // A thumbnail, as Discover's tiles: nothing in the carousel is ever watched for a view (the feed's cards are).
-    expect([...observed].some((el) => el.getAttribute('data-testid') === 'post')).toBe(true)
-    expect([...observed].some((el) => trend.contains(el))).toBe(false)
-    expect((api.ux13Topics!.popularPosts as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([null, 50])
-    const r = await axe.run(trend, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
-    expect(r.violations.map((v) => v.id)).toEqual([])
-  })
-
-  it.each([
-    ['fewer than two posts', { popular: [POPULAR[0], POPULAR[2]] }],
-    ['the read fails', { popular: 'throws' as const }],
-    ['the read is missing', {}],
-    ['Discover is off', { popular: POPULAR, off: true }],
-  ])('v8.2 Trending is hidden when %s, and Home is unchanged', async (_what, o: { popular?: Post[] | 'throws'; off?: boolean }) => {
-    renderApp(makeApi({ switches: { ux13Discover: !o.off } as Partial<Features>, popular: o.popular }))
-    await loaded()
-    await settle()
-    expect(screen.queryByTestId('v8-home-trending')).toBeNull()
-    expect(screen.getAllByTestId('post').filter((p) => !p.closest('[data-testid="v8-reaction-strip"]')).length).toBe(2)
-  })
   it('loading: the feed and Your Clique show their v8 loading shapes', async () => {
     const api = makeApi()
     const never = new Promise<never>(() => {})
@@ -725,12 +490,12 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
   })
 })
 
-describe('v8.1 consolidated reactions: the fold (pure)', () => {
+describe('reactions in the feed: the fold (pure)', () => {
   const R = (id: string, original: Post | null, state: 'available' | 'removed' = 'available'): [string, PostReactionInfo] => [
     id,
     { takes: 0, takeAllowed: false, reaction: original ? { state, originalCreator: original.author, original: { id: original.id, author: original.author, body: original.body, createdAt: original.createdAt, media: original.media ?? null } } : null },
   ]
-  it('folds a live reaction into an original of the same feed that has its strip on screen, in feed order; nothing else', () => {
+  it('folds a live reaction into an original of the same feed whose reactor faces are on screen, in feed order; a lone reaction to a post elsewhere stays', () => {
     const r1 = post('r-1', LENA, 'one')
     const r2 = post('r-2', MARCUS, 'two')
     const rx = post('r-x', LENA, 'elsewhere')
@@ -741,26 +506,24 @@ describe('v8.1 consolidated reactions: the fold (pure)', () => {
     const d = foldReactions(feed, info, new Set([PHOTO.id]))
     expect([...d.folded.entries()]).toEqual([['r-1', PHOTO.id], ['r-2', PHOTO.id]])
     expect(d.into.get(PHOTO.id)?.map((p) => p.id)).toEqual(['r-1', 'r-2'])
-    // No strip on screen for the original (no counted reactions, a styled post, folded itself): nothing folds.
+    // No faces on screen for the original (no counted reactions, a styled post, folded itself): nothing folds.
     expect(foldReactions(feed, info, new Set()).folded.size).toBe(0)
-    // The original not loaded (yet): the reaction stays a card.
-    expect(foldReactions([r1, r2], info, new Set([PHOTO.id])).folded.size).toBe(0)
+    // The original not in the feed: the first reaction stays a card, and the later ones to the same post share it.
+    const shared = foldReactions([r1, rx, r2], info, new Set([PHOTO.id]))
+    expect([...shared.folded.entries()]).toEqual([['r-2', 'r-1']])
+    expect(shared.into.get('r-1')?.map((p) => p.id)).toEqual(['r-2'])
     // Unknown reactions info (not read yet, or reactions off): nothing folds.
     expect(foldReactions(feed, new Map(), new Set([PHOTO.id])).folded.size).toBe(0)
   })
-  it('the strip lists folded reactions first, each once; inserts land after the same number of visible cards', () => {
+  it('the faces lead with the folded reactions, each reaction once', () => {
     const a = post('a', LENA, '')
     const b = post('b', MARCUS, '')
     const c = post('c', PRIYA, '')
     expect(strippedList([b], [a, b, c]).map((p) => p.id)).toEqual(['b', 'a', 'c'])
-    expect(visibleIndex([a, b, c], 2, new Set())).toBe(2)
-    expect(visibleIndex([a, b, c], 2, new Set(['a']))).toBe(3)
-    expect(visibleIndex([a, b, c], 1, new Set(['a']))).toBe(2)
-    expect(visibleIndex([a], 2, new Set())).toBe(1)
   })
 })
 
-describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in colour and consolidated under their original', (skin) => {
+describe.each(['light', 'dark'] as const)('reaction posts on Home, %s skin: the corner frame, and folded under their original', (skin) => {
   const OUT = post('p-out', MARCUS, 'Treadmill desk, day one', { media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 24000, poster: false } as Post['media'] })
   const R1 = post('r-1', LENA, 'Same figs, my kitchen', { media: { kind: 'photo', width: 1200, height: 1500, description: 'Figs' } as Post['media'] })
   const R2 = post('r-2', MARCUS, 'Pesto, every spring')
@@ -784,22 +547,30 @@ describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in
     observed.length = 0
     vi.stubGlobal('IntersectionObserver', RecordingIO)
   })
-  function consolidatedApi() {
-    const api = makeApi({ switches: { reactionIdentity: true } })
+  // `list`: Home's posts. `gone`: the reaction whose original is no longer live.
+  function consolidatedApi({ list = [R1, R2, RX, PHOTO, TEXT], toOut = [RX.id], gone, clips, switches = {} }: { list?: Post[]; toOut?: string[]; gone?: string; clips?: Record<string, { src: string; poster: string | null }>; switches?: Partial<Features> } = {}) {
+    const api = makeApi({ switches: { reactionIdentity: true, ...switches } })
     const takesRead = vi.fn(async () => [] as Post[])
     const views = vi.fn(async () => undefined)
     const over: Record<string, unknown> = {
-      homeFeed: async (before?: unknown) => (before ? [] : [R1, R2, RX, PHOTO, TEXT]),
-      feed: async (before?: unknown) => (before ? [] : [R1, R2, RX, PHOTO, TEXT]),
-      post: async (id: string) => [R1, R2, RX, PHOTO, TEXT, OUT].find((p) => p.id === id) ?? null,
+      homeFeed: async (before?: unknown) => (before ? [] : list),
+      feed: async (before?: unknown) => (before ? [] : list),
+      post: async (id: string) => [...list, OUT].find((p) => p.id === id) ?? null,
       postReactions: async (ids: string[]) =>
         Object.fromEntries(
           ids.map((id) => [
             id,
             {
               takes: id === PHOTO.id ? 2 : 0,
-              takeAllowed: id === PHOTO.id,
-              reaction: id === R1.id || id === R2.id ? { state: 'available', originalCreator: PRIYA, original: asOriginal(PHOTO) } : id === RX.id ? { state: 'available', originalCreator: MARCUS, original: asOriginal(OUT) } : null,
+              takeAllowed: id === PHOTO.id || id === OUT.id,
+              reaction:
+                id === gone
+                  ? { state: 'removed', originalCreator: MARCUS, original: null }
+                  : toOut.includes(id)
+                    ? { state: 'available', originalCreator: MARCUS, original: asOriginal(OUT) }
+                    : id === R1.id || id === R2.id
+                      ? { state: 'available', originalCreator: PRIYA, original: asOriginal(PHOTO) }
+                      : null,
             } satisfies PostReactionInfo,
           ]),
         ),
@@ -807,15 +578,15 @@ describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in
       markViewed: views,
       videoLinks: async () => ({}),
       takeSegments: async () => ({}),
-      takeClipLinks: async () => ({}),
+      takeClipLinks: async (ids: string[]) => Object.fromEntries(Object.entries(clips ?? {}).filter(([k]) => ids.includes(k.split(':')[0]))),
     }
     const wrapped = new Proxy(api as object, { get: (t, k: string) => (k in over ? over[k] : (t as Record<string, unknown>)[k]) }) as AppApi
     return { api: wrapped, takesRead, views }
   }
-  const feedCards = () => [...screen.getByTestId('home-feed').querySelectorAll<HTMLElement>('[data-testid="post"]')].filter((a) => !a.closest('[data-testid="v8-reaction-strip"]') && !a.closest('[hidden]'))
+  const feedCards = () => [...screen.getByTestId('home-feed').querySelectorAll<HTMLElement>('[data-testid="post"]')].filter((a) => !a.closest('[hidden]'))
 
-  it('a reaction whose original is in the feed folds into its strip (nothing duplicated); one whose original is not stays, as a colour block', async () => {
-    const { api } = consolidatedApi()
+  it('a reaction whose original is in the feed folds under it (nothing twice): its people lead the faces, each face opening its reaction', async () => {
+    const { api, views } = consolidatedApi()
     renderApp(api)
     await loaded()
     await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RX.id, PHOTO.id, TEXT.id]), { timeout: 4000 })
@@ -827,105 +598,146 @@ describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in
     }
     await settle()
     expect(observed.filter((id) => id === R1.id || id === R2.id)).toEqual([])
-    // The reaction to an original outside the feed: its own card, in colour, its reaction view and controls kept.
-    const rx = feedCards().find((a) => a.dataset.postId === RX.id)!
-    expect(rx.dataset.variant).toBe('reaction')
-    expect(rx.dataset.v8).toBe('home')
-    const block = within(rx).getByTestId('v8-block')
-    expect(block.getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
-    expect(block.getAttribute('aria-label')).toBe('Reaction by Lena Example')
-    const header = await within(block).findByTestId('reaction-attribution-header')
-    expect(header.getAttribute('aria-label')).toBe('Lena Example reacted to Marcus Example’s video')
-    const counts = within(block).getByTestId('post-actions')
-    for (const id of ['like-action', 'comment-toggle', 'share-action']) expect(within(counts).getByTestId(id), id).toBeTruthy()
-    expect(within(rx).getByTestId('v8-reaction-view').closest('.v8-block')).toBe(block)
-    const r = await axe.run(rx, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
-    expect(r.violations.map((v) => v.id)).toEqual([])
-    // The original once, with its strip holding both reactions from the feed.
+    expect(views).not.toHaveBeenCalled()
+    // Both reactions are reached from the original, though its own read of them has nothing yet.
     const photo = feedCards().find((a) => a.dataset.postId === PHOTO.id)!
-    const strip = await within(photo).findByTestId('v8-reaction-strip', {}, { timeout: 4000 })
-    await waitFor(() => expect(strip.dataset.folded).toBe('2'), { timeout: 4000 })
-    expect(strip.dataset.folded).toBe('2')
-    expect(within(strip).getByTestId('v8-reaction-strip-toggle').textContent).toContain('Lena and 1 other reacted')
+    const faces = await within(photo).findByTestId('v8-reaction-faces', {}, { timeout: 4000 })
+    await waitFor(() => expect(faces.dataset.folded).toBe('2'), { timeout: 4000 })
+    expect(within(faces).getAllByTestId('v8-reaction-face').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['Lena Example’s photo reaction', `/app/post/${R1.id}`],
+      ['Marcus Example’s reaction', `/app/post/${R2.id}`],
+    ])
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Lena and Marcus reacted')
   })
 
-  it('opening the strip lists the folded reactions; a row opens its reaction inline (then, and only then, observed for a view)', async () => {
-    const { api, views } = consolidatedApi()
+  it('a reaction whose original is not in the feed stays as a corner frame: who reacted, to whom, both pages linked, its own actions, and React answering the original', async () => {
+    const { api } = consolidatedApi()
     renderApp(api)
     await loaded()
     await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RX.id, PHOTO.id, TEXT.id]), { timeout: 4000 })
-    // The card is re-rendered once the switches and reads settle (classic, then the v8 card): hold the v8 one, not a stale node.
-    await waitFor(() => expect(feedCards().find((a) => a.dataset.postId === PHOTO.id)?.dataset.variant).toBe('v8'), { timeout: 4000 })
-    const photo = feedCards().find((a) => a.dataset.postId === PHOTO.id)!
-    fireEvent.click(await within(photo).findByTestId('v8-reaction-strip-toggle', {}, { timeout: 4000 }))
-    const rows = within(photo).getAllByTestId('v8-reaction-row')
-    expect(rows.map((r) => r.dataset.postId)).toEqual([R1.id, R2.id])
-    expect(rows[0].getAttribute('aria-label')).toBe('See Lena Example’s photo reaction: Same figs, my kitchen')
-    expect(observed.includes(R1.id)).toBe(false)
-    fireEvent.click(rows[0])
-    const inline = document.getElementById(rows[0].getAttribute('aria-controls')!)!
-    const card = await within(inline).findByTestId('post')
-    expect(card.dataset.postId).toBe(R1.id)
-    // The ordinary card, opened inline on the strip's colour: its reaction view, attribution and controls.
-    await waitFor(() => expect(within(inline).getByTestId('post').dataset.inline).toBe('true'))
-    expect(within(inline).getByTestId('post').dataset.variant).toBe('reaction')
-    await waitFor(() => expect(within(inline).getByTestId('reaction-attribution-header').getAttribute('aria-label')).toBe('Lena Example reacted to Priya Example’s photo'))
-    expect(within(inline).getByTestId('like-action')).toBeTruthy()
-    expect(within(inline).queryByTestId('v8-block')).toBeNull()
-    // Observed by the same view tracker as any card, now that the member opened it; nothing is reported just for that.
-    await waitFor(() => expect(observed.includes(R1.id)).toBe(true))
-    expect(observed.includes(R2.id)).toBe(false)
-    expect(views).not.toHaveBeenCalled()
-    // A capsule opens its reaction inline too.
-    const caps = within(photo).getAllByTestId('v8-capsule')
-    expect(caps[1].getAttribute('aria-label')).toBe('Read Marcus Example’s written reaction here')
-    fireEvent.click(caps[1])
-    expect(rows[1].getAttribute('aria-expanded')).toBe('true')
-    expect(rows[0].getAttribute('aria-expanded')).toBe('false')
-    // Closing the strip closes it.
-    fireEvent.click(within(photo).getByTestId('v8-reaction-strip-close'))
-    expect(within(photo).queryAllByTestId('v8-reaction-inline').length).toBe(0)
+    const rx = feedCards().find((a) => a.dataset.postId === RX.id)!
+    expect(rx.dataset.variant).toBe('reaction')
+    expect(rx.dataset.v8).toBe('home')
+    const frame = within(rx).getByTestId('v8-corner-frame')
+    // A words reaction is its words on the picture's place: said once, and opened rather than watched.
+    expect(frame.dataset.written).toBe('')
+    expect(within(rx).getAllByText(RX.body)).toHaveLength(1)
+    expect(within(frame).getByRole('link', { name: 'Open Lena Example’s reaction to Marcus Example’s video' }).getAttribute('href')).toBe(`/app/post/${RX.id}`)
+    expect(within(frame).getByRole('link', { name: 'Lena Example' }).getAttribute('href')).toBe('/app/u/lena')
+    const to = within(frame).getByTestId('v8-reacting-to')
+    expect(to.textContent).toBe('Reacting toMarcus’s video')
+    expect(to.getAttribute('href')).toBe(`/app/post/${OUT.id}`)
+    expect(within(frame).getByRole('button', { name: 'More options for this post by Lena Example' })).toBeTruthy()
+    expect(within(frame).queryByTestId('v8-reaction-group')).toBeNull()
+    const acts = within(rx).getByTestId('post-actions')
+    for (const id of ['like-action', 'comment-toggle', 'share-action']) expect(within(acts).getByTestId(id), id).toBeTruthy()
+    expect((await within(acts).findByTestId('react-icon')).getAttribute('aria-label')).toBe('React to Marcus Example’s video')
+    const r = await axe.run(rx, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+  })
+
+  it('several reactions to one post that is not in the feed share a card: the arrows or a swipe move between them, each with its own page and views', async () => {
+    const { api } = consolidatedApi({ list: [R1, R2, RX, TEXT], toOut: [R1.id, R2.id, RX.id] })
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([R1.id, TEXT.id]), { timeout: 4000 })
+    const shown = () => feedCards()[0]
+    const group = () => within(shown()).getByTestId('v8-reaction-group')
+    await waitFor(() => expect(group().getAttribute('aria-label')).toBe('Reaction 1 of 3'))
+    expect(within(group()).getByRole<HTMLButtonElement>('button', { name: 'Previous reaction' }).disabled).toBe(true)
+    // Only the one on screen is watched for a view.
+    await waitFor(() => expect(observed).toContain(R1.id))
+    expect(observed).not.toContain(R2.id)
+    const r = await axe.run(shown(), { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+    fireEvent.click(within(group()).getByRole('button', { name: 'Next: Marcus Example’s reaction' }))
+    await waitFor(() => expect(shown().dataset.postId).toBe(R2.id))
+    expect(group().getAttribute('aria-label')).toBe('Reaction 2 of 3')
+    expect(within(shown()).getByTestId('v8-reaction-open').getAttribute('href')).toBe(`/app/post/${R2.id}`)
+    await waitFor(() => expect(observed).toContain(R2.id))
+    const swipe = (from: number, to: number) => {
+      const el = within(shown()).getByTestId('v8-corner-frame')
+      fireEvent.touchStart(el, { touches: [{ clientX: from, clientY: 100 }] })
+      fireEvent.touchEnd(el, { changedTouches: [{ clientX: to, clientY: 104 }] })
+    }
+    swipe(300, 200)
+    await waitFor(() => expect(shown().dataset.postId).toBe(RX.id))
+    expect(within(group()).getByRole<HTMLButtonElement>('button', { name: 'Next reaction' }).disabled).toBe(true)
+    swipe(200, 300)
+    await waitFor(() => expect(shown().dataset.postId).toBe(R2.id))
+  })
+
+  it('your own reaction keeps its More, with Edit and Delete, also when it is not the first on a shared card', async () => {
+    const MINE = { ...R2, isMine: true } as Post
+    const { api } = consolidatedApi({ list: [R1, MINE, TEXT], toOut: [R1.id, MINE.id], switches: { homeOwnPosts: true } })
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([R1.id, TEXT.id]), { timeout: 4000 })
+    await waitFor(() => fireEvent.click(within(feedCards()[0]).getByRole('button', { name: /^Next/ })), { timeout: 4000 })
+    await waitFor(() => expect(feedCards()[0].dataset.postId).toBe(MINE.id), { timeout: 4000 })
+    await waitFor(() => fireEvent.click(within(feedCards()[0]).getByRole('button', { name: /^More options/ })), { timeout: 4000 })
+    expect(await screen.findByRole('button', { name: /Delete/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Edit/ })).toBeTruthy()
+  })
+
+  it('a reaction with a picture is watched, its words under it once; a recorded one (clips, no media of its own) shows its first clip', async () => {
+    const RECORDED = post('10000000-0000-4000-8000-0000000000c7', MARCUS, 'Such a cutie')
+    const { api } = consolidatedApi({ list: [RECORDED, TEXT], toOut: [RECORDED.id], clips: { [`${RECORDED.id}:1`]: { src: '/clip1.mp4', poster: '/clip1.jpg' } }, switches: { takeSequencing: true } })
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RECORDED.id, TEXT.id]), { timeout: 4000 })
+    const card = feedCards()[0]
+    await waitFor(() => expect(within(card).getAllByTestId('v8-reaction-picture').some((i) => i.getAttribute('src') === '/clip1.jpg')).toBe(true))
+    expect(within(card).getByTestId('v8-corner-frame').dataset.written).toBeUndefined()
+    expect(within(card).getByTestId('v8-reaction-open').getAttribute('aria-label')).toBe('Watch Marcus Example’s reaction to Marcus Example’s video')
+    expect(within(card).getByTestId('post-caption').textContent).toBe('Such a cutie')
+    expect(within(card).getAllByText('Such a cutie')).toHaveLength(1)
+  })
+
+  it('a reaction whose original is no longer live is still shown, with the app’s own words for it, and never folded', async () => {
+    const { api } = consolidatedApi({ list: [R2, RX, TEXT], toOut: [R2.id], gone: RX.id })
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([R2.id, RX.id, TEXT.id]), { timeout: 4000 })
+    const rx = feedCards().find((a) => a.dataset.postId === RX.id)!
+    expect(within(rx).queryByTestId('v8-corner-frame')).toBeNull()
+    expect(within(rx).getByTestId('v8-reaction-view').textContent).toContain(RX.body)
+    expect(within(rx).getByTestId('like-action')).toBeTruthy()
   })
 })
 
-describe.each(['light', 'dark'] as const)('v8.1 post skins and stories on Home, %s skin', (skin) => {
+describe.each(['light', 'dark'] as const)('chosen colours and stories on Home, %s skin', (skin) => {
   beforeEach(() => {
     window.localStorage.setItem(THEME_KEY, skin)
     resetThemeForTests()
   })
-  afterEach(() => {
-    window.localStorage.clear()
-    resetThemeForTests()
-    clearLoadCache()
-    clearSessionCaches()
-  })
+  const card = (id: string) => screen.getAllByTestId('post').find((c) => c.dataset.postId === id)!
 
-  it("a creator's skin colours the card (the picture fades into it), and a story adds the read time to the caption's link", async () => {
+  it('a words post sits on the colour its creator chose (a picture post has none behind it), and a story says its read time in the link to it', async () => {
     const story = Array(700).fill('word').join(' ')
     renderApp(makeApi({ extras: { [PHOTO.id]: { skin: 'berry', story }, [TEXT.id]: { skin: 'midnight', story: null } } }))
     await loaded()
-    const card = (id: string) => screen.getAllByTestId('post').find((c) => c.dataset.postId === id)!
     const { POST_SKINS } = await import('../postSkins')
-    await waitFor(() => expect(within(card(PHOTO.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.berry[skin].field}`))
-    expect(within(card(TEXT.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.midnight[skin].field}`)
+    const words = () => within(card(TEXT.id)).getByTestId('post-permalink')
+    await waitFor(() => expect(words().style.getPropertyValue('--v8f-words')).toBe(POST_SKINS.midnight[skin].field))
+    expect(words().style.getPropertyValue('--v8f-words-t')).toBe(POST_SKINS.midnight[skin].text)
+    expect(card(PHOTO.id).innerHTML).not.toContain(POST_SKINS.berry[skin].field)
     const kicker = within(card(PHOTO.id)).getByTestId('v8-card-story')
     expect(kicker.textContent).toBe('Story · 3 min read')
     expect(kicker.closest('a')?.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
     expect(within(card(TEXT.id)).queryByTestId('v8-card-story')).toBeNull()
   })
 
-  it('without the read (before 20270131600000) every card is Auto with no story', async () => {
+  it('without the read (before 20270131600000) a words post keeps its author’s tint and nothing says story', async () => {
     renderApp(makeApi())
     await loaded()
     await settle()
-    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
-    expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
-    expect(within(photo).getByTestId('v8-block').dataset.layout).toBe('dark')
+    expect(within(card(PHOTO.id)).queryByTestId('v8-card-story')).toBeNull()
+    expect(within(card(TEXT.id)).getByTestId('post-permalink').style.getPropertyValue('--v8f-words')).toBe('')
   })
 })
 
-// v8.2: the Reactions and Top reactions rails left Home (founder: "looks out of place"); the Discover workstream places
-// them. Until then their own behaviour stays covered here, rendered on their own.
+// The Reactions and Top reactions rails are not on Home. Their own behaviour stays covered here, rendered on their own.
 function renderRails(api: AppApi) {
   return render(
     <AuthProvider client={auth}>
@@ -981,21 +793,8 @@ describe('the reactions rails on their own (no longer on Home)', () => {
   })
 })
 
-describe('v8.2 Trending (pure)', () => {
-  it('keeps Popular’s order, leaves out the member’s own posts and broken pictures, at most eight', () => {
-    const mk = (n: number, author = PRIYA, media = false) => post(`x-${n}`, author, `p${n}`, media ? { media: { kind: 'photo', width: 1, height: 1 } as Post['media'] } : {})
-    const list = [mk(1), mk(2, ME as typeof PRIYA), mk(3, LENA, true), mk(4, LENA, true), ...Array.from({ length: 10 }, (_, i) => mk(10 + i))]
-    const got = trendingPosts(list, ME.id, (id) => id === 'x-3')
-    expect(got.map((p) => p.id).slice(0, 3)).toEqual(['x-1', 'x-4', 'x-10'])
-    expect(got).toHaveLength(TRENDING_MAX)
-    expect(trendingPosts(null, ME.id, () => false)).toEqual([])
-    // v8.3: a take is kept even when its own picture failed (its card is the reaction thumbnail).
-    expect(trendingPosts(list, ME.id, (id) => id === 'x-3', (id) => id === 'x-3').map((p) => p.id).slice(0, 3)).toEqual(['x-1', 'x-3', 'x-4'])
-  })
-})
-
 describe('design_v3 off: Home exactly as before', () => {
-  it('no v8 Clique, rails, strips, colour blocks or loading shapes; the reactions reads are never made', async () => {
+  it('no v8 Clique, rails, reactor faces, corner frames or loading shapes; the reactions reads are never made', async () => {
     const api = makeApi({ switches: { designV2: false, designV3: false } })
     const reads = vi.fn(async () => [])
     ;(api as unknown as Record<string, unknown>).reactionsFeed = reads
@@ -1004,85 +803,47 @@ describe('design_v3 off: Home exactly as before', () => {
     await loaded()
     await settle()
     expect(document.documentElement.hasAttribute(DESIGN_V3_ATTRIBUTE)).toBe(false)
-    for (const id of ['clique-fold', 'clique-capsule-v8', 'v8-reactions-rail', 'v8-home-top', 'v8-home-trending', 'v8-reaction-strip', 'v8-block', 'v8-feed-skeleton', 'v8-clique-skeleton', 'v8-rail-skeleton'])
+    for (const id of ['clique-fold', 'clique-capsule-v8', 'v8-reactions-rail', 'v8-home-top', 'v8-reaction-faces', 'v8-corner-frame', 'v8-feed-skeleton', 'v8-clique-skeleton', 'v8-rail-skeleton'])
       expect(screen.queryByTestId(id), id).toBeNull()
     expect(screen.getAllByTestId('post').every((p) => p.dataset.variant !== 'v8')).toBe(true)
-    expect(document.querySelector('[class*="v8h-"]')).toBeNull()
+    expect(document.querySelector('[class*="v8h-"], [class*="v8f-"]')).toBeNull()
     expect(reads).not.toHaveBeenCalled()
   })
 })
 
-// v8.3 (founder, Dec 27: "colors change from home to clicking on the post"): one post, one colour, on its Home card, its
-// Trending card and its own page. Each place used to colour it on its own (its own palette slot; the post page never
-// sampled a video), so a poster-less video was blue on Home, orange on its page and green in Trending.
-describe.each(['light', 'dark'] as const)('v8.3 one post, one colour (Home card, Trending, post page), %s skin', (skin) => {
+// Founder, Dec 27: "colors change from home to clicking on the post" and "keep the size the same".
+describe.each(['light', 'dark'] as const)('one post, the same colour and frame on its Home card and its own page, %s skin', (skin) => {
   beforeEach(() => {
     window.localStorage.setItem(THEME_KEY, skin)
     resetThemeForTests()
   })
-  const fieldOf = (el: Element | null | undefined) => /--v8-f:\s*(#[0-9a-f]{6})/i.exec(el?.getAttribute('style') ?? '')?.[1]?.toUpperCase()
-  const showAll = async (P: Post, popular: Post[], extra: Record<string, unknown> = {}, feed: Post[] = [P, TEXT]) => {
-    const api = makeApi({ switches: { ux13Discover: true, videoPosts: true, videoPlayback: true } as Partial<Features>, popular })
+  const look = (media: HTMLElement) => {
+    const owner = media.closest<HTMLElement>('[style*="--pc"]')!
+    return { ratio: media.style.getPropertyValue('--v8h-ratio'), colours: ['--pc', '--pt', '--pi'].map((v) => owner.style.getPropertyValue(v)) }
+  }
+
+  it.each([
+    ['a video without a poster', { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 12000, poster: false }, 16 / 9],
+    ['a tall photo', { kind: 'photo', width: 900, height: 1600, description: 'Poster' }, 0.8],
+  ])('%s', async (_what, media, ratio) => {
+    const P = post('same-post', PRIYA, 'Morning run by the river', { media: media as unknown as Post['media'] })
+    const api = makeApi({ switches: { videoPosts: true, videoPlayback: true } })
+    const feed = async (before?: unknown) => (before ? [] : [P, TEXT])
     Object.assign(api as unknown as Record<string, unknown>, {
-      homeFeed: async (before?: unknown) => (before ? [] : feed),
-      feed: async (before?: unknown) => (before ? [] : feed),
+      homeFeed: feed,
+      feed,
       post: async (id: string) => (id === P.id ? P : null),
       comments: async () => [],
-      postTakes: async () => [],
-      ...extra,
+      photoLinks: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }])),
+      videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { src: '/run.mp4', poster: null }])),
     })
     renderApp(api)
     await loaded()
-    const home = screen.getAllByTestId('post').find((c) => c.dataset.postId === P.id)!
-    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
-    const trend = within(list).getAllByTestId('v8-home-trending-card').find((c) => c.dataset.postId === P.id)!
-    return { home, trend }
-  }
-
-  it('a video without a poster: the same colour on Home, in Trending (another place in its list) and on its page', async () => {
-    const VID = post('same-vid', PRIYA, 'Morning run by the river', { media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 12000, poster: false } as unknown as Post['media'] })
-    const { home, trend } = await showAll(VID, [POP_A, POP_B, VID], { videoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === VID.id).map((id) => [id, { src: '/run.mp4', poster: null }])) })
-    await waitFor(() => expect(fieldOf(within(home).getByTestId('v8-block'))).toBeTruthy())
-    await settle()
-    const colour = fieldOf(within(home).getByTestId('v8-block'))
-    // Home's first card and Trending's third card used to take different palette slots.
-    expect(fieldOf(trend)).toBe(colour)
-    fireEvent.click(trend)
-    const page = await screen.findByTestId('v8-post-hero')
-    await settle()
-    expect(fieldOf(page.closest('[data-variant="v8-detail"]'))).toBe(colour)
-  })
-
-  it('a photo: sampled once from its feed picture; the same colour on Home, in Trending and on its page', async () => {
-    const { setPixelReaderForTests } = await import('../v8Colour')
-    // Two strong colours: Home's neighbour rule may pick the second, and that pick is kept everywhere after.
-    setPixelReaderForTests(async () => {
-      const px = new Uint8ClampedArray(90 * 60 * 4)
-      for (let i = 0; i < 90 * 60; i++) px.set(i < 3000 ? [30, 90, 220, 255] : [230, 40, 60, 255], i * 4)
-      return px
-    })
-    const PIC = post('same-pic', PRIYA, 'Poster for the premiere', { media: { kind: 'photo', width: 1920, height: 1080, description: 'Poster' } as Post['media'] })
-    // Second on Home, after a blue words card: Home's neighbour rule takes the picture's red; Trending and the post page
-    // used to take its blue.
-    const { home, trend } = await showAll(PIC, [POP_B, PIC], { photoLinks: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }])) }, [BLUE_WORDS, PIC])
-    // The sample is in: the card has left its palette colour for one of the picture's.
-    const { V8_LIGHT_BLOCKS, V8_DARK_BLOCKS } = await import('../v8Colour')
-    const palette = [...V8_LIGHT_BLOCKS, ...V8_DARK_BLOCKS].map((f) => f.field)
-    await waitFor(() => expect(palette).not.toContain(fieldOf(within(home).getByTestId('v8-block'))))
-    await settle()
-    const colour = fieldOf(within(home).getByTestId('v8-block'))
-    expect(fieldOf(trend)).toBe(colour)
-    // v8.3 (founder, Dec 27: "keep the size the same"): the landscape picture's frame on the card, kept on its page.
-    const cardRatio = within(home).getByTestId('v8-card-media').style.getPropertyValue('--v8h-ratio')
-    expect(Number(cardRatio)).toBeCloseTo(1920 / 1080, 5)
-    fireEvent.click(trend)
-    const page = await screen.findByTestId('v8-post-hero')
-    await settle()
-    expect(fieldOf(page.closest('[data-variant="v8-detail"]'))).toBe(colour)
-    expect(page.style.getPropertyValue('--v8o-ratio')).toBe(cardRatio)
-    setPixelReaderForTests(null)
+    const home = look(await screen.findByTestId('v8-card-media'))
+    expect(Number(home.ratio)).toBeCloseTo(ratio, 5)
+    const c = personColour(PRIYA.id)
+    expect(home.colours).toEqual([c.ring, c.tint, c.ink])
+    fireEvent.click(screen.getByText(P.body))
+    expect(look(await screen.findByTestId('v8-post-hero'))).toEqual(home)
   })
 })
-const BLUE_WORDS = post('blue-words', MARCUS, 'Wild garlic season')
-const POP_A = post('pop-a', LENA, 'Sunrise over the harbour', { authorInMyClique: false, likeCount: 2140 })
-const POP_B = post('pop-b', MARCUS, 'Three ingredients, ten minutes', { authorInMyClique: false, likeCount: 860 })

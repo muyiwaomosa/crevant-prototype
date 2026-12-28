@@ -58,9 +58,8 @@ import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSa
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { ReactionsRail, type ReactionGroup } from './designV3'
 import { V8HomeClique } from './v8/HomeClique'
-import { V8HomeTrending } from './v8/HomeTrending'
 import { HomeCardsProvider } from './v8/homeShared'
-import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useIsFoldedSet, useReportFoldList } from './v8/homeFold'
+import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useReportFoldList } from './v8/homeFold'
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
@@ -71,7 +70,7 @@ import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from '.
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
 // v8 redesign (design_v3 only): the Profile screens (bucket profile-create).
-import { V8Masonry, V8PostsAndReactions, V8ProfileFoot, V8ProfileHeader, V8ReactionRows, V8ReactionsFilter, V8Stories } from './v8/profileV8'
+import { V8Masonry, V8PostsAndReactions, V8ProfileFoot, V8ProfileHeader, V8ReactionRows, V8Stories } from './v8/profileV8'
 import { useStoryPostIds } from './postExtras'
 import { usePosterBackfill } from './posterBackfill'
 
@@ -117,13 +116,6 @@ function pageOf(posts: Post[]): Post[] {
   return posts.some((p) => p.suggestion) ? posts.filter((p) => !p.suggestion) : posts
 }
 
-/** The list's items with `insert` placed after the first `at` of them (or at the end of a shorter list). */
-function withInsert(items: ReactNode[], insert: { at: number; node: ReactNode } | undefined): ReactNode[] {
-  if (!insert || items.length === 0) return items
-  const at = Math.min(Math.max(0, insert.at), items.length)
-  return [...items.slice(0, at), insert.node, ...items.slice(at)]
-}
-
 /** Posts with "Show older posts", newest first. */
 function PostList({
   posts,
@@ -136,7 +128,6 @@ function PostList({
   skip,
   onFollowed,
   reactionGroups,
-  insert,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -163,8 +154,6 @@ function PostList({
    * them would have been; the others are not repeated as cards (paging still counts them).
    */
   reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
-  /** v8 Home (design_v3): something placed between the cards, after the first `at` of them (the Trending carousel). */
-  insert?: { at: number; node: ReactNode }
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -182,9 +171,6 @@ function PostList({
   // anywhere but Home, nothing is reported and every item renders as before.
   const foldOn = useFoldOn()
   useReportFoldList('list', foldOn ? shown : NO_POSTS)
-  const foldedSet = useIsFoldedSet()
-  // The insert (the Trending carousel) still lands after the same number of VISIBLE cards.
-  const insertAt = insert && foldOn ? visibleIndex(shown, insert.at, foldedSet) : insert?.at
   useEffect(() => {
     setOlder([])
     setDone(pageOf(posts).length < 20)
@@ -213,10 +199,10 @@ function PostList({
 
   return (
     <div className="space-y-3">
-      {withInsert(shown.map((p) => {
+      {shown.map((p) => {
         if (foldOn) return <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate>
         return listItem(p)
-      }), insert && insertAt !== undefined ? { at: insertAt, node: insert.node } : undefined)}
+      })}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
@@ -271,16 +257,6 @@ function PostList({
 }
 
 const NO_POSTS: Post[] = []
-
-/** Where to place something after `at` visible items, when some items of the list are folded away (v8.1 Home). */
-export function visibleIndex(items: readonly Post[], at: number, folded: ReadonlySet<string>): number {
-  let seen = 0
-  for (let i = 0; i < items.length; i++) {
-    if (seen >= at) return i
-    if (!folded.has(items[i].id)) seen++
-  }
-  return items.length
-}
 
 // ---------------------------------------------------------------------------
 // Home (founder decisions Nov 26 and Dec 2; UX-49): one feed of the people the
@@ -409,10 +385,6 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
     return () => clearTimeout(t)
   }, [waiting])
   const holding = waiting
-  const cliqueCards = group.data?.length ?? 0
-  // v8.2: the Trending carousel takes the slot the Top reactions rail had (after the second card); the rail moves to
-  // Discover (founder: the reactions on Home "look out of place").
-  const top = v3 ? <V8HomeTrending key="v8-home-trending" /> : null
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -489,7 +461,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
       <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data && !holding ? 'true' : 'false'} data-design={v3 ? 'v3' : undefined} hidden={holding || undefined}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
-      {group.data && group.data.length > 0 && <CliqueFirstGroup posts={group.data} top={top} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />}
+      {group.data && group.data.length > 0 && <CliqueFirstGroup posts={group.data} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
       {/* SP-UX-002 v1.3 S5: one line when Home starts filling with labelled suggestions (few or no follows). */}
@@ -514,7 +486,6 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           resurfaced={resurfaced ?? undefined}
           skip={skip}
           reactionGroups={reactionGroups}
-          insert={top && cliqueCards < 2 ? { at: 2 - cliqueCards, node: top } : undefined}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
@@ -529,25 +500,22 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   )
 }
 
-/** Unseen posts from the member's Clique, first, with no label (and the Trending carousel after the second). */
-function CliqueFirstGroup({ posts, top, onDeleted }: { posts: Post[]; top: ReactNode; onDeleted: (id: string) => void }) {
+/** Unseen posts from the member's Clique, first, with no label. */
+function CliqueFirstGroup({ posts, onDeleted }: { posts: Post[]; onDeleted: (id: string) => void }) {
   // v8.1 Home (design_v3): a reaction here folds into its original's strip too, when the original is in the feed.
   const foldOn = useFoldOn()
   useReportFoldList('clique-first', foldOn ? posts : NO_POSTS)
-  const folded = useIsFoldedSet()
-  const topAt = foldOn ? visibleIndex(posts, 2, folded) - 1 : 1
   return (
     <div className="mb-3 space-y-3" data-testid="clique-first-group">
-      {posts.map((p, i) => {
+      {posts.map((p) => {
         const card = <PostItem key={p.id} post={p} onDeleted={onDeleted} />
-        const item = foldOn ? (
+        return foldOn ? (
           <FoldGate key={p.id} id={p.id}>
             {card}
           </FoldGate>
         ) : (
           card
         )
-        return i === topAt && top ? [item, top] : item
       })}
     </div>
   )
@@ -1158,11 +1126,10 @@ function MemberProfile({ username }: { username: string }) {
   const savedTab = !!m && m.isMe
   // SP-PRODUCT-005 (profile_reactions): Reactions after Posts, on every profile, where the server lists them apart.
   const reactionsListed = !!m && kinds && Array.isArray(reactionPosts.data)
-  // v8.2 (design_v3; founder, Dec 25: no tab repeats what the tiles count): Posts holds posts and reactions together
-  // (the Reactions tile filters it to reactions, ?tab=reactions), then Stories (posts with a long-form story, where the
-  // read has some) and Saved (your own). No Reactions tab. Off: the tabs as before.
+  // The calmer look (design_v3; founder approved, Dec 28, 2026): Posts (posts and reactions together, a reaction told by
+  // its corner frame), Reactions, then Stories (posts with a long-form story, where the read has some) and Saved (yours).
   const merged = v3 && reactionsListed
-  const reactionsTab = !v3 && reactionsListed
+  const reactionsTab = reactionsListed
   const [loaded, setLoaded] = useState<{ id: string; posts: Post[] } | null>(null)
   const loadedPosts = loaded && m && loaded.id === m.id ? loaded.posts : null
   const storyPool = loadedPosts ?? (merged ? [...(posts.data ?? []), ...(reactionPosts.data ?? [])] : (posts.data ?? []))
@@ -1177,9 +1144,7 @@ function MemberProfile({ username }: { username: string }) {
     ...(savedTab ? (['saved'] as ProfileTab[]) : []),
   ]
   const wanted = navigation ? urlTab : localTab
-  // v8.2: ?tab=reactions is the Posts tab filtered to reactions.
-  const reactionsOnly = merged && wanted === 'reactions'
-  const tab: ProfileTab = reactionsOnly ? 'posts' : profileTabs.includes(wanted) ? wanted : 'posts'
+  const tab: ProfileTab = profileTabs.includes(wanted) ? wanted : 'posts'
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
@@ -1192,21 +1157,9 @@ function MemberProfile({ username }: { username: string }) {
   const bothEmpty = merged && posts.data?.length === 0 && reactionPosts.data?.length === 0
   const v8PostsBody = merged ? (
     <>
-      {reactionsOnly && <V8ReactionsFilter onShowAll={() => setTab('posts')} />}
       {posts.loading && !posts.data && <TilesSkeleton />}
       {posts.error !== null && <ErrorNote error={posts.error} />}
-      {reactionsOnly ? (
-        <ReactionsList
-          v8
-          memberId={m?.id ?? ''}
-          first={reactionPosts.data ?? []}
-          owner={m?.isMe ? null : (m?.displayName ?? '')}
-          grid={grid}
-          loadOlder={async (before) => (await ofKind(m!.id, 'reactions', before)) ?? []}
-          onDeleted={(id) => reactionPosts.setData((d) => d?.filter((p) => p.id !== id))}
-        />
-      ) : (
-        posts.data &&
+      {posts.data &&
         !bothEmpty && (
           <V8PostsAndReactions
             key={m?.id}
@@ -1216,8 +1169,7 @@ function MemberProfile({ username }: { username: string }) {
             loadReactions={async (before) => (await ofKind(m!.id, 'reactions', before)) ?? []}
             onLoaded={(list) => m && setLoaded({ id: m.id, posts: list })}
           />
-        )
-      )}
+        )}
     </>
   ) : null
   const postsBody = (
@@ -1236,7 +1188,8 @@ function MemberProfile({ username }: { username: string }) {
             </>
           ) : (
             <p className="text-body font-semibold leading-snug">
-              {reactionsTab
+              {/* Under design_v3 this shows only when there are no reactions either (Posts holds both). */}
+              {reactionsTab && !merged
                 ? `${m.displayName} hasn't shared an original post yet. Their reactions are in the Reactions tab.`
                 : m.followedByMe
                 ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`
@@ -1266,8 +1219,7 @@ function MemberProfile({ username }: { username: string }) {
   const seeReactions = reactionsListed
     ? () => {
         setTab('reactions')
-        // v8.2: the Posts tab, filtered to reactions.
-        requestAnimationFrame(() => document.getElementById(merged ? 'posts' : 'reactions')?.scrollIntoView?.({ block: 'start' }))
+        requestAnimationFrame(() => document.getElementById('reactions')?.scrollIntoView?.({ block: 'start' }))
       }
     : undefined
   return (
@@ -1281,7 +1233,6 @@ function MemberProfile({ username }: { username: string }) {
           postCounts={kinds ? (postCounts.data ?? null) : undefined}
           onSeePosts={seePosts}
           onSeeReactions={seeReactions}
-          reactionsOnly={reactionsOnly}
         />
       ) : signature ? (
         <SignatureProfileHeader
@@ -1321,9 +1272,8 @@ function MemberProfile({ username }: { username: string }) {
             hidden={tab !== 'posts'}
             className="mt-3 scroll-mt-20"
             data-testid="profile-posts"
-            data-filter={merged ? (reactionsOnly ? 'reactions' : 'all') : undefined}
           >
-            {merged && !(bothEmpty && !reactionsOnly) ? v8PostsBody : postsBody}
+            {merged && !bothEmpty ? v8PostsBody : postsBody}
           </section>
           {storiesTab && (
             <section
@@ -1385,7 +1335,7 @@ function MemberProfile({ username }: { username: string }) {
           )}
         </div>
       ) : (
-        <section aria-labelledby="posts" data-testid="profile-posts" data-filter={merged ? (reactionsOnly ? 'reactions' : 'all') : undefined}>
+        <section aria-labelledby="posts" data-testid="profile-posts">
           {v3 ? (
             // v8.2: one list only (no Stories, no Saved): its name in the v8 type, no lone tab underline.
             <div className="v8p-posts-head" data-testid="profile-posts-heading">
@@ -1400,7 +1350,7 @@ function MemberProfile({ username }: { username: string }) {
               </h2>
             </div>
           )}
-          <div className="mt-3">{merged && !(bothEmpty && !reactionsOnly) ? v8PostsBody : postsBody}</div>
+          <div className="mt-3">{merged && !bothEmpty ? v8PostsBody : postsBody}</div>
         </section>
       )}
       {/* v8 (design_v3): your own profile ends with Settings and Help & support. */}

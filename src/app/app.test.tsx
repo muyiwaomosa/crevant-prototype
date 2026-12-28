@@ -5893,57 +5893,106 @@ describe('Unseen-first Home', () => {
     expect(await screen.findByText('Follow Creator 5 to catch up on their new posts.')).toBeTruthy()
   })
 
-  // v8.1 (design_v3): the screen a Clique member's picture opens, in the v8 look; the same reads, order and rules.
+  // design_v3: the screen a Clique member's picture opens, as a story (one new post at a time); the same reads, order and rules.
   const v3 = (fake: ReturnType<typeof unseenSetup>) => {
     const features = fake.api.features.bind(fake.api)
     fake.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
     return fake
   }
-  it('v8.1 Clique member: the header (picture, name, @handle, In your Clique, the new count), Follow and Clique as on their profile, then the new posts oldest first as v8 cards', async () => {
+  const storyCaption = () => within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('post-caption').map((c) => c.textContent)
+  it('Clique story: a member’s new posts one at a time, oldest first, with a line for each, Next and Close; then their card with Follow and Clique, and their earlier posts', async () => {
     const fake = v3(unseenSetup())
     for (let i = 1; i <= 3; i++) fake.seedPost('c1', `Unseen ${i}`, T + i * 1000)
     renderApp('/app/catch-up/creator_1', fake.api)
     const page = await screen.findByTestId('v8-catch-up')
     expect(page.hasAttribute('data-v8-push')).toBe(true)
-    // The heading still names the screen for a screen reader; the name shows in Archivo capitals.
+    // The heading names the screen for a screen reader.
     expect(await screen.findByRole('heading', { level: 1, name: 'Catching up with Creator 1' })).toBeTruthy()
+    await screen.findByTestId('v8-catch-up-lines')
+    const count = () => screen.getByTestId('v8-catch-up-count').textContent
+    expect(count()).toBe('1 of 3 new posts')
+    expect(screen.getByTestId('v8-catch-up-count').getAttribute('aria-live')).toBe('polite')
+    expect(screen.getByRole('link', { name: "Creator 1's profile" }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(screen.getByRole('button', { name: 'Close' }).dataset.testid).toBe('nav-back')
+    // One post at a time, as the app's own card, with its Like, Comment and React.
+    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('post').dataset.variant).toBe('v8'))
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('like-action')).toBeTruthy()
+    expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('comment-toggle')).toBeTruthy()
+    // Next, a line, the arrow keys and a swipe all move between them.
+    fireEvent.click(screen.getByRole('button', { name: 'Next post' }))
+    expect(storyCaption()).toEqual(['Unseen 2'])
+    expect(count()).toBe('2 of 3 new posts')
+    expect(screen.getByRole('button', { name: 'New post 2 of 3' }).getAttribute('aria-current')).toBe('step')
+    fireEvent.click(screen.getByRole('button', { name: 'New post 1 of 3' }))
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    fireEvent.keyDown(page, { key: 'ArrowRight' })
+    expect(storyCaption()).toEqual(['Unseen 2'])
+    fireEvent.keyDown(page, { key: 'ArrowLeft' })
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    for (const want of ['Unseen 2', 'Unseen 3']) {
+      fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 200 }] })
+      fireEvent.touchEnd(page, { changedTouches: [{ clientX: 180, clientY: 206 }] })
+      expect(storyCaption()).toEqual([want])
+    }
+    // After the last: who they are, how you are connected, Follow and Clique as on their profile, and their earlier posts.
+    fireEvent.click(screen.getByRole('button', { name: 'See Creator’s earlier posts' }))
     const header = screen.getByTestId('v8-catch-up-header')
     expect(header.textContent).toContain('@creator_1')
     expect(within(header).getByTestId('v8-catch-up-relationship').textContent).toMatch(/^In your Clique/)
-    await waitFor(() => expect(within(header).getByTestId('v8-catch-up-count').textContent).toBe('3 new posts'))
+    expect(count()).toBe('All caught up')
     expect(within(header).getByRole('button', { name: /Following/ })).toBeTruthy()
     expect(within(header).getByRole('button', { name: /In Clique/ })).toBeTruthy()
-    expect(within(header).getByTestId('v8-catch-up-see-profile').getAttribute('href')).toBe('/app/u/creator_1')
-    expect(screen.getByRole('link', { name: 'See Creator 1\'s profile' }).getAttribute('href')).toBe('/app/u/creator_1')
-    const fresh = screen.getByTestId('v8-catch-up-new')
-    expect(within(fresh).getByRole('heading', { level: 2, name: 'New from Creator' })).toBeTruthy()
-    await within(fresh).findByText('Unseen 3')
-    await waitFor(() => expect(within(fresh).getAllByTestId('v8-block')).toHaveLength(3))
-    expect(within(fresh).getAllByTestId('post-caption').map((c) => c.textContent)).toEqual(['Unseen 1', 'Unseen 2', 'Unseen 3'])
-    // Everything unseen is shown and they follow: their earlier posts follow (none here), then Back to Home and See profile.
+    expect(screen.getByRole('link', { name: 'See profile' }).getAttribute('href')).toBe('/app/u/creator_1')
+    // The three new ones are not repeated among the earlier posts.
     expect(await screen.findByRole('heading', { name: 'Earlier from Creator 1' })).toBeTruthy()
     expect(screen.getByText('No earlier posts.')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('v8-catch-up-again'))
+    expect(storyCaption()).toEqual(['Unseen 1'])
   })
 
-  it('v8.1 Clique member: more than 20 new posts shows 20+, Show earlier unseen posts reads the 20 before, without repeats', async () => {
+  it('Clique story: more than 20 new posts says 20+, and Show earlier unseen posts reads the 20 before, without repeats', async () => {
     const fake = v3(unseenSetup())
     for (let i = 1; i <= 25; i++) fake.seedPost('c4', `Unseen ${String(i).padStart(2, '0')}`, T + i * 1000)
     renderApp('/app/catch-up/creator_4', fake.api)
-    await screen.findByText('Unseen 25')
-    // The cards become v8 colour blocks once the switches are read.
-    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('v8-block')).toHaveLength(20))
-    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('20+ new posts')
-    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Following')
-    const captions = () => within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('post-caption').map((c) => c.textContent)
-    expect(captions()).toEqual([...Array(20)].map((_, i) => `Unseen ${String(i + 6).padStart(2, '0')}`))
+    // The newest 20, starting from the oldest of them.
+    await screen.findByText('Unseen 06')
+    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('post').dataset.variant).toBe('v8'))
+    const count = () => screen.getByTestId('v8-catch-up-count').textContent
+    expect(count()).toBe('1 of 20+ new posts')
+    expect(within(screen.getByTestId('v8-catch-up-lines')).getAllByRole('button')).toHaveLength(20)
     expect(screen.queryByRole('heading', { name: 'Earlier from Creator 4' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show earlier unseen posts' }))
     await screen.findByText('Unseen 01')
-    await waitFor(() => expect(captions()).toEqual([...Array(25)].map((_, i) => `Unseen ${String(i + 1).padStart(2, '0')}`)))
+    expect(count()).toBe('1 of 25 new posts')
+    expect(screen.queryByRole('button', { name: 'Show earlier unseen posts' })).toBeNull()
+    // Every one once, in order, to the last.
+    const seen: Array<string | null> = []
+    for (let i = 0; i < 25; i++) {
+      seen.push(...storyCaption())
+      fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    }
+    expect(seen).toEqual([...Array(25)].map((_, i) => `Unseen ${String(i + 1).padStart(2, '0')}`))
     expect(await screen.findByRole('heading', { name: 'Earlier from Creator 4' })).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Following')
   })
 
-  it('v8.1 Clique member: nothing new says so and shows earlier posts; someone not followed is asked to be followed first', async () => {
+  it('Clique story: past the last of the newest 20 with older ones unseen, it never says all caught up and offers them', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 25; i++) fake.seedPost('c4', `Unseen ${String(i).padStart(2, '0')}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_4', fake.api)
+    await screen.findByText('Unseen 06')
+    for (let i = 0; i < 19; i++) fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    expect(screen.getByTestId('v8-catch-up-next').textContent).toBe('Finish')
+    fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    expect(screen.queryByText('All caught up')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Earlier from Creator 4' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier unseen posts' }))
+    await screen.findByText('Unseen 01')
+    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('1 of 25 new posts')
+  })
+
+  it('Clique story: nothing new says so and shows earlier posts; someone not followed is asked to be followed first', async () => {
     const fake = v3(unseenSetup())
     fake.seedPost('c5', 'From someone I do not follow')
     fake.seedPost('c1', 'An earlier post', T - 3_600_000)
@@ -5953,7 +6002,7 @@ describe('Unseen-first Home', () => {
     expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('All caught up')
     const earlier = await screen.findByTestId('v8-catch-up-earlier')
     expect(await within(earlier).findByText('An earlier post')).toBeTruthy()
-    expect(within(earlier).getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/app')
+    expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/app')
     cleanup()
     renderApp('/app/catch-up/creator_5', fake.api)
     const empty = await screen.findByTestId('v8-catch-up-empty')
@@ -5962,7 +6011,7 @@ describe('Unseen-first Home', () => {
     expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Not following yet')
   })
 
-  it('v8.1 Clique member: the relationship line and the count, on their own', () => {
+  it('Clique story: the relationship line and the count, on their own', () => {
     expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'In your Clique since March')).toBe('In your Clique · since March')
     expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'Added this week')).toBe('In your Clique · Added this week')
     expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, null)).toBe('In your Clique')
@@ -14435,38 +14484,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(card.getAllByTestId('comment-confirmed')).toHaveLength(1)
   })
 
-  it('Founder request (Dec 24): two top comments show under a card in Home with "View all N comments", which opens the comments; none on a post without comments or on the post page', async () => {
-    const f = fakeApi()
-    f.follows.add(f.key('me', 'c1'))
-    // Top comments are part of the premium redesign: only with design_v3 on.
-    const features = f.api.features.bind(f.api)
-    f.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
-    const first = f.seedPost('c1', 'First post')
-    f.seedPost('c1', 'Quiet post')
-    for (let i = 1; i <= 4; i++) f.commentStore.push({ id: `cm${i}`, post: first, author: 'c2', body: `Earlier comment ${i}`, at: i, deleted: false })
-    renderApp('/app', f.api)
-    await screen.findByText('First post')
-    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
-    await settle()
-    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
-    const card = byText('First post')
-    // The newest two (this database has no conversation read), before anything is opened.
-    await waitFor(() => expect(card.getAllByTestId('top-comment').map((li) => li.textContent)).toEqual(['Creator 2 Earlier comment 4', 'Creator 2 Earlier comment 3']))
-    expect(card.queryByTestId('inline-comments')).toBeNull()
-    expect(byText('Quiet post').queryByTestId('top-comments')).toBeNull()
-    fireEvent.click(card.getByRole('button', { name: 'View all 4 comments' }))
-    // The existing comments view opens in place of the preview.
-    expect(await card.findByTestId('inline-comments')).toBeTruthy()
-    await waitFor(() => expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true'))
-    expect(card.queryByTestId('top-comments')).toBeNull()
-    cleanup()
-    renderApp(`/app/post/${first}`, f.api)
-    expect(await screen.findByText('Earlier comment 1')).toBeTruthy()
-    await settle()
-    expect(screen.queryByTestId('top-comments')).toBeNull()
-  })
-
-  it('Top comments are only with design_v3 on: with it off (or absent) a card in Home has none, and no comments are read for them', async () => {
+  it('no top comments under a card in Home, with design_v3 on, off or absent, and none are read for them; the count still opens the comments', async () => {
     for (const designV3 of [undefined, false, true]) {
       const f = fakeApi()
       f.follows.add(f.key('me', 'c1'))
@@ -14486,16 +14504,16 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
       await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
       await settle()
       const card = within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('First post'))!)
-      expect(await card.findByRole('button', { name: '3 comments' })).toBeTruthy()
-      if (designV3) {
-        await waitFor(() => expect(card.getAllByTestId('top-comment')).toHaveLength(2))
-        expect(reads).toEqual([`comments:${first}`])
-      } else {
-        await settle()
-        expect(card.queryByTestId('top-comments')).toBeNull()
-        expect(card.queryByRole('button', { name: 'View all 3 comments' })).toBeNull()
-        expect(reads).toEqual([])
-      }
+      const toggle = () => card.getByRole('button', { name: '3 comments' })
+      expect(toggle()).toBeTruthy()
+      await settle()
+      expect(card.queryByTestId('top-comments')).toBeNull()
+      expect(card.queryByText('Earlier comment 3')).toBeNull()
+      expect(reads).toEqual([])
+      fireEvent.click(toggle())
+      expect(await card.findByTestId('inline-comments')).toBeTruthy()
+      expect(await card.findByText('Earlier comment 3')).toBeTruthy()
+      expect(toggle().getAttribute('aria-expanded')).toBe('true')
       cleanup()
     }
   })
@@ -17175,33 +17193,32 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-lead')).toBeNull()
   })
 
-  it('on (v8.1): reactions from the Clique whose original is on Home fold into its strip (no old rail, nothing repeated); a photo post is the colour block with the counts pill', async () => {
+  it('on: reactions from the Clique whose original is on Home fold under it as faces (no old rail, nothing repeated); a photo post keeps its actions', async () => {
     const { f, r1, r2, photo } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
-    // v8: no per-original rail. v8.1: the original once, its reactions in its strip (rows open them inline), not
-    // repeated as cards of their own.
+    // The original once, whoever reacted as faces under it (each opens their reaction), not repeated as cards.
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
     await waitFor(() => expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(0))
-    const strip = await screen.findByTestId('v8-reaction-strip')
-    await waitFor(() => expect(strip.dataset.folded).toBe('2'))
-    fireEvent.click(within(strip).getByTestId('v8-reaction-strip-toggle'))
-    const rows = within(strip).getAllByTestId('v8-reaction-row')
-    expect(rows.map((r) => r.dataset.postId).sort()).toEqual([r1, r2].sort())
-    fireEvent.click(rows.find((r) => r.dataset.postId === r1)!)
-    await waitFor(() => expect(within(strip).getAllByTestId('post').map((p) => p.dataset.postId)).toEqual([r1]))
-    expect(within(within(strip).getByTestId('post')).getByText('Reaction one')).toBeTruthy()
+    const faces = await screen.findByTestId('v8-reaction-faces')
+    await waitFor(() => expect(faces.dataset.folded).toBe('2'))
+    expect(
+      within(faces)
+        .getAllByTestId('v8-reaction-face')
+        .map((a) => a.getAttribute('href'))
+        .sort(),
+    ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Creator and Creator reacted')
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
-    expect(within(card).getByTestId('v8-block')).toBeTruthy()
     const acts = within(card).getByTestId('post-actions')
     expect(within(acts).getByRole('button', { name: /like/i })).toBeTruthy()
     expect(within(acts).getByTestId('share-action')).toBeTruthy()
   })
 
-  it('on: Insights, Settings and the bell beside the points at the top, on phones too (44px, named, same destinations)', async () => {
+  it('on: only the bell beside the points at the top, on phones too (44px); Insights and Settings are on your own profile, not on anyone else’s', async () => {
     const { f } = setup(true)
     const features = f.api.features.bind(f.api)
     f.api.features = async () => ({ ...(await features())!, activityCentre: true, activityCentreAvailable: true })
@@ -17212,20 +17229,23 @@ describe('design_v3 (premium redesign, PR A)', () => {
     const end = within(header).getByTestId('header-end')
     await within(end).findByTestId('header-points')
     await within(end).findByTestId('header-activity')
-    // Founder, Dec 24: the points, Insights, Settings, then the bell.
-    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-insights', 'header-settings', 'header-activity'])
-    const insights = within(end).getByRole('link', { name: 'Insights' })
-    const settings = within(end).getByRole('link', { name: 'Settings' })
-    expect(insights).toBe(within(end).getByTestId('header-insights'))
-    expect(settings).toBe(within(end).getByTestId('header-settings'))
-    expect(insights.getAttribute('href')).toBe('/app/insights')
-    expect(settings.getAttribute('href')).toBe('/app/settings')
-    expect(within(end).getByTestId('header-activity').getAttribute('href')).toMatch(/^\/app\/activity/)
-    // Never hidden on phones any more; each a 44px target.
-    for (const el of [insights, settings, within(end).getByTestId('header-activity')]) {
-      expect(el.className).not.toMatch(/max-tab:hidden|(^|\s)hidden(\s|$)/)
-      expect(el.className.split(/\s+/)).toContain('size-11')
-    }
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-activity'])
+    const bell = within(end).getByTestId('header-activity')
+    expect(bell.getAttribute('href')).toMatch(/^\/app\/activity/)
+    expect(bell.getAttribute('aria-label')).toBeTruthy()
+    expect(bell.className).not.toMatch(/max-tab:hidden|(^|\s)hidden(\s|$)/)
+    expect(bell.className.split(/\s+/)).toContain('size-11')
+    cleanup()
+    renderApp('/app/u/mia', f.api)
+    expect((await screen.findByTestId('header-settings')).getAttribute('href')).toBe('/app/settings')
+    expect(screen.getByTestId('header-settings').getAttribute('aria-label')).toBe('Settings')
+    expect(screen.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    cleanup()
+    renderApp('/app/u/creator_1', f.api)
+    await screen.findByRole('heading', { level: 1, name: /Creator 1/ })
+    await settle()
+    expect(screen.queryByTestId('header-settings')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Insights' })).toBeNull()
   })
 
   it('on (v8): scrolled, the header lifts (is-compact) with the wordmark kept and no Today; back at the top it settles', async () => {
@@ -17285,7 +17305,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-compact-title')).toBeNull()
   })
 
-  it('on: a single reaction is never lost (a card, or in its original’s strip when the original is on Home)', async () => {
+  it('on: a single reaction is never lost (a card, or a face under its original when the original is on Home)', async () => {
     const { f, r1, r2 } = setup(true)
     f.posts.splice(
       f.posts.findIndex((p) => p.id === r2),
@@ -17296,14 +17316,13 @@ describe('design_v3 (premium redesign, PR A)', () => {
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
-    // v8.1: its original is on Home, so it is in the original's strip, one row, opening the card inline.
-    const strip = await screen.findByTestId('v8-reaction-strip')
-    await waitFor(() => expect(strip.dataset.folded).toBe('1'))
-    fireEvent.click(within(strip).getByTestId('v8-reaction-strip-toggle'))
-    const rows = within(strip).getAllByTestId('v8-reaction-row')
-    expect(rows.map((r) => r.dataset.postId)).toEqual([r1])
-    fireEvent.click(rows[0])
-    await waitFor(() => expect(within(strip).getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true))
+    // Its original is on Home, so it is one face under it, opening the reaction's own page.
+    const faces = await screen.findByTestId('v8-reaction-faces')
+    await waitFor(() => expect(faces.dataset.folded).toBe('1'))
+    expect(within(faces).getAllByTestId('v8-reaction-face').map((a) => a.getAttribute('data-post-id'))).toEqual([r1])
+    fireEvent.click(within(faces).getByTestId('v8-reaction-face'))
+    await waitFor(() => expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true))
+    expect(screen.getAllByText('Reaction one').length).toBeGreaterThan(0)
   })
 
   // PR B (design_v3): Create, My Split and the written reaction.
@@ -17335,20 +17354,45 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.getByTestId('post-composer').dataset.design).toBeUndefined()
   })
 
-  it('PR B on: My Split leads with the ring (no tick), the balance and this week; points simulated, no cash value', async () => {
+  it('PR B on: My Split leads with the ring (no tick): the points that qualify inside it, the balance beneath; one History and rules row says simulated, no cash value', async () => {
     const { f } = setup(true)
+    f.gam.progress = { ...f.gam.progress!, unifiedEconomy: true }
     journey(f)
     renderApp('/app/split', f.api)
     const hero = await screen.findByTestId('v3-split-hero')
     expect(within(hero).getByTestId('v3-split-ring-svg')).toBeTruthy()
     expect(hero.querySelector('.lucide-check, [data-lucide="check"]')).toBeNull()
-    expect(within(hero).getByText('Simulated')).toBeTruthy()
+    // The points that count toward qualifying, against their target, in the ring; the balance on its own line beneath.
+    const ring = within(hero).getByTestId('v3-split-ring')
+    await waitFor(() => expect(within(ring).getByTestId('v3-split-hero-status').textContent).toBe('of 2,500 to qualify'))
+    expect(within(ring).queryByTestId('v3-split-balance')).toBeNull()
+    expect(within(hero).getByTestId('v3-split-balance').closest('p')!.textContent).toBe('240 points in total')
     expect(within(hero).getByRole('heading', { level: 2 }).textContent).toContain('Connection Points')
     // No new claim: nothing about money, cash or earning more in the hero.
     expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-    // My Split restructure: the snapshot moved into More (its row opens it in place); the disclaimer stays in view.
-    expect(within(screen.getByTestId('v3-split-more')).getByTestId('split-snapshot')).toBeTruthy()
-    expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
+    // Everything else is behind one row, which says the points are simulated even while it is closed.
+    const more = screen.getByTestId('v3-split-more')
+    const row = within(more).getByRole('button', { name: /^History and rules/ })
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(within(row).getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
+    const body = document.getElementById(row.getAttribute('aria-controls')!)!
+    expect(body.hidden).toBe(true)
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    expect(body.hidden).toBe(false)
+    expect(within(body).getByTestId('split-snapshot')).toBeTruthy()
+  })
+
+  it('PR B on: with nothing to qualify for, the ring holds the balance and what comes next is beneath it', async () => {
+    const { f } = setup(true)
+    journey(f)
+    renderApp('/app/split', f.api)
+    const hero = await screen.findByTestId('v3-split-hero')
+    const ring = within(hero).getByTestId('v3-split-ring')
+    await waitFor(() => expect(within(ring).getByTestId('v3-split-balance').textContent).toBe('240'))
+    expect(ring.textContent).toBe('240 points in total')
+    expect(hero.textContent).not.toMatch(/qualify/)
+    expect(within(hero).getByTestId('v3-split-hero-status').textContent).toContain('Contributor')
   })
 
   it('PR B off: My Split as before, no ring hero', async () => {
