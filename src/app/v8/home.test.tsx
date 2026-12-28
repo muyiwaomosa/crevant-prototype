@@ -211,9 +211,10 @@ describe('v8 Home styles', () => {
     expect(at(feedCss, '.v8f-more > div > button')).toMatch(/width: 44px;\s*height: 44px;/)
     expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 40px;\s*min-height: 44px;/)
   })
-  it('one soft blue card for everyone: the header, React and Watch never take a person’s colour, and all text on it is readable in both skins', () => {
+  it('one soft blue header for everyone, on a plain post: the header, React and Watch never take a person’s colour, and all text on it is readable in both skins', () => {
     for (const sel of ['.v8f-head', '.v8f-rx', '.v8f-rx-line em', '.v8f-react', '.v8f-words', '.v8f-badge']) expect(at(feedCss, sel), sel).not.toMatch(/var\(--p[ctio]\)/)
-    expect(at(feedCss, '.v8f-card')).toMatch(/background: var\(--v8f-card\);/)
+    expect(at(feedCss, '.v8f-head')).toMatch(/background: var\(--v8f-card\);/)
+    expect(at(feedCss, '.v8f-card')).not.toMatch(/background/)
     const dark = feedCss.slice(feedCss.indexOf(":root[data-design-v3][data-theme='dark'] .v8f-post {"))
     const value = (block: string, name: string) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1]
     // [the block, --v8-ink in that skin]
