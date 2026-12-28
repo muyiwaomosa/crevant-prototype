@@ -914,6 +914,7 @@ describe('which post look shows', () => {
     for (const [, sel] of mix.matchAll(/([^{}]+)\{/g)) expect(sel).toContain("[data-look='mix']")
     // Straight edges in the mix; the cover keeps its round ones.
     expect(mix).toMatch(/\.v8f-cover \{\s*--v8f-edge: 0px;/)
+    expect(mix).toMatch(/\.v8rt\[data-size='home'\] \{\s*--r: 0px;\s*--q: 0px;/)
     expect(readFileSync(join(__dirname, 'feed.css'), 'utf8')).toMatch(/\.v8f-cover \{\s*--v8f-edge: 32px;/)
     const over = (a: number) => `#${[8, 12, 26].map((c) => Math.round(c * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('')}`
     const behind = [...mix.matchAll(/rgb\(8 12 26 \/ (0\.[67]\d*)\)/g)].map((m) => Number(m[1]))

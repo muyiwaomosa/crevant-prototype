@@ -13,6 +13,7 @@ import { V8ReactionFaces } from './HomeReactions'
 import { V8Icon, firstOf, useV8Skin } from './homeShared'
 import { ReactionGroupContext, useFoldedInto, type ReactionGroup } from './homeFold'
 import { personStyle } from './person'
+import { postLook } from './postLook'
 import { ReactionThumbArt, thumbFromTake, useTakeClip } from './reactionThumb'
 import './feed.css'
 
@@ -115,7 +116,7 @@ function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, vie
       }
     : null
   return (
-    <div className="v8f-post v8f-rxpost" data-testid="post-flat" data-design="v8" style={personStyle(post.author.id)}>
+    <div className="v8f-post v8f-rxpost" data-testid="post-flat" data-design="v8" data-look={postLook()} style={personStyle(post.author.id)}>
       <article ref={watch} aria-label={`Post by ${name}`} className="v8f-card" data-testid="post" data-post-id={post.id} data-variant="reaction" data-v8="home" data-skin={skin} data-frame={frame ? '' : undefined}>
         {above && <div className="v8f-above">{above}</div>}
         {frame && creator ? (

@@ -3,9 +3,16 @@
  * caption and the actions under it. On top of feed.css, which is "the cover" on its own: every rule here needs
  * data-look='mix', so with the other look on nothing in this file matches.
  */
+/* Straight edges, and one margin (founder, Dec 28, 2026): who, the photo, the caption and the first icon share a line. */
+:root[data-design-v3] .v8f-post[data-look='mix'] {
+  --v8f-g: 12px;
+}
+:root[data-design-v3] .v8h-fold > .v8f-post[data-look='mix'] .v8f-acts {
+  padding-left: 3px;
+}
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-head {
   position: relative;
-  padding: 4px 8px 10px 16px;
+  padding: 4px 0 10px var(--v8f-g);
   border-radius: 0;
   background: none;
   color: var(--v8-ink);
@@ -27,9 +34,22 @@
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover {
-  /* Straight edges, right to the sides of the screen (founder, Dec 28, 2026: posts alone; reaction posts keep theirs). */
   --v8f-edge: 0px;
-  margin: 0;
+  margin: 0 var(--v8f-g);
+}
+/* A reaction post's two pictures: straight as well, in the same margins. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cf {
+  margin: 0 var(--v8f-g);
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8rt[data-size='home'] {
+  --r: 0px;
+  --q: 0px;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8rt[data-size='home'] .v8rt-corner {
+  border-radius: 0;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cf-open {
+  border-radius: 0;
 }
 /* A landscape one at its own shape: with no words on it there is nothing to make room for. */
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] [data-testid='post-video-sound-cue'] {
