@@ -681,8 +681,9 @@ describe('Discover (design_v3): the search, the topics, then For you', () => {
     const { api } = setup({ mine: { available: true, nodes: [], suggestionsOn: true } })
     renderAt('/app/discover/topics', api)
     const grid = await screen.findByTestId('topics-grid')
+    // The page draws its frame before the interests are read.
+    await waitFor(() => expect(within(grid).getAllByTestId('topic-tile')).toHaveLength(4))
     expect(within(grid).queryAllByTestId('discover-interest-mine')).toHaveLength(0)
-    expect(within(grid).getAllByTestId('topic-tile')).toHaveLength(4)
     expect((await screen.findByRole('link', { name: 'Choose your interests' })).getAttribute('href')).toBe('/app/interests')
     cleanup()
     clearLoadCache()
