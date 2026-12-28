@@ -9,13 +9,6 @@ export function useV8Skin(): V8Skin {
   return resolvesDark(useThemeChoice(), useDeviceDark()) ? 'dark' : 'light'
 }
 
-/** A stable small number for an id (the palette slot of a profile's cover fallback and ring). */
-export function v8IndexFor(id: string): number {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
-  return Math.abs(h)
-}
-
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /**

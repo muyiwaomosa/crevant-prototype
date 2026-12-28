@@ -148,16 +148,6 @@
 }
 
 /* The Discover tile around the thumbnail (discover.tsx V8ReactionTile). */
-:root[data-design-v3] .v8d-rxtile .v8d-tile-media {
-  height: 104px;
-}
-:root[data-design-v3] .v8d-rxtile[data-tall] .v8d-tile-media {
-  height: 156px;
-}
-:root[data-design-v3] .v8d-rxtile .v8d-tile-foot {
-  justify-content: flex-end;
-  gap: 4px;
-}
 
 /* Top reactions: the mini thumbnail in a row, the hero's picture area. */
 :root[data-design-v3] .v8o-top-mini {

@@ -145,13 +145,6 @@ export function interleave(lists: ReadonlyArray<readonly Post[]>): Post[] {
   return out
 }
 
-/** "Travel", "Travel and Art", "your interests": what a line calls the interests it covers. */
-export function interestsTitle(interests: ReadonlyArray<{ label: string }>): string {
-  if (interests.length === 1) return interests[0].label
-  if (interests.length === 2) return `${interests[0].label} and ${interests[1].label}`
-  return 'your interests'
-}
-
 /**
  * For you's stream, in order: the member's interests' posts (one from each list in turn), then Popular's posts in those
  * interests (by topic, or already read in them), then the rest of Popular as the server ranks it. Each post once; the

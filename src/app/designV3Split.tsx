@@ -64,12 +64,6 @@ export function ringPct(goal: JourneyGoal | null): number {
   return goal && (goal.kind === 'qualify' || goal.kind === 'level') ? Math.max(0, Math.min(100, goal.pct)) : 0
 }
 
-/** The pill under the ring: this week's confirmed points from the member's own entries; none while they are unknown. */
-export function weekPill(week: WeekSummary | null): string | null {
-  if (!week) return null
-  return week.confirmed > 0 ? `+${fmt(week.confirmed)} this week` : 'This week: 0'
-}
-
 /** The page's title under design_v3: the tab names the page, so it is said for screen readers only. */
 export function SplitTitleV3() {
   return (

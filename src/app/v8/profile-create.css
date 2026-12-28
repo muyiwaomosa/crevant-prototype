@@ -588,11 +588,6 @@
   outline-offset: 2px;
   border-radius: 10px;
 }
-:root[data-design-v3] .v8c-note {
-  margin: 14px 0 0;
-  font: 500 13px/18px var(--v8-font-body);
-  color: var(--v8-ink2);
-}
 
 /* ---------------------------------------------------------------------------
  * Create: the composer (media first), the Interest chips and the preview.

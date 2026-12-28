@@ -1198,24 +1198,6 @@
   color: var(--v8-ink2);
 }
 
-/* The video badge on a picture: play icon and duration on dark glass. */
-:root[data-design-v3] .v8-vid {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--v8-on-media-strong);
-  color: #ffffff;
-  font: 700 12px/1 var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-}
-:root[data-design-v3] .v8-vid svg {
-  width: 11px;
-  height: 11px;
-}
-
 /* ---------------------------------------------------------------------------
  * F30 skeleton and loading states (shared by every v8 screen; added by the Home bucket). A `.v8-skel` is a quiet
  * placeholder shape on the ground: a soft pulse (off with reduced motion, by the rule above). Size and shape it where it is used.

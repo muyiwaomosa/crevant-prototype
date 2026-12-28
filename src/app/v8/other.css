@@ -54,53 +54,6 @@
   justify-content: flex-end;
 }
 /* A control from the app (Save, Share) in a glass circle on the bar. */
-:root[data-design-v3] .v8o-glass-slot > * {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-glass-slot button,
-:root[data-design-v3] .v8o-glass-slot a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-glass-slot button::before,
-:root[data-design-v3] .v8o-glass-slot a::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  z-index: -1;
-  border-radius: 50%;
-  background: var(--v8-btn);
-}
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot button,
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot a {
-  color: #ffffff;
-}
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot button::before,
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot a::before {
-  background: var(--v8-on-media);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-:root[data-design-v3] .v8o-glass-slot [class*='sr-only'] + * {
-  display: none;
-}
-:root[data-design-v3] .v8o-glass-slot svg {
-  width: 20px;
-  height: 20px;
-}
 
 /* design_v2 resets every heading in main to the weight its component asks (designV3.css): the v8 headings ask again. */
 :root[data-design-v3][data-design='v2'] main :is(.v8-title, .v8o-head, .v8o-state-title, .v8o-top-quote) {
@@ -563,12 +516,6 @@
   height: 100%;
   object-fit: cover;
 }
-:root[data-design-v3] .v8o-top-hero-fade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, color-mix(in srgb, var(--v8-f) 70%, transparent) 75%, var(--v8-f));
-}
 :root[data-design-v3] .v8o-top-kicker {
   position: absolute;
   left: 14px;
@@ -589,30 +536,6 @@
 :root[data-design-v3] .v8o-top-kicker svg {
   width: 14px;
   height: 14px;
-}
-:root[data-design-v3] .v8o-top-pip {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 3;
-  width: 98px;
-  height: 128px;
-  overflow: hidden;
-  border-radius: 18px;
-  box-shadow:
-    0 0 0 3px #ffffff,
-    0 10px 20px -8px rgb(0 0 0 / 0.6);
-}
-:root[data-design-v3] .v8o-top-pip img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-top-dur {
-  position: absolute;
-  left: 14px;
-  top: 54px;
-  z-index: 3;
 }
 :root[data-design-v3] .v8o-top-hero-body {
   position: relative;
@@ -715,36 +638,6 @@
   font: 900 30px/1 var(--v8-font-display);
   font-stretch: 120%;
 }
-:root[data-design-v3] .v8o-top-faces {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 56px;
-  padding: 4px;
-  border-radius: 28px;
-  box-shadow: 0 0 0 2.5px var(--v8-t);
-}
-:root[data-design-v3] .v8o-top-faces > span {
-  position: relative;
-  display: block;
-  width: 48px;
-  height: 48px;
-  overflow: hidden;
-  border-radius: 50%;
-}
-:root[data-design-v3] .v8o-top-faces > span + span {
-  margin-left: -14px;
-  box-shadow: 0 0 0 2.5px var(--v8-f);
-}
-:root[data-design-v3] .v8o-top-faces > span > *:not(img) {
-  width: 100% !important;
-  height: 100% !important;
-}
-:root[data-design-v3] .v8o-top-faces img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 :root[data-design-v3] .v8o-top-text {
   flex: 1;
   min-width: 0;
@@ -780,12 +673,6 @@
 :root[data-design-v3] .v8o-top-count small {
   margin-top: 3px;
   font: 600 11px/1 var(--v8-font-body);
-}
-:root[data-design-v3] .v8o-thumb-none {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--v8-pill);
 }
 
 /* ---------------------------------------------------------------------------
@@ -931,12 +818,6 @@
   font-weight: 800;
   letter-spacing: 0.06em;
 }
-:root[data-design-v3] .v8o-list {
-  overflow: hidden;
-  border-radius: 24px;
-  background: var(--v8-card);
-  box-shadow: var(--v8-cardline);
-}
 :root[data-design-v3] .v8o-row {
   display: flex;
   align-items: center;
@@ -944,10 +825,6 @@
   min-height: 60px;
   padding: 10px 16px;
   color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-list > .v8o-row + .v8o-row,
-:root[data-design-v3] .v8o-list > li + li {
-  border-top: 1px solid var(--v8-line);
 }
 :root[data-design-v3] .v8o-row-text {
   display: flex;
@@ -1517,14 +1394,6 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-:root[data-design-v3] .v8o-post[data-story] .v8o-head {
-  -webkit-line-clamp: unset;
-  line-clamp: none;
-  display: block;
-}
-:root[data-design-v3] .v8o-post[data-story] .v8o-text {
-  font: 500 18px/1.5 var(--v8-font-body);
-}
 :root[data-design-v3] .v8o-read {
   margin-top: 28px;
   margin-bottom: -30px;
@@ -1532,15 +1401,6 @@
   border-radius: 32px 32px 0 0;
   background: var(--v8-bg);
   color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-read-end {
-  max-width: 65ch;
-  margin: 28px auto 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--v8-line);
-}
-:root[data-design-v3] .v8o-read-end .v8o-acts {
-  margin-top: 0;
 }
 :root[data-design-v3] .v8o-post[data-story] .v8o-rxrail {
   margin-top: 30px;

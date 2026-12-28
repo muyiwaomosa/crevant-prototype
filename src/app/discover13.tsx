@@ -892,11 +892,6 @@ export function discoverPills(catalog: CatalogInterest[], mine: MyInterests | nu
   return [{ id: FOR_YOU, label: 'For you', interest: null }, ...catalog.filter((i) => i.sensitivity === 'standard').slice(0, 6).map((i) => ({ id: i.id, label: i.label, interest: i }))]
 }
 
-/** The hero's post: the first with a picture that shows (a photo, or a video with its poster), else none. */
-export function heroPost(posts: Post[], broken: (postId: string) => boolean = () => false): Post | null {
-  return posts.find((p) => hasPicture(p) && !broken(p.id)) ?? null
-}
-
 /**
  * The hero's second line, only what the read truthfully says: how many creators (not followed yet) posted in it lately.
  * The read gives at most TOPIC_POSTS_LIMIT posts with each creator's first post first, so a full answer means "or more".

@@ -199,11 +199,6 @@ export function useFoldOn(): boolean {
   return useContext(FoldContext) !== null
 }
 
-const NONE: ReadonlySet<string> = new Set()
-/** The ids folded away on Home right now (empty off Home). */
-export function useIsFoldedSet(): ReadonlySet<string> {
-  return useContext(FoldContext)?.foldedIds ?? NONE
-}
 
 /** Around a reaction post that shares its card with others to the same video: which one shows, and the way to the rest. */
 export type ReactionGroup = { count: number; at: number; go: (to: number) => void; names: readonly string[] }
