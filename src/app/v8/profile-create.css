@@ -764,6 +764,16 @@
 :root[data-design-v3] .v8c-row[aria-expanded='true'] .v8c-row-chev {
   transform: rotate(90deg);
 }
+/* Post was tapped with no topic. */
+:root[data-design-v3] .v8c-ask {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffc233;
+  color: #101a36;
+  font: 650 15px/21px var(--v8-font-body);
+  outline: none;
+}
 :root[data-design-v3] .v8c-row {
   display: flex;
   width: 100%;
