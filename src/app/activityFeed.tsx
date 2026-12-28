@@ -13,6 +13,7 @@ import { commentPath, useConversationsOn } from './conversations'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { useBack } from './navigation'
 import './activityFeed.css'
+import { V8ActivityHead, V8ActivityRow, useFollowingIds } from './v8/activityV8'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 
@@ -56,7 +57,7 @@ export type FeedFilter = 'all'
 /** The kinds of notification each filter keeps (All only; Conversations, shown after All, is not a kind). */
 export const FILTERS: Array<{ key: FeedFilter; label: string; kinds: ActivityKind[] | null }> = [{ key: 'all', label: 'All', kinds: null }]
 /** What the page shows: a kind filter, or the conversations the member follows. */
-export type ViewFilter = FeedFilter | 'conversations' | 'posts'
+export type ViewFilter = FeedFilter | 'conversations' | 'mine'
 
 /** One row of the feed: one item, or similar items collapsed together (newest first). */
 export type FeedRow = { id: string; kind: FeedKind; items: FeedItem[]; actors: MemberSummary[]; unread: boolean }
@@ -89,6 +90,20 @@ export function groupRows(items: FeedItem[]): FeedRow[] {
     if (g) byKey.set(g, row)
   }
   return rows
+}
+
+/**
+ * design_v3: the notifications and the new posts as one list, newest first. Each is read in its own pages, so the list
+ * stops where the first of them does: nothing shown now could be slipped above by a later page. `older`: which to read
+ * next.
+ */
+export function mergeFeeds(items: FeedItem[], itemsMore: boolean, posts: FeedItem[], postsMore: boolean): { shown: FeedItem[]; older: { items: boolean; posts: boolean } } {
+  const end = (list: FeedItem[], more: boolean) => (more && list.length > 0 ? Date.parse(list[list.length - 1].at) : Number.NEGATIVE_INFINITY)
+  const a = end(items, itemsMore)
+  const b = end(posts, postsMore)
+  const cut = Math.max(a, b)
+  const shown = posts.length === 0 ? items : [...items, ...posts].filter((x) => Date.parse(x.at) >= cut).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
+  return { shown, older: { items: a !== Number.NEGATIVE_INFINITY && a === cut, posts: b !== Number.NEGATIVE_INFINITY && b === cut } }
 }
 
 /** Today (since local midnight), Yesterday, then Earlier, keeping the server's order; an empty group is left out. */
@@ -128,9 +143,9 @@ export function rowPath(row: FeedRow): string | null {
 const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
 
 /** The filter in the address (?filter=), so Back and old links (/app/messages) land on the same view; unknown is All. */
-export function filterFrom(value: string | null, conversations: boolean, posts = false): ViewFilter {
+export function filterFrom(value: string | null, conversations: boolean, mine = false): ViewFilter {
   if (value === 'conversations') return conversations ? 'conversations' : 'all'
-  if (value === 'posts') return posts ? 'posts' : 'all'
+  if (value === 'mine') return mine ? 'mine' : 'all'
   return FILTERS.some((f) => f.key === value) ? (value as FeedFilter) : 'all'
 }
 
@@ -164,21 +179,20 @@ export const conversationsUnread = (list: MyConversation[] | null | undefined) =
  * counts, each opening the post and its replies. Without design_v2 the page is drawn as before (a select), with the
  * same Conversations view among its options.
  */
-export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false }: { legacy: ReactNode; onOpened: () => void | Promise<void>; mineLink: string; reactionMark?: boolean }) {
+export function ActivityFeed({ legacy, onOpened, mineLink, mine, reactionMark = false }: { legacy: ReactNode; onOpened: () => void | Promise<void>; mineLink: string; /** design_v3: the member's own history, as the third tab. */ mine?: ReactNode; reactionMark?: boolean }) {
   const api = useAppApi()
   const id = useId()
   const signature = useDesignV2On()
   const conversationsOn = useConversationsOn()
   const back = useBack('/app')
   const [params, setParams] = useSearchParams()
-  // v8 redesign (design_v3): a "New posts" view (originals by people the member follows or has in their Clique), read
-  // from app_activity_new_posts; left out entirely while the read answers null (not on this database, or switched off).
+  // design_v3: new posts by people the member follows or has in their Clique (app_activity_new_posts) are listed among
+  // the notifications; left out entirely while the read answers null (not on this database, or switched off).
   const v3 = useDesignV3On()
   const [posts, setPosts] = useState<NewPostActivityItem[] | null | undefined>(undefined)
   const [postsMore, setPostsMore] = useState(false)
-  const [postsError, setPostsError] = useState<unknown>(null)
   const postsOn = v3 && Array.isArray(posts)
-  const filter = filterFrom(params.get('filter'), conversationsOn, postsOn || (v3 && posts === undefined && params.get('filter') === 'posts'))
+  const filter = filterFrom(params.get('filter'), conversationsOn, v3 && mine !== undefined)
   const setFilter = (f: ViewFilter) =>
     setParams(
       (prev) => {
@@ -228,12 +242,9 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
         if (!page) return setPosts((prev) => (before ? prev : null))
         setPosts((prev) => (before && prev ? [...prev, ...page.items.filter((x) => !prev.some((p) => p.key === x.key))] : page.items))
         setPostsMore(page.items.length === PAGE)
-        setPostsError(null)
-      } catch (e) {
-        // The view is offered only once the read has answered: a failed first read leaves it out (as null does); a
-        // failed "more" keeps what was read and says so in the view.
-        if (!before) return setPosts(null)
-        setPostsError(e)
+      } catch {
+        // Left out until the read has answered; a failed "more" keeps what was read.
+        if (!before) setPosts(null)
       }
     },
     [api],
@@ -254,6 +265,8 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
       live = false
     }
   }, [api, conversationsOn])
+
+  const [following, setFollowed] = useFollowingIds(v3 && !!items?.some((x) => x.kind === 'follow'))
 
   const setRead = (keys: Set<string> | null) => {
     setItems((prev) => prev && prev.map((x) => (x.unread && (keys === null || keys.has(x.key)) ? { ...x, unread: false } : x)))
@@ -285,10 +298,9 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   if (items === null) return <>{legacy}</>
   const choices: Array<{ key: ViewFilter; label: string }> = [
     FILTERS[0],
-    ...(postsOn ? [{ key: 'posts' as const, label: 'New posts' }] : []),
     ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : []),
   ]
-  const shown: FeedItem[] = filter === 'posts' ? (posts ?? []) : (items ?? [])
+  const { shown, older } = mergeFeeds(items ?? [], more, postsOn ? posts : [], postsOn && postsMore)
   const anyUnread = (!!items && items.some((x) => x.unread)) || (postsOn && posts.some((x) => x.unread))
   const days = feedDays(shown)
   const convUnread = conversationsUnread(convs)
@@ -315,15 +327,6 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
         <ConversationList list={convs} error={convError} signature={signature} />
       ) : (
         <>
-          {filter === 'posts' ? (
-            <>
-              {postsError !== null && <Message tone="error">{messageFor(postsError)}</Message>}
-              {shown.length === 0 && postsError === null && (
-                <EmptyState icon={<Bell className="h-7 w-7" />} title="No new posts" body="When someone you follow posts, you'll see it here." />
-              )}
-            </>
-          ) : (
-            <>
           {error !== null && <Message tone="error">{messageFor(error)}</Message>}
           {items === undefined && <Spinner label="Loading notifications…" />}
           {items && shown.length === 0 && error === null && (
@@ -332,8 +335,6 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
               title="Nothing new yet"
               body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." 
             />
-          )}
-            </>
           )}
           {days.map((d) => (
             <section key={d.key} aria-labelledby={`${id}-${d.key}`} data-testid={`activity-day-${d.key}`}>
@@ -357,12 +358,7 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
               )}
             </section>
           ))}
-          {filter === 'posts' && postsMore && posts && posts.length > 0 && (
-            <button type="button" onClick={() => void loadPosts(posts[posts.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-posts-more">
-              Show earlier
-            </button>
-          )}
-          {filter !== 'posts' && items && more && (
+          {items && more && (
             <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-load-more">
               {busy ? 'Loading…' : 'Show earlier'}
             </button>
@@ -376,6 +372,74 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
       </p>
     </div>
   )
+
+  if (v3) {
+    const loadOlder = () => {
+      if (older.items && items) void load(items[items.length - 1].at)
+      if (older.posts && posts) void loadPosts(posts[posts.length - 1].at)
+    }
+    const tabs: Array<{ key: ViewFilter; label: string }> = [{ key: 'all', label: 'Notifications' }, ...choices.slice(1), ...(mine !== undefined ? [{ key: 'mine' as const, label: 'My Activity' }] : [])]
+    return (
+      <div className="v8a" data-testid="activity-feed" data-filter={filter} data-look="v8">
+        <V8ActivityHead
+          action={
+            anyUnread &&
+            filter === 'all' && (
+              <button type="button" onClick={() => void markAll()} className="v8a-mark" data-testid="activity-mark-all">
+                Mark all as read
+              </button>
+            )
+          }
+        />
+        <div role="group" aria-label="Show" className="v8-seg v8a-tabs" data-testid="activity-filter">
+          {tabs.map((f) => (
+            <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} data-testid={`activity-filter-${f.key}`}>
+              {f.label}
+              {f.key === 'conversations' && convUnread > 0 && (
+                <>
+                  <span aria-hidden="true" className="v8a-count" data-testid="activity-conversations-count">
+                    {countLabel(convUnread)}
+                  </span>
+                  <span className="sr-only">, {countLabel(convUnread)} unread</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+        {filter === 'mine' ? (
+          mine
+        ) : filter === 'conversations' ? (
+          <ConversationList list={convs} error={convError} signature />
+        ) : (
+          <div className="space-y-6">
+            {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+            {items === undefined && <Spinner label="Loading notifications…" />}
+            {items && shown.length === 0 && error === null && (
+              <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." />
+            )}
+            {items &&
+              days.map((d) => (
+                <section key={d.key} aria-labelledby={`${id}-${d.key}`} data-testid={`activity-day-${d.key}`}>
+                  <h2 id={`${id}-${d.key}`} className="v8a-day">
+                    {d.label}
+                  </h2>
+                  <ul className="v8a-list" aria-label={`Notifications, ${d.label.toLowerCase()}`}>
+                    {d.rows.map((r) => (
+                      <V8ActivityRow key={r.id} row={r} onOpen={() => open(r)} following={following} onFollowed={setFollowed} />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            {items && (older.items || older.posts) && (
+              <button type="button" disabled={busy} onClick={loadOlder} className={buttonClass('secondary', 'sm')} data-testid="activity-load-more">
+                {busy ? 'Loading…' : 'Show earlier'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   if (!signature)
     return (

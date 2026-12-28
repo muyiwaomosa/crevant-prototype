@@ -9,9 +9,10 @@ import { useAppApi } from './AppApiContext'
 import { useConnection, useBackgroundRefresh } from './connection'
 import { MemberAvatarLink, MemberLink, When, profilePath } from './components'
 import { PhotoOnlyLabel, commentText } from './commentPhotos'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import { commentPath, useConversationsOn } from './conversations'
-import { ActivityFeed } from './activityFeed'
+import { ActivityFeed, type FeedRow } from './activityFeed'
+import { V8ActivityHead, V8ActivityRow, useFollowingIds } from './v8/activityV8'
 import { useFeaturesState } from './onboarding'
 import { useBack } from './navigation'
 import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
@@ -170,18 +171,19 @@ export function ActivityPage({ fallback }: { fallback: ReactNode }) {
   // Read here, once the switches are known, so every row draws with the right mark from the start.
   const reactionMark = features?.reactionIdentity === true
   const [params] = useSearchParams()
+  const v3 = useDesignV3On()
   const api = useAppApi()
   if (!known) return <Spinner label="Loading…" />
   if (!on) return <>{fallback}</>
   const initial: Tab = params.get('filter') === 'conversations' ? 'conversations' : 'notifications'
   if (!feed) return <ActivityTabs initial={initial} />
-  if (params.get('view') === 'mine') return <YourActivityPage />
+  if (params.get('view') === 'mine') return v3 ? <Navigate to="/app/activity?filter=mine" replace /> : <YourActivityPage />
   const opened = async () => {
     if (!api.markActivitySeen) return
     await api.markActivitySeen().catch(() => undefined)
     publish((s) => (s ? { ...s, fresh: 0, unreadReplies: 0 } : s))
   }
-  return <ActivityFeed legacy={<ActivityTabs initial={initial} />} onOpened={opened} mineLink="/app/activity?view=mine" reactionMark={reactionMark} />
+  return <ActivityFeed legacy={<ActivityTabs initial={initial} />} onOpened={opened} mineLink="/app/activity?view=mine" mine={v3 ? <MyActivity /> : undefined} reactionMark={reactionMark} />
 }
 
 /** SP-PRODUCT-005F: the member's own history, one quiet link from the feed. */
@@ -278,6 +280,7 @@ export function MessagesLink({ className }: { className?: (a: { isActive: boolea
 /** The three tabs of the Activity Centre (Package E), as before the feed. */
 function ActivityTabs({ initial = 'notifications' }: { initial?: Tab }) {
   const [tab, setTab] = useState<Tab>(initial)
+  const v3 = useDesignV3On()
   const id = useId()
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
   const move = (e: KeyboardEvent) => {
@@ -289,9 +292,9 @@ function ActivityTabs({ initial = 'notifications' }: { initial?: Tab }) {
     buttons.current[TABS[next].key]?.focus()
   }
   return (
-    <>
-      <PageHeader title="Activity" subtitle="What's happening around your posts and conversations, and what you've done." />
-      <div role="tablist" aria-label="Activity" className="mb-4 flex gap-1 rounded-full bg-ink-100 p-1" data-testid="activity-tabs" data-tab={tab} onKeyDown={move}>
+    <div className={v3 ? 'v8a' : 'contents'}>
+{v3 ? <V8ActivityHead /> : <PageHeader title="Activity" subtitle="What's happening around your posts and conversations, and what you've done." />}
+      <div role="tablist" aria-label="Activity" className={v3 ? 'v8-seg v8a-tabs' : 'mb-4 flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="activity-tabs" data-tab={tab} onKeyDown={move}>
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -304,7 +307,7 @@ function ActivityTabs({ initial = 'notifications' }: { initial?: Tab }) {
             tabIndex={tab === t.key ? 0 : -1}
             onClick={() => setTab(t.key)}
             data-testid={`activity-tab-${t.key}`}
-            className={clsx(
+            className={v3 ? undefined : clsx(
               'flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm font-semibold transition sm:px-3',
               tab === t.key ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800',
             )}
@@ -318,7 +321,7 @@ function ActivityTabs({ initial = 'notifications' }: { initial?: Tab }) {
         {tab === 'conversations' && <Conversations />}
         {tab === 'mine' && <MyActivity />}
       </div>
-    </>
+    </div>
   )
 }
 
@@ -342,8 +345,10 @@ function itemPath(i: ActivityItem): string | null {
 function Notifications() {
   const api = useAppApi()
   const v2 = useDesignV2On()
+  const v3 = useDesignV3On()
   const id = useId()
   const [items, setItems] = useState<ActivityItem[] | null | undefined>(undefined)
+  const [following, setFollowed] = useFollowingIds(v3 && !!items?.some((x) => x.kind === 'follow'))
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -375,7 +380,7 @@ function Notifications() {
   }, [load])
   return (
     <div className="space-y-3">
-      <RewardSummary />
+      {!v3 && <RewardSummary />}
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {items === undefined && <Spinner label="Loading notifications…" />}
       {items === null && <EmptyState icon={<Bell className="h-7 w-7" />} title="No notifications" body="Notifications aren't available yet." />}
@@ -395,9 +400,16 @@ function Notifications() {
       {items && items.length > 0 && v2 &&
         groupByDay(items).map((g) => (
           <section key={g.label} aria-labelledby={`${id}-${g.key}`} data-testid={`activity-group-${g.key}`}>
-            <h2 id={`${id}-${g.key}`} className="mb-2 px-1 text-meta font-bold uppercase tracking-[0.06em] text-sp-muted">
+            <h2 id={`${id}-${g.key}`} className={v3 ? 'v8a-day' : "mb-2 px-1 text-meta font-bold uppercase tracking-[0.06em] text-sp-muted"}>
               {g.label}
             </h2>
+            {v3 ? (
+              <ul className="v8a-list" aria-label={`Notifications, ${g.label.toLowerCase()}`}>
+                {g.items.map((i) => (
+                  <V8ActivityRow key={rowKey(i)} row={asRow(i)} following={following} onFollowed={setFollowed} />
+                ))}
+              </ul>
+            ) : (
             <Card className="divide-y divide-hairline">
               <ul aria-label={`Notifications, ${g.label.toLowerCase()}`}>
                 {g.items.map((i) => (
@@ -405,6 +417,7 @@ function Notifications() {
                 ))}
               </ul>
             </Card>
+            )}
           </section>
         ))}
       {items && more && (
@@ -417,6 +430,8 @@ function Notifications() {
 }
 
 /** Today's Connection Points from the existing points activity (the same 60 second refresh); nothing while it is not shown. No money figure. */
+/** One notification as a row of the feed (design_v3 draws both the same). */
+const asRow = (i: ActivityItem): FeedRow => ({ id: rowKey(i), kind: i.kind, items: [{ ...i, key: rowKey(i), unread: i.isNew, media: null }], actors: [i.actor], unread: i.isNew })
 const rowKey = (i: ActivityItem) => `${i.kind}-${i.actor.id}-${i.at}-${i.commentId ?? i.postId ?? ''}`
 
 /** One notification: who, what (linked to where it happened), when. With design_v2, their picture with the kind's icon on it. */

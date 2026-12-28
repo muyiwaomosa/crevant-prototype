@@ -1,17 +1,10 @@
 /*
- * v8 redesign, My Split and Community Champions (design_v3; the founder-approved v8 prototype, Dec 25, 2026).
+ * My Split and Community Champions under design_v3: the calmer look (founder approved, Dec 28, 2026).
  *
- * Only while design_v3 is on: every selector starts with :root[data-design-v3], so with the switch off nothing here
- * matches and both pages are exactly today's. Imported by designV3Split.tsx and champions.tsx. Styling only: every word,
- * figure and gate is the page's own (founder decision 1, Dec 25: today's points text word for word); the tokens are the
- * foundation's (designV8.css, --v8-*).
- *
- *   My Split: the big Archivo title; the balance as a colour card (cobalt in Light, violet into cobalt in Dark) with two
- *   soft blobs, the "Simulated" label and the "+N this week" saffron pill, a saffron ring on a white track, the
- *   milestone's own status; How you earn as loud colour rows (one colour per card, so a row and
- *   its sheet match); the Rules link; the quiet disclaimer; More as one card of rows with coloured icon tiles.
- *   Champions: the big title, the category tiles, the v8 segmented control, the top three on a podium (2nd seafoam,
- *   1st saffron, 3rd coral) and the rest as rows in one card; other members' points stay rounded ("≈ 1,230 CP").
+ * Every selector starts with :root[data-design-v3], so with the switch off nothing here matches. Styling only: every
+ * figure and gate is the page's own. My Split: one cobalt card with a ring, three tinted ways to earn, one row for
+ * everything else. Champions: chips, a tinted podium, the member's own place, then one quiet list; other members' points
+ * stay rounded.
  */
 
 /* ---------------------------------------------------------------------------
@@ -27,114 +20,21 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 1. My Split: the title.
- */
-:root[data-design-v3] .sp3-split-page .sp3-split-head {
-  gap: 8px;
-  padding: 2px 0 8px;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-head .sp3-split-h1 {
-  margin: 0;
-  font: 900 38px/0.98 var(--v8-font-display);
-  font-stretch: var(--v8-title-stretch);
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-head .sp3-split-sub {
-  font: 500 14.5px/20px var(--v8-font-body);
-  color: var(--v8-ink2);
-}
-
-/* ---------------------------------------------------------------------------
- * 2. My Split: the balance card.
+ * 1. My Split: the card. One ring (saffron on a soft white track), one figure, the balance beneath.
  */
 :root[data-design-v3] .sp3-split-page .sp3-split-hero {
-  --v8s-card: var(--v8-cobalt);
-  --v8s-blob-a: var(--v8-violet);
-  --v8s-blob-a-o: 0.55;
-  --v8s-blob-b: var(--v8-seafoam);
-  --v8s-blob-b-o: 0.28;
   position: relative;
-  isolation: isolate;
   display: grid;
-  justify-items: stretch;
+  justify-items: center;
   gap: 0;
-  padding: 20px 20px 20px;
-  border-radius: var(--v8-r-xl);
-  background: var(--v8s-card);
+  padding: 24px 20px 20px;
+  border-radius: 28px;
+  background: var(--v8-cobalt);
   color: #ffffff;
-  overflow: hidden;
-  box-shadow: var(--v8-pcsh);
+  box-shadow: none;
 }
-:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-split-hero {
-  --v8s-card: linear-gradient(150deg, var(--v8-violet), var(--v8-cobalt) 70%);
-  /* Lighter over the gradient's middle, so the status line stays AA (v8Split.test.tsx). */
-  --v8s-blob-b-o: 0.16;
-}
-:root[data-design-v3] .sp3-split-page .v8s-blob {
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(2px);
-  pointer-events: none;
-}
-:root[data-design-v3] .sp3-split-page .v8s-blob-a {
-  top: -50px;
-  right: -60px;
-  width: 180px;
-  height: 180px;
-  background: var(--v8s-blob-a);
-  opacity: var(--v8s-blob-a-o);
-}
-:root[data-design-v3] .sp3-split-page .v8s-blob-b {
-  bottom: -40px;
-  left: -50px;
-  width: 140px;
-  height: 140px;
-  background: var(--v8s-blob-b);
-  opacity: var(--v8s-blob-b-o);
-}
-/* The top line: "Simulated" as the card's label, "+N this week" on the right. */
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-chip {
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  font: 800 13px/32px var(--v8-font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-week-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--v8-saffron);
-  font: 800 13px/1 var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-  color: var(--v8-navy);
-}
-:root[data-design-v3] .sp3-split-page .v8s-pill-icon {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
-/* The ring: saffron on a white track, the balance in Archivo in its centre. */
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-ring {
-  justify-self: center;
-  margin: 10px 0 4px;
+  margin: 0;
   color: var(--v8-saffron);
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-ring svg circle:first-child {
@@ -142,22 +42,25 @@
   stroke-opacity: 0.18;
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-figure {
-  font: 900 50px/1 var(--v8-font-display);
+  font: 800 40px/1 var(--v8-font-display);
   font-stretch: var(--v8-title-stretch);
   letter-spacing: -0.02em;
-  color: #ffffff;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-hero h2.sp3-split-title {
-  margin: 6px 0 0;
-  font: 700 14px/18px var(--v8-font-body);
-  color: #ffffff;
-}
-/* The foot: the milestone's own status ("186.5 of 500 to qualify"). */
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .v8s-card-status {
-  margin: 10px 0 0;
-  font: 800 15px/20px var(--v8-font-body);
   font-variant-numeric: tabular-nums;
   color: #ffffff;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-of {
+  margin-top: 8px;
+  font: 500 14px/18px var(--v8-font-body);
+  color: #ffffff;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .v8s-card-status {
+  margin: 16px 0 0;
+  font: 500 15px/20px var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .v8s-card-status b {
+  font-weight: 800;
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-week-note {
   margin: 8px 0 0;
@@ -166,126 +69,90 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 3. My Split: How you earn. One loud colour per card (Light: the palette; Dark: the full-colour fields), the row's
- *    icon and chevron on the colour's own pill. The sheet a row opens takes the same colour for its figure.
+ * 2. My Split: Ways to earn. Three tinted tiles (icon, figure, a few words); the others are rows in History and rules.
+ *    The sheet a tile opens takes the same tint for its figure. Colours: v8/person.ts (--pc, --pt, --pi).
  */
 :root[data-design-v3] .sp3-split-page .sp3-earn {
-  --v8s-f: var(--v8-surf);
-  --v8s-t: var(--v8-ink);
-  --v8s-pill: var(--v8-btn);
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn {
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 12px;
   scroll-margin-top: 88px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-title,
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-title {
-  font: 800 22px/28px var(--v8-font-body);
-  letter-spacing: -0.025em;
+:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-title {
+  padding: 0 4px;
+  font: 700 18px/24px var(--v8-font-body);
+  letter-spacing: -0.015em;
   color: var(--v8-ink);
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-rules {
-  font: 700 15px/1 var(--v8-font-body);
-  color: var(--v8-link);
+:root[data-design-v3] .sp3-split-page .sp3-earn-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-rules:focus-visible {
-  outline-color: var(--v8-focus);
+:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='tiles'] {
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-list {
-  gap: 10px;
+:root[data-design-v3] .sp3-split-page .sp3-earn-list > li {
+  display: grid;
 }
-:root[data-design-v3] [data-card='connect'] {
-  --v8s-f: var(--v8-block-2);
-  --v8s-t: var(--v8-block-2-text);
-  --v8s-pill: var(--v8-block-2-pill);
-}
-:root[data-design-v3] [data-card='engage'] {
-  --v8s-f: var(--v8-block-4);
-  --v8s-t: var(--v8-block-4-text);
-  --v8s-pill: var(--v8-block-4-pill);
-}
-:root[data-design-v3] [data-card='stay'] {
-  --v8s-f: var(--v8-block-3);
-  --v8s-t: var(--v8-block-3-text);
-  --v8s-pill: var(--v8-block-3-pill);
-}
-:root[data-design-v3] [data-card='create'] {
-  --v8s-f: var(--v8-block-5);
-  --v8s-t: var(--v8-block-5-text);
-  --v8s-pill: var(--v8-block-5-pill);
-}
-:root[data-design-v3] [data-card='invite'] {
-  --v8s-f: var(--v8-block-1);
-  --v8s-t: var(--v8-block-1-text);
-  --v8s-pill: var(--v8-block-1-pill);
-}
-:root[data-design-v3][data-theme='dark'] [data-card] {
-  --v8s-t: #ffffff;
-  --v8s-pill: rgb(0 0 0 / 0.22);
-}
-:root[data-design-v3][data-theme='dark'] [data-card='connect'] {
-  --v8s-f: var(--v8-dark-field-2);
-}
-:root[data-design-v3][data-theme='dark'] [data-card='engage'] {
-  --v8s-f: var(--v8-dark-field-3);
-}
-:root[data-design-v3][data-theme='dark'] [data-card='stay'] {
-  --v8s-f: var(--v8-dark-field-1);
-}
-:root[data-design-v3][data-theme='dark'] [data-card='create'] {
-  --v8s-f: var(--v8-dark-field-4);
-}
-:root[data-design-v3][data-theme='dark'] [data-card='invite'] {
-  --v8s-f: var(--v8-dark-field-5);
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row {
-  gap: 14px;
-  min-height: 72px;
-  padding: 14px 14px 14px 16px;
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 132px;
+  padding: 16px 12px 14px 14px;
   border: 0;
   border-radius: 24px;
-  background: var(--v8s-f);
-  color: var(--v8s-t);
+  background: var(--pt);
+  color: var(--v8-navy);
+  text-align: left;
+  box-shadow: none;
   transition: transform var(--v8-dur-s) var(--v8-spring);
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row:active {
-  transform: scale(0.965);
+:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-earn-list .sp3-earn-row {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row:focus-visible {
+:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='rows'] .sp3-earn-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 18px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='rows'] .sp3-earn-figure {
+  order: 3;
+  margin-left: auto;
+  font-size: 15px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row:active {
+  transform: scale(0.97);
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-tile {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--v8s-pill);
+:root[data-design-v3] .sp3-split-page .sp3-earn-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--pi);
+}
+:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-earn-icon {
+  color: #ffffff;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-figure {
+  font: 800 24px/1.1 var(--v8-font-display);
+  font-stretch: var(--v8-title-stretch);
+  letter-spacing: -0.01em;
   color: inherit;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row-title {
-  font: 800 15.5px/20px var(--v8-font-body);
-  color: inherit;
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-value {
-  font-weight: 700;
-  color: inherit;
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-line {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  font: 500 13px/18px var(--v8-font-body);
-  color: inherit;
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-chevron {
-  width: 36px;
-  height: 36px;
-  padding: 8px;
-  border-radius: 12px;
-  background: var(--v8s-pill);
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row-title {
+  font: 600 14px/18px var(--v8-font-body);
   color: inherit;
 }
 /* Paused: one saffron-tinted card in place of the rows (the page's own words). */
@@ -303,7 +170,7 @@
 }
 /* The disclaimer: the page's own two lines, quiet. */
 :root[data-design-v3] .sp3-split-page .sp3-split-disclaimer {
-  margin: 2px 4px 0;
+  margin: 2px 4px 4px;
   font: 500 12.5px/18px var(--v8-font-body);
   color: var(--v8-ink2);
 }
@@ -328,10 +195,10 @@
 :root[data-design-v3] [data-testid='v3-split-earn-sheet'] .sp3-earn-sheet-value {
   padding: 10px 16px;
   border-radius: 18px;
-  background: var(--v8s-f, var(--v8-surf));
+  background: var(--pt);
   font: 900 24px/1 var(--v8-font-display);
   font-stretch: var(--v8-title-stretch);
-  color: var(--v8s-t, var(--v8-ink));
+  color: var(--v8-navy);
 }
 :root[data-design-v3] [data-testid='v3-split-earn-sheet'] .sp3-earn-sheet-detail {
   font: 500 16px/24px var(--v8-font-body);
@@ -354,87 +221,92 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 4. My Split: More. One card, a row per section with a coloured icon tile (by the row's key); an open row shows the
- *    section's own content beneath it.
+ * 3. My Split: History and rules. One quiet row; open, a plain list of the page's own sections.
  */
 :root[data-design-v3] .sp3-split-page .sp3-more {
-  margin-top: 22px;
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-title {
-  padding: 0 4px;
-  font: 800 13px/18px var(--v8-font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--v8-ink2);
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-list {
-  border: 0;
+  display: block;
+  margin-top: 4px;
   border-radius: 24px;
-  background: var(--v8-card);
-  box-shadow: var(--v8-cardline);
+  background: var(--v8-surf);
 }
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-item + .sp3-more-item {
-  border-top-color: var(--v8-line);
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 16px;
+  border-radius: 24px;
+  text-align: left;
 }
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row {
-  gap: 14px;
-  min-height: 60px;
-  padding: 10px 16px;
+:root[data-design-v3] .sp3-split-page .sp3-more :is(.sp3-more-head, .sp3-more-row):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: -2px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row:focus-visible {
-  outline-color: var(--v8-focus);
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row-title {
-  font: 700 15.5px/20px var(--v8-font-body);
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-status {
-  font: 500 13px/18px var(--v8-font-body);
-  color: var(--v8-ink2);
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-chevron {
-  width: 18px;
-  height: 18px;
-  color: var(--v8-ink2);
-}
-:root[data-design-v3] .sp3-split-page .v8s-tile {
-  --v8s-tile: var(--v8-seafoam);
-  --v8s-tilet: var(--v8-navy);
+:root[data-design-v3] .sp3-split-page .sp3-more .v8s-tile {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--v8s-tile);
-  color: var(--v8s-tilet);
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--pt);
+  color: var(--pi);
 }
-:root[data-design-v3] .sp3-split-page [data-key='connection'] .v8s-tile,
-:root[data-design-v3] .sp3-split-page [data-key='achievements'] .v8s-tile,
-:root[data-design-v3] .sp3-split-page [data-key='referrals'] .v8s-tile {
-  --v8s-tile: var(--v8-saffron);
+:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-more .v8s-tile {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
 }
-:root[data-design-v3] .sp3-split-page [data-key='week'] .v8s-tile {
-  --v8s-tile: var(--v8-apricot);
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
-:root[data-design-v3] .sp3-split-page [data-key='connections'] .v8s-tile,
-:root[data-design-v3] .sp3-split-page [data-key='creators'] .v8s-tile {
-  --v8s-tile: var(--v8-coral);
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row-title {
+  font: 600 15.5px/20px var(--v8-font-body);
+  color: var(--v8-ink);
 }
-:root[data-design-v3] .sp3-split-page [data-key='levels'] .v8s-tile,
-:root[data-design-v3] .sp3-split-page [data-key='activity'] .v8s-tile {
-  --v8s-tile: var(--v8-violet);
-  --v8s-tilet: #ffffff;
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-status {
+  font: 400 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
 }
-:root[data-design-v3] .sp3-split-page [data-key='alongside'] .v8s-tile {
-  --v8s-tile: var(--v8-cobalt);
-  --v8s-tilet: #ffffff;
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--v8-ink3);
 }
-:root[data-design-v3][data-theme='dark'] .sp3-split-page [data-key='alongside'] .v8s-tile {
-  --v8s-tile: #2373d9;
+:root[data-design-v3] .sp3-split-page .sp3-more [aria-expanded='true'] > .sp3-more-chevron {
+  transform: rotate(90deg);
+}
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-body:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-list {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-item + .sp3-more-item {
+  border-top: 1px solid var(--v8-line);
+}
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row {
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 4px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row > .sp3-more-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--v8-ink2);
 }
 :root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-panel {
-  padding: 2px 14px 16px;
+  padding: 2px 0 14px;
 }
 /* How points work: the rules as the prototype's Rules card (coral dots), the page's own lines. */
 :root[data-design-v3] .sp3-split-page :is([data-testid='split-live-rules'], [data-testid='split-revised-rules']) {
@@ -462,10 +334,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row {
+  :root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row {
     transition: none;
   }
-  :root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-row:active {
+  :root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row:active {
     transform: none;
   }
 }
@@ -501,162 +373,166 @@
   font: 500 14.5px/20px var(--v8-font-body);
   color: var(--v8-ink2);
 }
-/* Overall, Top Creators, Top Supporters: tiles; the chosen one in its colour. */
-:root[data-design-v3] .v8-champs .v8c-cats {
+/* The periods: one row of chips that scrolls off the edge; the chosen one navy. */
+:root[data-design-v3] .v8-champs .v8c-periods {
+  display: flex;
   gap: 8px;
+  margin: 0 -12px;
+  padding: 2px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-:root[data-design-v3] .v8-champs .v8c-cats > button {
-  min-height: 56px;
-  border: 0;
+:root[data-design-v3] .v8-champs .v8c-periods::-webkit-scrollbar {
+  display: none;
+}
+:root[data-design-v3] .v8-champs .v8c-periods > button {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
   border-radius: 18px;
   background: var(--v8-surf);
-  font: 700 13px/16px var(--v8-font-body);
+  font: 600 14px/1 var(--v8-font-body);
+  white-space: nowrap;
   color: var(--v8-ink);
-  box-shadow: none;
 }
-:root[data-design-v3] .v8-champs .v8c-cats > button svg {
-  color: inherit;
+:root[data-design-v3] .v8-champs .v8c-periods > button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
-:root[data-design-v3] .v8-champs .v8c-cats > button[aria-selected='true'] {
-  background: var(--v8-cobalt);
+:root[data-design-v3] .v8-champs .v8c-periods > button[aria-selected='true'] {
+  background: var(--v8-navy);
   color: #ffffff;
 }
-:root[data-design-v3] .v8-champs .v8c-cats > button[aria-selected='true'][data-category='creators'] {
-  background: var(--v8-coral);
-  color: var(--v8-navy);
-}
-:root[data-design-v3] .v8-champs .v8c-cats > button[aria-selected='true'][data-category='supporters'] {
-  background: var(--v8-saffron);
-  color: var(--v8-navy);
-}
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-cats > button[aria-selected='true'][data-category='overall'] {
+:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-periods > button[aria-selected='true'] {
   background: #ffffff;
   color: var(--v8-navy);
 }
-:root[data-design-v3] .v8-champs .v8c-cats > button:focus-visible {
+:root[data-design-v3] .v8-champs :is(.v8c-periods, .v8c-cats) > button:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
-/* The member's own place: a colour card. */
+/* Overall, Top Creators, Top Supporters: plain words, the chosen one underlined in cobalt. */
+:root[data-design-v3] .v8-champs .v8c-cats {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+:root[data-design-v3] .v8-champs .v8c-cats > button {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: 600 13.5px/1 var(--v8-font-body);
+  color: var(--v8-ink2);
+  box-shadow: none;
+}
+:root[data-design-v3] .v8-champs .v8c-cats > button svg {
+  display: none;
+}
+:root[data-design-v3] .v8-champs .v8c-cats > button[aria-selected='true'] {
+  color: var(--v8-link);
+}
+/* The member's own place. */
 :root[data-design-v3] .v8-champs .v8c-me {
+  min-height: 62px;
+  padding: 10px 16px;
   border-radius: 24px;
-  background: var(--v8-seafoam) !important;
+  background: #e4ebfc !important;
   color: var(--v8-navy);
 }
-:root[data-design-v3] .v8-champs .v8c-me :is(.text-ink-700, .text-muted, .text-ink-500, .text-success) {
-  color: var(--v8-navy);
+:root[data-design-v3] .v8-champs .v8c-me .text-ink-700 {
+  font: 400 13px/18px var(--v8-font-body);
+  color: #4a5270;
+}
+:root[data-design-v3] .v8-champs .v8c-me .text-success {
+  color: #1f6b5d;
 }
 :root[data-design-v3] .v8-champs .v8c-me > span:first-child {
-  font: 900 24px/1 var(--v8-font-display);
+  font: 800 22px/1 var(--v8-font-display);
   font-stretch: var(--v8-title-stretch);
+  color: var(--v8-cobalt);
 }
 :root[data-design-v3][data-theme='dark'] .v8-champs .v8c-me {
-  background: var(--v8-violet) !important;
+  background: color-mix(in srgb, #5b8bff 26%, var(--v8-card)) !important;
   color: #ffffff;
 }
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-me :is(.text-ink-700, .text-muted, .text-ink-500, .text-success) {
+:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-me :is(span:first-child, .text-ink-700, .text-muted, .text-ink-500, .text-success) {
   color: #ffffff;
 }
 :root[data-design-v3] .v8-champs .v8c-rising {
-  border-radius: 20px;
-  background: #fff3d1;
-  color: var(--v8-navy);
+  padding: 0 4px;
+  background: none;
+  font: 400 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8-champs .v8c-rising svg {
-  color: #8a5a00;
-}
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-rising {
-  background: rgb(255 194 51 / 0.16);
-  color: #ffffff;
-}
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-rising svg {
-  color: var(--v8-saffron);
+  display: none;
 }
 
-/* The list: the first three on the podium (one grid row: 2nd, 1st, 3rd), the rest as rows in one card beneath. */
-:root[data-design-v3] .v8-champs .v8c-list {
+/* The board: the first three on the podium (2nd, 1st, 3rd), the member's own place, then the rest in one quiet card. */
+:root[data-design-v3] .v8-champs .v8c-board {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 8px;
+}
+:root[data-design-v3] .v8-champs .v8c-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
-  column-gap: 8px;
+  gap: 8px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
-:root[data-design-v3] .v8-champs .v8c-row {
-  --v8c-pc: var(--v8-seafoam);
-  grid-column: 1 / -1;
-  gap: 14px;
-  min-height: 62px;
-  padding: 10px 16px;
-  border: 0;
-  border-top: 1px solid var(--v8-line);
-  background: var(--v8-card);
-  box-shadow:
-    inset 1px 0 0 var(--v8-line),
-    inset -1px 0 0 var(--v8-line);
-}
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-row {
-  box-shadow: none;
-}
-:root[data-design-v3] .v8-champs .v8c-row:not(.v8c-pod):nth-child(4) {
-  margin-top: 18px;
-  border-top: 0;
-  border-radius: 24px 24px 0 0;
-  box-shadow:
-    inset 1px 0 0 var(--v8-line),
-    inset -1px 0 0 var(--v8-line),
-    inset 0 1px 0 var(--v8-line);
-}
-:root[data-design-v3] .v8-champs .v8c-row:not(.v8c-pod):last-child {
-  border-radius: 0 0 24px 24px;
-  box-shadow:
-    inset 1px 0 0 var(--v8-line),
-    inset -1px 0 0 var(--v8-line),
-    inset 0 -1px 0 var(--v8-line);
-}
-:root[data-design-v3] .v8-champs .v8c-row:not(.v8c-pod):nth-child(4):last-child {
+:root[data-design-v3] .v8-champs .v8c-list {
+  display: block;
+  margin: 0;
+  padding: 6px 0;
   border-radius: 24px;
-  box-shadow: var(--v8-cardline);
+  background: var(--v8-surf);
+  list-style: none;
 }
-:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-row:not(.v8c-pod) {
-  box-shadow: none;
+:root[data-design-v3] .v8-champs .v8c-row {
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border: 0;
 }
 :root[data-design-v3] .v8-champs .v8c-rank {
-  width: 26px;
   flex: none;
+  width: 22px;
   text-align: center;
-  font: 900 20px/1 var(--v8-font-display);
+  font: 800 16px/1 var(--v8-font-display);
   font-stretch: var(--v8-title-stretch);
   color: var(--v8-ink);
 }
 :root[data-design-v3] .v8-champs .v8c-av {
   width: 42px;
   height: 42px;
-  background: var(--v8-seafoam);
-  font: 800 14px/1 var(--v8-font-body);
-  color: var(--v8-navy);
+  background: var(--pt);
+  font: 700 14px/1 var(--v8-font-body);
+  color: var(--pi);
 }
-:root[data-design-v3] .v8-champs .v8c-row:nth-child(4n + 1) .v8c-av {
-  background: var(--v8-saffron);
-}
-:root[data-design-v3] .v8-champs .v8c-row:nth-child(4n + 2) .v8c-av {
-  background: var(--v8-coral);
-}
-:root[data-design-v3] .v8-champs .v8c-row:nth-child(4n + 3) .v8c-av {
-  background: var(--v8-violet);
+:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-av {
+  background: color-mix(in srgb, var(--pc) 40%, var(--v8-card));
   color: #ffffff;
+}
+:root[data-design-v3] .v8-champs .v8c-name {
+  display: grid;
 }
 :root[data-design-v3] .v8-champs .v8c-name,
 :root[data-design-v3] .v8-champs .v8c-name > span:first-child {
-  font: 700 15.5px/20px var(--v8-font-body);
+  font: 600 15px/20px var(--v8-font-body);
   color: var(--v8-ink);
 }
 :root[data-design-v3] .v8-champs .v8c-interest {
-  font: 500 13px/18px var(--v8-font-body);
+  font: 400 13px/18px var(--v8-font-body);
   color: var(--v8-ink2);
 }
-/* A member's public profile photo, filling the circle (the podium keeps its colour ring). */
+/* A member's public profile photo, filling the circle. */
 :root[data-design-v3] .v8-champs .v8c-av.v8c-av-photo {
   overflow: hidden;
   background: var(--v8-surf);
@@ -669,38 +545,29 @@
   object-fit: cover;
 }
 :root[data-design-v3] .v8-champs .v8c-pts {
-  font: 700 14px/1 var(--v8-font-body);
-  color: var(--v8-ink2);
+  font: 600 14px/1 var(--v8-font-body);
+  color: var(--v8-link);
 }
-
-/* A podium place: the picture in its colour ring, the name and rounded points, then the pedestal with the place. */
+/* A podium place: the picture in the person's ring, the name and rounded points, then a tinted block with the place. */
 :root[data-design-v3] .v8-champs .v8c-pod {
   grid-row: 1;
-  display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 0;
   min-width: 0;
   min-height: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
   text-align: center;
 }
 :root[data-design-v3] .v8-champs .v8c-pod[data-place='1'] {
-  --v8c-pc: var(--v8-saffron);
   grid-column: 2;
 }
 :root[data-design-v3] .v8-champs .v8c-pod[data-place='2'] {
-  --v8c-pc: var(--v8-seafoam);
   grid-column: 1;
 }
 :root[data-design-v3] .v8-champs .v8c-pod[data-place='3'] {
-  --v8c-pc: var(--v8-coral);
   grid-column: 3;
 }
-/* The place is said by the row's number (kept for screen readers) and shown on the pedestal. */
+/* The place is said by the row's number (kept for screen readers) and shown on the block. */
 :root[data-design-v3] .v8-champs .v8c-pod .v8c-rank {
   position: absolute;
   width: 1px;
@@ -709,57 +576,63 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-:root[data-design-v3] .v8-champs .v8c-pod.v8c-row .v8c-av {
-  width: 68px;
-  height: 68px;
-  margin-bottom: 10px;
-  background: var(--v8-surf);
-  font: 900 22px/1 var(--v8-font-display);
-  font-stretch: var(--v8-title-stretch);
-  color: var(--v8-ink);
+:root[data-design-v3] .v8-champs .v8c-pod .v8c-av {
+  width: 62px;
+  height: 62px;
+  margin: 6px 6px 14px;
+  font-size: 20px;
   box-shadow:
-    0 0 0 4px var(--v8-bg),
-    0 0 0 7px var(--v8c-pc);
+    0 0 0 3px var(--v8-bg),
+    0 0 0 6px var(--pc);
 }
-:root[data-design-v3] .v8-champs .v8c-pod.v8c-row[data-place='1'] .v8c-av {
-  width: 88px;
-  height: 88px;
-  font-size: 28px;
+:root[data-design-v3] .v8-champs .v8c-pod[data-place='1'] .v8c-av {
+  width: 80px;
+  height: 80px;
+  font-size: 26px;
 }
 :root[data-design-v3] .v8-champs .v8c-pod .v8c-name {
   flex: none;
   width: 100%;
   justify-items: center;
 }
-:root[data-design-v3] .v8-champs .v8c-pod .v8c-name,
 :root[data-design-v3] .v8-champs .v8c-pod .v8c-name > span:first-child {
-  font: 800 14px/18px var(--v8-font-body);
-}
-:root[data-design-v3] .v8-champs .v8c-pod .v8c-interest {
   max-width: 100%;
-  font: 500 12px/16px var(--v8-font-body);
+  font: 600 14px/18px var(--v8-font-body);
+}
+/* Calm: a podium place shows who and how many; the interest and movement are for the rows. */
+:root[data-design-v3] .v8-champs .v8c-pod :is(.v8c-interest, [data-testid='champions-row-rising'], .v8c-name + .text-caption, .v8c-name + [data-movement]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 :root[data-design-v3] .v8-champs .v8c-pod .v8c-pts {
   margin-top: 2px;
-  font: 600 12px/16px var(--v8-font-body);
+  font: 400 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8-champs .v8c-ped {
   display: grid;
   place-items: center;
   width: 100%;
-  height: 72px;
+  height: 48px;
   margin-top: 10px;
-  border-radius: 22px 22px 8px 8px;
-  background: var(--v8c-pc);
-  font: 900 40px/1 var(--v8-font-display);
-  font-stretch: 120%;
-  color: var(--v8-navy);
+  border-radius: 20px;
+  background: var(--pt);
+  font: 800 24px/1 var(--v8-font-display);
+  font-stretch: var(--v8-title-stretch);
+  color: var(--pi);
+}
+:root[data-design-v3][data-theme='dark'] .v8-champs .v8c-ped {
+  background: color-mix(in srgb, var(--pc) 34%, var(--v8-card));
+  color: #ffffff;
 }
 :root[data-design-v3] .v8-champs .v8c-pod[data-place='1'] .v8c-ped {
-  height: 120px;
+  height: 92px;
 }
 :root[data-design-v3] .v8-champs .v8c-pod[data-place='2'] .v8c-ped {
-  height: 92px;
+  height: 66px;
 }
 
 /* The choice to appear, the empty board and How rankings work. */
@@ -845,35 +718,12 @@
   background: var(--v8-coral);
 }
 
-/* ---------------------------------------------------------------------------
- * v8.2: the Clique catch-up screen (catch-up.css) uses some of the same class names (.v8c-head, .v8c-name,
- * .v8c-list, .v8c-empty) without a scope, so once its styles are loaded they leaked into the board (the head drawn as
- * a colour card, the names in capitals beside their interest, a gap between rows). Under .v8-champs the board's own
- * look wins again.
- */
-:root[data-design-v3] .v8-champs .v8c-head {
-  position: static;
-  overflow: visible;
-  margin-top: 0;
-  padding: 0;
-  border-radius: 0;
+/* The pilot's own line under the page: words, no box. */
+:root[data-design-v3] .sp3-split-page [data-testid='split-disclosure'] {
+  padding: 0 4px;
+  border: 0;
   background: none;
-  color: inherit;
   box-shadow: none;
-}
-:root[data-design-v3] .v8-champs .v8c-name {
-  display: grid;
-  max-width: none;
-  font-variation-settings: normal;
-  text-transform: none;
-  letter-spacing: normal;
-}
-:root[data-design-v3] .v8-champs .v8c-list {
-  flex-direction: initial;
-  row-gap: 0;
-}
-:root[data-design-v3] .v8-champs .v8c-empty {
-  display: grid;
-  margin-top: 0;
-  padding: 24px 20px;
+  font: 400 12.5px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
 }
