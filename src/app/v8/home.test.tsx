@@ -3,6 +3,7 @@
 // capsule on scroll and back), the white cards (author, picture, reactor faces, one row of actions, caption) with Repost
 // and Save in More, reaction posts as a corner frame and their fold, no Trending or reactions rail (the rails are covered
 // on their own), Home's loading states, and design_v3 off exactly as before (none of it).
+import { DEFAULT_POST_LOOK, POST_LOOK_KEY, postLook } from './postLook'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -862,5 +863,58 @@ describe.each(['light', 'dark'] as const)('one post, the same colour and frame o
     expect(home.colours).toEqual([c.ring, c.tint, c.ink])
     fireEvent.click(screen.getByText(P.body))
     expect(look(await screen.findByTestId('v8-post-hero'))).toEqual(home)
+  })
+})
+
+// Two looks side by side (postLook.ts): either can be the one everyone sees, and ?posts= shows the other on one device.
+describe.each(['cover', 'mix'] as const)('the post look: %s', (look) => {
+  beforeEach(() => window.localStorage.setItem(POST_LOOK_KEY, look))
+  afterEach(() => window.localStorage.removeItem(POST_LOOK_KEY))
+
+  it(look === 'mix' ? 'who posted is above the photo, only who reacted is on it, and the caption is under it' : 'who posted, the caption and who reacted are all on the photo', async () => {
+    renderApp(makeApi())
+    await loaded()
+    await waitFor(() => expect(screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)?.dataset.variant).toBe('v8'))
+    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
+    expect(photo.closest<HTMLElement>('[data-testid="post-flat"]')!.dataset.look).toBe(look)
+    const faces = await within(photo).findByTestId('v8-reaction-faces')
+    const cover = within(photo).getByTestId('v8-cover')
+    expect(cover.contains(faces)).toBe(true)
+    expect(cover.contains(within(photo).getByTestId('v8-card-chip'))).toBe(look === 'cover')
+    expect(cover.contains(within(photo).getByTestId('post-permalink'))).toBe(look === 'cover')
+    expect(within(photo).getAllByTestId('post-permalink')).toHaveLength(1)
+    // The same row of actions, React in it, in both.
+    expect(within(photo).getByTestId('post-actions').textContent).toContain('React')
+    // A words post is its words on the cover in both.
+    const text = screen.getAllByTestId('post').find((c) => c.dataset.postId === TEXT.id)!
+    expect(within(text).getByTestId('v8-cover').contains(within(text).getByTestId('post-permalink'))).toBe(true)
+  })
+})
+
+describe('which post look shows', () => {
+  afterEach(() => {
+    window.localStorage.removeItem(POST_LOOK_KEY)
+    window.history.replaceState(null, '', '/')
+  })
+  it('the default, unless this device asked for the other; asking for the default again forgets it', () => {
+    const other = DEFAULT_POST_LOOK === 'mix' ? 'cover' : 'mix'
+    expect(postLook()).toBe(DEFAULT_POST_LOOK)
+    window.history.replaceState(null, '', `/app?posts=${other}`)
+    expect(postLook()).toBe(other)
+    window.history.replaceState(null, '', '/app')
+    expect(postLook()).toBe(other)
+    window.history.replaceState(null, '', '/app?posts=nonsense')
+    expect(postLook()).toBe(other)
+    window.history.replaceState(null, '', `/app?posts=${DEFAULT_POST_LOOK}`)
+    expect(postLook()).toBe(DEFAULT_POST_LOOK)
+    expect(window.localStorage.getItem(POST_LOOK_KEY)).toBeNull()
+  })
+  it('the mix’s styles match nothing in the other look, and white text on its shade is readable over a white photo', () => {
+    const mix = readFileSync(join(__dirname, 'mix.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, sel] of mix.matchAll(/([^{}]+)\{/g)) expect(sel).toContain("[data-look='mix']")
+    const over = (a: number) => `#${[8, 12, 26].map((c) => Math.round(c * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('')}`
+    const behind = [...mix.matchAll(/rgb\(8 12 26 \/ (0\.[67]\d*)\)/g)].map((m) => Number(m[1]))
+    expect(behind).toHaveLength(4)
+    for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
   })
 })
