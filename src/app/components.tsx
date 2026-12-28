@@ -682,7 +682,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         post={post}
         body={body}
         watch={watch}
-        tags={tags}
         like={likeButton}
         comment={commentButton}
         repost={<RepostButton post={post} />}

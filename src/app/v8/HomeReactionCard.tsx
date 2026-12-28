@@ -2,7 +2,7 @@ import { useContext, useRef, useState, type ReactNode, type Ref, type TouchEvent
 import { Link } from 'react-router-dom'
 import type { Post, PostReaction } from '../api'
 import { useMaybeMyProfile } from '../AppApiContext'
-import { MemberLink, PostItem } from '../components'
+import { MemberAvatar, MemberLink, PostItem } from '../components'
 import { TakeCommentLine } from '../conversations'
 import { originalNoun } from '../reactionChooser'
 import { ReactionPostView } from '../reactionCard'
@@ -140,12 +140,17 @@ function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, vie
                 </span>
               )}
             </Link>
-            <p className="v8f-cf-who">
+            <div className="v8f-cf-who">
+              <span aria-hidden="true" className="v8f-face">
+                <MemberAvatar member={post.author} size={38} ring="none" />
+              </span>
+              <p>
               <b>
                 <MemberLink member={post.author} />
               </b>
               <small>Reacted {when}</small>
-            </p>
+              </p>
+            </div>
             <span className="v8f-more v8f-cf-more">{menu}</span>
             <Link to={`/app/post/${original!.id}`} className="v8f-cf-to" data-testid="v8-reacting-to">
               <small>Reacting to</small>

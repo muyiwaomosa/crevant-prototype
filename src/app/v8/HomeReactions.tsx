@@ -261,9 +261,8 @@ export function facesLine(names: readonly string[], total: number): Array<{ name
 const FACES = 3
 
 /**
- * Under a post with reactions (`count`, from the cards' batched reaction read): the faces of whoever reacted, each in
- * their own colour, and "Lena and Marcus reacted", on a bar of the first one's colour with Watch at its end (founder,
- * Dec 28: a plain line was easy to miss). A face opens that person's reaction; the line opens the first, and
+ * On a post with reactions (`count`, from the cards' batched reaction read): the faces of whoever reacted and how many,
+ * "2 reactions", on the cover's foot (founder, Dec 28); who they are is in the link's name. A face opens that person's reaction; the line opens the first, and
  * from there the rest are a swipe away. The reactions are read once the row is near the screen (app_post_takes).
  *
  * The row registers itself (v8/homeFold.tsx), so reactions to this post that are also in Home's feed fold into it
@@ -306,18 +305,15 @@ export function V8ReactionFaces({ post, count }: { post: Post; count: number }) 
           {people.slice(0, FACES).map((t) => (
             <li key={t.id}>
               <Link to={`/app/post/${t.id}`} className="v8f-rx-face" style={personStyle(t.author.id)} aria-label={`${t.author.displayName}’s ${noun(t)}`} data-testid="v8-reaction-face" data-post-id={t.id}>
-                <MemberAvatar member={t.author} size={38} ring="none" />
+                <MemberAvatar member={t.author} size={34} ring="none" />
               </Link>
             </li>
           ))}
         </ul>
       )}
       <Link to={list[0] ? `/app/post/${list[0].id}` : takesPath(post.id)} className="v8f-rx-line" aria-label={`${said}. ${total === 1 ? 'See the reaction' : 'See the reactions'}`} data-testid="v8-reaction-line">
-        <span>{line.map((l, i) => (l.name ? <b key={i}>{l.name}</b> : l.text))}</span>
-        <em>
-          <V8Icon name="play" size={12} />
-          Watch
-        </em>
+        <V8Icon name="play" size={12} />
+        {total} {total === 1 ? 'reaction' : 'reactions'}
       </Link>
     </div>
   )

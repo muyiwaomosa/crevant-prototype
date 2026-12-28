@@ -1,22 +1,17 @@
 /*
- * Home's posts, the calmer look (design_v3; HomeCard.tsx, HomeReactionCard.tsx, HomeReactions.tsx V8ReactionFaces).
- * A soft blue header on every post, the same for everyone, and the page's plain ground under the picture (founder, Dec
- * 28, 2026: one standard colour instead of a variety, on the header only): --v8f-card the header and the bar of who
- * reacted, --v8f-in the gap round a face on it, --v8f-b and --v8f-bt the blue of the photo's ring, the badge, React and
- * Watch, and the text on it. A person's own colour (person.ts) stays on the faces of who reacted.
+ * Posts, "The cover" (design_v3; founder approved, Dec 28, 2026): cover.tsx, HomeCard.tsx, HomeReactionCard.tsx,
+ * HomeReactions.tsx V8ReactionFaces, otherPost.tsx. The picture is the post; who, the caption and who reacted sit on it
+ * in white, each on a shade that grows with its text: 60% or more of #080c1a wherever there is text, so white reads
+ * (4.5:1) even on a white photo. --v8f-b and --v8f-bt: React, in the standard blue, and the text on it.
  */
 :root[data-design-v3] .v8f-post {
   --v8f-g: 16px;
-  --v8f-card: #dfe8fd;
-  --v8f-in: #ffffff;
   --v8f-b: #2447a6;
   --v8f-bt: #ffffff;
   position: relative;
   color: var(--v8-ink);
 }
 :root[data-design-v3][data-theme='dark'] .v8f-post {
-  --v8f-card: #1c4680;
-  --v8f-in: #123566;
   --v8f-b: #6f9bff;
   --v8f-bt: #101a36;
 }
@@ -38,24 +33,38 @@
   padding: 12px var(--v8f-g) 0;
   color: var(--v8-ink2);
 }
-:root[data-design-v3] .v8f-head {
+:root[data-design-v3] .v8f-cover {
+  --v8f-edge: 32px;
   position: relative;
+  margin: 0 8px;
+  color: #ffffff;
+}
+/* The menu opens out of the head, over everything on the cover, so the cover itself never clips. */
+:root[data-design-v3] .v8f-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
   z-index: 4;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 11px 8px 11px 19px;
-  border-radius: 24px 24px 0 0;
-  background: var(--v8f-card);
-  color: var(--v8-ink);
+  gap: 10px;
+  padding: 10px 8px 34px 14px;
+  border-radius: var(--v8f-edge) var(--v8f-edge) 0 0;
+  background: linear-gradient(180deg, rgb(8 12 26 / 0.68), rgb(8 12 26 / 0.6) calc(100% - 40px), rgb(8 12 26 / 0.22) calc(100% - 16px), rgb(8 12 26 / 0));
+  color: #ffffff;
+  pointer-events: none;
+}
+:root[data-design-v3] .v8f-head > * {
+  pointer-events: auto;
 }
 :root[data-design-v3] .v8f-chip {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
-  min-height: 46px;
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
   border-radius: 22px;
@@ -63,48 +72,36 @@
 :root[data-design-v3] .v8f-face {
   flex: none;
   border-radius: 50%;
-  box-shadow:
-    0 0 0 2.5px var(--v8f-in),
-    0 0 0 5px var(--v8f-b);
+  box-shadow: 0 0 0 2px #ffffff;
   line-height: 0;
 }
 :root[data-design-v3] .v8f-who {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
-:root[data-design-v3] .v8f-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-:root[data-design-v3] .v8f-badge {
-  flex: none;
-  padding: 4px 9px;
-  border-radius: 10px;
-  background: var(--v8f-b);
-  color: var(--v8f-bt);
-  font: 700 12px/12px var(--v8-font-body);
-}
-:root[data-design-v3] .v8f-who :is(b, small) {
+:root[data-design-v3] .v8f-who > b {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 :root[data-design-v3] .v8f-who b,
 :root[data-design-v3] .v8f-who b a {
-  font: 800 17px/22px var(--v8-font-body);
-  letter-spacing: -0.015em;
+  font: 700 16px/22px var(--v8-font-body);
+  letter-spacing: -0.01em;
 }
 :root[data-design-v3] .v8f-who small {
-  font: 600 13.5px/18px var(--v8-font-body);
-  color: var(--v8-ink2);
+  flex: none;
+  white-space: nowrap;
+  font: 500 13.5px/18px var(--v8-font-body);
 }
 :root[data-design-v3] .v8f-who :is(a, b) {
   color: inherit;
 }
 :root[data-design-v3] .v8f-more {
   flex: none;
+  margin-left: auto;
 }
 :root[data-design-v3] .v8f-more > div {
   margin: 0;
@@ -114,10 +111,16 @@
   height: 44px;
   color: inherit;
 }
-/* The photo or video: the app's own frame, full width under the header, at the post's own shape. */
+/* White dots stay white dots: pressed or open, the button darkens. */
+:root[data-design-v3] .v8f-cover .v8f-more > div > button:is(:hover, [aria-expanded='true']) {
+  background: rgb(8 12 26 / 0.45);
+  color: #ffffff;
+}
+/* The photo or video: the app's own frame, the cover's full width, at the post's own shape. */
 :root[data-design-v3] .v8f-media {
   position: relative;
   overflow: hidden;
+  border-radius: var(--v8f-edge);
   background: var(--color-surface-media);
 }
 :root[data-design-v3] .v8f-media > div {
@@ -132,69 +135,111 @@
 :root[data-design-v3] .v8f-media [data-testid='photo-expand-hint'] {
   display: none;
 }
-:root[data-design-v3] .v8f-time {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 3;
-  padding: 5px 10px;
-  border-radius: 14px;
-  background: var(--v8-on-media-strong);
-  color: #ffffff;
-  font: 600 13px/16px var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-/* A post of words alone: on a soft tint under the header, or the colour they chose. */
-:root[data-design-v3] .v8f-words {
+/* A landscape one, whole, in a tall cover. */
+:root[data-design-v3] .v8f-cover[data-fit='stage'] {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   justify-content: center;
-  min-height: 168px;
-  padding: 26px 22px;
-  background: var(--v8f-words, var(--v8-surf));
-  color: var(--v8f-words-t, var(--v8-ink));
-  font: 650 22px/1.35 var(--v8-font-body);
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--v8f-edge);
+  background: linear-gradient(180deg, #26365f, #0d142b);
 }
-:root[data-design-v3] .v8f-words[data-long] {
-  font-size: 17px;
-  font-weight: 500;
+:root[data-design-v3] .v8f-cover[data-fit='stage'] > .v8f-media {
+  margin-bottom: 40px;
+  border-radius: 0;
+}
+:root[data-design-v3] .v8f-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--v8f-edge);
+}
+:root[data-design-v3] .v8f-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.62);
+  transform: scale(1.25);
+}
+/* The sound button of a video playing muted: under the menu, clear of the caption. */
+:root[data-design-v3] .v8f-cover[data-fit='fill'] [data-testid='post-video-sound-cue'] {
+  top: 62px;
+  bottom: auto;
+}
+
+/* The foot: the caption, then who reacted. Taps between them reach the picture. */
+:root[data-design-v3] .v8f-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 60px 18px 14px;
+  border-radius: 0 0 var(--v8f-edge) var(--v8f-edge);
+  background: linear-gradient(0deg, rgb(8 12 26 / 0.84), rgb(8 12 26 / 0.62) calc(100% - 56px), rgb(8 12 26 / 0.24) calc(100% - 24px), rgb(8 12 26 / 0));
+  pointer-events: none;
+}
+:root[data-design-v3] .v8f-foot:empty {
+  display: none;
+}
+:root[data-design-v3] .v8f-foot > * {
+  pointer-events: auto;
+}
+/* A video that fills the cover: the foot stands clear of the player's own controls, its shade fading out over them. */
+:root[data-design-v3] .v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot {
+  padding-bottom: 72px;
+  background: linear-gradient(0deg, rgb(8 12 26 / 0), rgb(8 12 26 / 0.3) 44px, rgb(8 12 26 / 0.64) 70px, rgb(8 12 26 / 0.62) calc(100% - 56px), rgb(8 12 26 / 0.24) calc(100% - 24px), rgb(8 12 26 / 0));
+}
+
+/* A post of words alone: the words are the cover, on the standard blue or the colour their creator chose. */
+:root[data-design-v3] .v8f-cover[data-fit='words'] {
+  display: flex;
+  flex-direction: column;
+  min-height: 380px;
+  border-radius: var(--v8f-edge);
+  background: var(--v8f-words, linear-gradient(160deg, #2b54c4, #16296b));
+  color: var(--v8f-words-t, #ffffff);
+}
+:root[data-design-v3] .v8f-cover[data-fit='words'] > .v8f-head {
+  background: none;
+  color: inherit;
+}
+:root[data-design-v3] .v8f-cover[data-fit='words'] > .v8f-foot {
+  position: static;
+  flex: 1;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 84px 20px 16px;
+  background: none;
+}
+:root[data-design-v3] .v8f-cover[data-fit='words'] .v8f-cap {
+  font: 680 29px/37px var(--v8-font-body);
+  letter-spacing: -0.025em;
+}
+:root[data-design-v3] .v8f-cover[data-fit='words'] .v8f-cap[data-long] {
+  font: 500 18px/27px var(--v8-font-body);
   letter-spacing: 0;
 }
-:root[data-design-v3] .v8f-words > [data-testid='post-caption'] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
+:root[data-design-v3] .v8f-cover[data-fit='words'] .v8f-cap-t {
   -webkit-line-clamp: 9;
-  overflow: hidden;
-}
-/* On its own page a post of words is there in full. */
-:root[data-design-v3] .v8o-post .v8f-words > [data-testid='post-caption'] {
-  display: block;
-  overflow: visible;
+  white-space: pre-wrap;
 }
 :root[data-design-v3] .v8f-kicker {
   display: block;
-  color: var(--v8-ink2);
+  color: inherit;
   font: 700 13px/18px var(--v8-font-body);
 }
-:root[data-design-v3] .v8f-words .v8f-kicker {
-  color: inherit;
-}
 
-/* Who reacted: a bar, a face each in their own, the line, and Watch. */
+/* Who reacted: a face each, and how many. */
 :root[data-design-v3] .v8f-rx {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 10px 12px 0;
-  padding: 8px 8px 8px 12px;
-  border-radius: 24px;
-  background: var(--v8f-card);
+  gap: 4px;
+  margin-left: -6px;
 }
 :root[data-design-v3] .v8f-rx-faces {
   display: flex;
@@ -204,48 +249,34 @@
   list-style: none;
 }
 :root[data-design-v3] .v8f-rx-faces > li + li {
-  margin-left: -14px;
+  margin-left: -22px;
 }
 :root[data-design-v3] .v8f-rx-face {
   display: grid;
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 3px solid var(--pc);
   border-radius: 50%;
-  background: var(--v8f-in);
 }
 :root[data-design-v3] .v8f-rx-face > [data-avatar] {
-  width: 38px !important;
-  height: 38px !important;
+  width: 34px !important;
+  height: 34px !important;
+  box-shadow: 0 0 0 2px #ffffff;
 }
 :root[data-design-v3] .v8f-rx-line {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  min-height: 48px;
-  border-radius: 18px;
-  color: var(--v8-ink);
-  font: 400 15px/20px var(--v8-font-body);
-  text-decoration: none;
-}
-:root[data-design-v3] .v8f-rx-line b {
-  font-weight: 700;
-}
-:root[data-design-v3] .v8f-rx-line em {
   display: inline-flex;
-  flex: none;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 15px 0 13px;
-  border-radius: 20px;
-  background: var(--v8f-b);
-  color: var(--v8f-bt);
-  font: 700 14px/1 var(--v8-font-body);
+  min-height: 44px;
+  padding-right: 8px;
+  border-radius: 12px;
+  color: inherit;
+  font: 650 14.5px/1 var(--v8-font-body);
+  text-decoration: none;
+}
+/* Under a reaction post's frame, on the page's own ground. */
+:root[data-design-v3] .v8f-rxpost .v8f-rx {
+  margin: 6px 12px 0 8px;
 }
 
 /* Like, comment, repost, save, share, then React in the standard blue. */
@@ -320,24 +351,44 @@
 }
 :root[data-design-v3] .v8f-cap {
   display: block;
-  padding: 6px var(--v8f-g) 0;
+  max-width: 100%;
+  margin: 0;
   color: inherit;
+  font: 650 19px/25px var(--v8-font-body);
+  letter-spacing: -0.015em;
   text-decoration: none;
 }
 :root[data-design-v3] .v8f-cap-t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-  font: 400 15px/22px var(--v8-font-body);
   overflow-wrap: anywhere;
 }
-:root[data-design-v3] .v8f-cap-t b {
-  font-weight: 700;
+:root[data-design-v3] .v8f-cover[data-fit='stage'] .v8f-cap-t {
+  -webkit-line-clamp: 2;
 }
-:root[data-design-v3] .v8f-post :is(.v8f-chip, .v8f-rx-face, .v8f-rx-line, .v8f-react, .v8f-cap, .v8f-words, .v8f-cf-to):focus-visible {
+:root[data-design-v3] .v8f-cap-t a {
+  color: inherit;
+  text-decoration: underline;
+}
+:root[data-design-v3] .v8f-cap-more {
+  font: 600 14.5px/22px var(--v8-font-body);
+  letter-spacing: 0;
+}
+/* Under a reaction post's frame: ordinary text on the page. */
+:root[data-design-v3] .v8f-rxpost .v8f-cap {
+  padding: 6px var(--v8f-g) 0;
+  font: 400 15px/22px var(--v8-font-body);
+  letter-spacing: 0;
+}
+:root[data-design-v3] .v8f-post :is(.v8f-chip, .v8f-rx-face, .v8f-rx-line, .v8f-react, .v8f-cap, .v8f-cf-to):focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
+}
+/* On the cover the ring is the cover's own text colour. */
+:root[data-design-v3] .v8f-cover :is(.v8f-chip, .v8f-rx-face, .v8f-rx-line, .v8f-cap):focus-visible {
+  outline-color: currentColor;
 }
 
 /* A reaction post: the corner frame (reactionThumb.css draws the shape). */
@@ -378,6 +429,9 @@
 }
 :root[data-design-v3] .v8f-cf-who {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   left: 18px;
   top: 16px;
   z-index: 3;
@@ -385,6 +439,10 @@
   margin: 0;
   color: #ffffff;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
+}
+:root[data-design-v3] .v8f-cf-who > p {
+  min-width: 0;
+  margin: 0;
 }
 :root[data-design-v3] .v8f-cf-who b {
   display: block;
@@ -507,23 +565,61 @@
 }
 :root[data-design-v3] .v8f-cap-full {
   margin: 0;
+  padding: 8px var(--v8f-g) 0;
   font: 400 15.5px/23px var(--v8-font-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8f-cap-full b {
-  font-weight: 700;
 }
 :root[data-design-v3] .v8f-cap-full a {
   color: var(--v8-link);
   text-decoration: underline;
 }
-:root[data-design-v3] .v8f-words > p {
+/* The cover opens to the top of the screen, Back held on it as the page scrolls. */
+:root[data-design-v3] .v8o-post .v8o-backbar[data-clear] {
+  position: sticky;
+  height: 0;
+  padding-bottom: 0;
+  pointer-events: none;
+}
+:root[data-design-v3] .v8o-post .v8o-backbar[data-clear] > * {
+  align-self: start;
+}
+:root[data-design-v3] .v8o-post .v8o-backbar[data-clear] > button {
+  pointer-events: auto;
+}
+:root[data-design-v3] .v8o-post .v8f-cover {
   margin: 0;
 }
-:root[data-design-v3] .v8f-words a {
-  color: inherit;
-  text-decoration: underline;
+:root[data-design-v3] .v8o-post .v8f-head {
+  padding-top: calc(env(safe-area-inset-top) + 6px);
+  padding-left: 66px;
+}
+/* Back takes some of the row here and the topic is shown, so the name has a line of its own. */
+:root[data-design-v3] .v8o-post .v8f-who {
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+}
+:root[data-design-v3] .v8o-post .v8f-who > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8o-post .v8f-who b a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+:root[data-design-v3] .v8o-post .v8f-cap-t {
+  display: block;
+  overflow: visible;
+}
+@media (max-width: 699.98px) {
+  :root[data-design-v3] .v8o-post .v8f-cover > :is(.v8f-media, .v8f-head, .v8f-back),
+  :root[data-design-v3] .v8o-post .v8f-cover:is([data-fit='stage'], [data-fit='words']) {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
 }
 :root[data-design-v3] .v8f-after {
   padding: 0 var(--v8f-g);

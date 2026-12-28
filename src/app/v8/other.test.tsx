@@ -274,7 +274,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(meta.content).not.toBe(V8_ON_MEDIA_BAR)
     await noViolations(article)
   })
-  it('v8.1 blog reading page: a story under the photo, the actions and the caption, set for reading, with hidden ad slots; then the reactions', async () => {
+  it('v8.1 blog reading page: a story under the photo, the caption and the actions, set for reading, with hidden ad slots; then the reactions', async () => {
     setSkin(skin)
     const story = ['The furnace was heated seven times hotter.', '## Into the fire', '> We will not serve your gods.', 'They walked in the flames, unbound.', 'A fourth figure walked with them.', 'Not a hair of their heads was singed.', '---', 'They came out without even the smell of smoke.'].join('\n\n')
     const extras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { skin: 'saffron', story }])))
@@ -283,11 +283,11 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const article = screen.getByTestId('post')
     expect(article.hasAttribute('data-story')).toBe(true)
     expect(screen.getByTestId('v8-post-readtime').textContent).toContain('1 min read')
-    // The photo, the actions, the caption, the story, then the reactions.
+    // The photo, the caption on it, the actions, the story, then the reactions.
     const hero = within(article).getByTestId('v8-post-hero')
     const cap = within(article).getByTestId('post-caption')
     const actions = within(article).getByTestId('post-actions')
-    const order = [hero, actions, cap, read, await within(article).findByTestId('v8-post-reactions')]
+    const order = [hero, cap, actions, read, await within(article).findByTestId('v8-post-reactions')]
     order.slice(1).forEach((el, k) => expect(order[k].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING, String(k)).toBeTruthy())
     expect(within(read).getByRole('heading', { name: 'Into the fire' })).toBeTruthy()
     expect(read.querySelector('blockquote')?.textContent).toContain('We will not serve your gods.')
@@ -421,7 +421,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(screen.queryByTestId('v8-add-yours')).toBeNull()
   })
   // The calmer look (founder approved, Dec 28): who it is by, the media with nothing over it, the actions, the caption.
-  it.each(['photo', 'video'] as const)('a %s post: the author line, the media with nothing over it, the actions, then the caption', async (kind) => {
+  it.each(['photo', 'video'] as const)('a %s post: the author line, the media with the caption on it, then the actions', async (kind) => {
     setSkin(skin)
     const post: Post = kind === 'photo' ? ORIGINAL : { ...ORIGINAL, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true } as Post['media'] }
     renderApp(
@@ -437,7 +437,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const caption = within(article).getByTestId('post-caption')
     const actions = within(article).getByTestId('post-actions')
     const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    expect(after(who, media) && after(media, actions) && after(actions, caption)).toBe(true)
+    expect(after(who, media) && after(media, caption) && after(caption, actions)).toBe(true)
     // Nothing else is drawn in the media's box.
     expect(hero.children).toHaveLength(1)
     expect(hero.children[0].contains(media)).toBe(true)
