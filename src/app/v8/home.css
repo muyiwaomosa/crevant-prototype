@@ -1358,21 +1358,28 @@
    blurred copy, so there is no hard light-to-dark seam where the picture ends and the blur begins (it was shown with
    contain over the whole picture area, so its edges cut sharply across the darkened blur). */
 :root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-pic {
-  inset: 50% 0 auto;
+  /* v8.3 (founder, Dec 28: the line still showed on a Samsung S24, not on iPhone): centred by auto margins, not by
+     shifting it half its height, so the picture is never a GPU layer at a fractional pixel (Android Chrome draws a
+     one-pixel seam at such an edge). */
+  inset: 0;
+  margin: auto 0;
   height: auto;
   max-height: 100%;
   aspect-ratio: var(--v8h-tc-ratio, 16 / 9);
   /* The box is the picture's shape, so this shows it whole; a record with a wrong or missing size is trimmed a little
      rather than letterboxed with hard edges inside the feather. */
   object-fit: cover;
-  transform: translateY(-50%);
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
 }
 :root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-fill {
+  /* Larger than the picture area on every side, not scaled up: the blur's faded rim (it fades to nothing over about
+     three times its radius) and the layer's own edge are both outside the clip, so neither can show as a line. */
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
   object-fit: cover;
   filter: blur(18px) saturate(1.1) brightness(0.85);
-  transform: scale(1.15);
 }
 :root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-body {
   flex: none;
@@ -1422,6 +1429,16 @@
   flex-direction: column;
   min-height: 0;
   padding: 10px 16px 16px;
+}
+/* v8.3 (founder, Dec 28, Samsung S24): the colour block overlaps the picture area by 2px in solid card colour, above it,
+   so a pixel the phone rounds at the picture area's foot (its height is whatever the words leave) is covered rather
+   than shown as a hairline. The extra top padding keeps the words where they were. */
+:root[data-design-v3] .v8h-tc-media + .v8h-tc-body {
+  position: relative;
+  z-index: 2;
+  margin-top: -2px;
+  padding-top: 12px;
+  background: var(--v8-f);
 }
 :root[data-design-v3] .v8h-tc[data-kind='text'] .v8h-tc-body {
   padding-top: 18px;

@@ -640,6 +640,22 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(edge).toMatch(/background: linear-gradient\(180deg, transparent, var\(--v8-f\)\);/)
     // No border or outline between the picture and the colour block.
     expect(rule(':root[data-design-v3] .v8h-tc-body')).not.toMatch(/border|box-shadow/)
+    // Dec 28 (the line still showed on a Samsung S24): no layer edge at a fractional pixel. The picture is centred by
+    // auto margins, not shifted; the blurred copy is larger than the area, not scaled; and the colour block covers the
+    // picture area's foot by 2px in solid card colour, above it.
+    expect(feather).toMatch(/inset: 0;/)
+    expect(feather).toMatch(/margin: auto 0;/)
+    expect(feather).not.toMatch(/transform/)
+    const fill = rule(":root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-fill")
+    expect(fill).toMatch(/inset: -60px;/)
+    expect(fill).toMatch(/width: calc\(100% \+ 120px\);/)
+    expect(fill).toMatch(/height: calc\(100% \+ 120px\);/)
+    expect(fill).not.toMatch(/transform/)
+    const cover = rule(':root[data-design-v3] .v8h-tc-media + .v8h-tc-body')
+    expect(cover).toMatch(/position: relative;/)
+    expect(cover).toMatch(/z-index: 2;/)
+    expect(cover).toMatch(/margin-top: -2px;/)
+    expect(cover).toMatch(/background: var\(--v8-f\);/)
   })
 
   it('v8.3 Trending: a video whose record has no size learns its shape from its frame, so a landscape one gets the landscape card', async () => {
