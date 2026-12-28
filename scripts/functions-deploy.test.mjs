@@ -295,6 +295,9 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '1d3a1f9b79067eedb9c815140cf414d17b053c97', 9, '1d3a1f9b79067eedb9c815140cf414d17b053c97.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311', 50180251688],
     // SP-PRODUCT-007 (Dec 23): staging post-media v17 at f441649 (PR #415's merge, the protected staging tip), verify run 51441914459.
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', 'f441649e531807307f91aedfd47e045dab47122c', 17, 'f441649e531807307f91aedfd47e045dab47122c.df86929a687a72caab14b485476e6bc69b41d1abfd2c15c0e565d16a7a038f38', 51441914459],
+    // Splitpost v8.3 photos in comments (Dec 27): member Production post-media v13 at 5779c23 (PR #479's merge), verify run 52189699009
+    // (attempt 2; attempt 1 had 6 gateway timeouts, 504). v13 is the version deploy.mjs observed and posted on the commit. Staging was not deployed.
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13, '5779c2372550e72a69e8de27d6afb8daa7350e7b.c4a41234f4c169cbc6bd07542888916ba2b10ca7e5e67fd5f2d2bd833fb1e48e', 52189699009],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)
