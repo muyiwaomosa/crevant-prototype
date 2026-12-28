@@ -69,13 +69,15 @@ export function V8HomeCard({ post, body, watch, tags, like, comment, repost, sav
   const chipBody = (
     <>
       <span aria-hidden="true" className="v8f-face">
-        <MemberAvatar member={post.author} size={40} ring="none" />
+        <MemberAvatar member={post.author} size={46} ring="none" />
       </span>
       <span className="v8f-who">
-        <b>{post.author.displayName}</b>
+        <span className="v8f-name">
+          <b>{post.author.displayName}</b>
+          {post.authorInMyClique && <CliqueBadge />}
+        </span>
         <small>
           <When iso={post.createdAt} />
-          {post.authorInMyClique ? ' · Clique' : ''}
           {topic ? ` · ${topic}` : ''}
         </small>
       </span>
@@ -89,7 +91,7 @@ export function V8HomeCard({ post, body, watch, tags, like, comment, repost, sav
   const durationMs = post.media?.kind === 'video' ? post.media.durationMs : null
   return (
     <div className="v8f-post" data-testid="post-flat" data-design="v8" style={personStyle(post.author.id)}>
-      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="v8" data-skin={skin} data-media={media ? media.kind : 'text'}>
+      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} className="v8f-card" data-testid="post" data-post-id={post.id} data-variant="v8" data-skin={skin} data-media={media ? media.kind : 'text'}>
         {above && <div className="v8f-above">{above}</div>}
         <header className="v8f-head">
           {to ? (
@@ -156,7 +158,14 @@ export function V8HomeCard({ post, body, watch, tags, like, comment, repost, sav
   )
 }
 
-/** The React pill, in the person's colour: the same way in as before (the reaction chooser with take_v2, else the reaction screen). */
+/** Beside the name of someone in your Clique. */
+export const CliqueBadge = () => (
+  <span className="v8f-badge" data-testid="v8-clique-badge">
+    Clique
+  </span>
+)
+
+/** The React pill, in the standard blue: the same way in as before (the reaction chooser with take_v2, else the reaction screen). */
 export function V8HomeReact({ post, identityOn, onUse }: { post: Pick<Post, 'id' | 'author' | 'media'>; identityOn: boolean; onUse?: () => void }) {
   const f = useFeaturesState()
   const videos = useVideoStatus()?.enabled === true

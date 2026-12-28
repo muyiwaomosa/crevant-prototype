@@ -130,6 +130,11 @@
 :root[data-design-v3] .v8s-post .v8f-post {
   margin-top: 0;
 }
+:root[data-design-v3] .v8s-post .v8f-card {
+  --cf-bg: var(--v8-bg);
+  padding: 0;
+  background: none;
+}
 :root[data-design-v3] .v8s-post [data-testid='post'] {
   display: flex;
   flex-direction: column;

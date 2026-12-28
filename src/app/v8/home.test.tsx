@@ -22,6 +22,7 @@ import { capsuleLabel, cliqueKicker } from './HomeClique'
 import { V8ReactionsRail, V8TopReactionsRail, facesLine, strippedList } from './HomeReactions'
 import { foldReactions } from './homeFold'
 import { personColour } from './person'
+import { contrastRatio } from '../v8Colour'
 import { resetBrokenMedia } from '../mosaicGrid'
 import { clock, compactCount } from './homeShared'
 
@@ -210,10 +211,24 @@ describe('v8 Home styles', () => {
     expect(at(feedCss, '.v8f-more > div > button')).toMatch(/width: 44px;\s*height: 44px;/)
     expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 40px;\s*min-height: 44px;/)
   })
+  it('one soft blue card for everyone: the header, React and Watch never take a person’s colour, and all text on it is readable in both skins', () => {
+    for (const sel of ['.v8f-head', '.v8f-rx', '.v8f-rx-line em', '.v8f-react', '.v8f-words', '.v8f-badge']) expect(at(feedCss, sel), sel).not.toMatch(/var\(--p[ctio]\)/)
+    expect(at(feedCss, '.v8f-card')).toMatch(/background: var\(--v8f-card\);/)
+    const dark = feedCss.slice(feedCss.indexOf(":root[data-design-v3][data-theme='dark'] .v8f-post {"))
+    const value = (block: string, name: string) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1]
+    // [the block, --v8-ink in that skin]
+    for (const [block, ink] of [[at(feedCss, '.v8f-post'), '#101a36'], [dark, '#ffffff']]) {
+      expect(contrastRatio(ink, value(block, 'v8f-card'))).toBeGreaterThanOrEqual(7)
+      expect(contrastRatio(ink, value(block, 'v8f-in'))).toBeGreaterThanOrEqual(7)
+      expect(contrastRatio(value(block, 'v8f-bt'), value(block, 'v8f-b'))).toBeGreaterThanOrEqual(4.5)
+      // The photo's ring and the buttons against the card.
+      expect(contrastRatio(value(block, 'v8f-b'), value(block, 'v8f-card'))).toBeGreaterThanOrEqual(3)
+    }
+  })
   it('Your Clique as circles of the same size (104px), name under', () => {
     expect(at(css, '.v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
     expect(at(css, '.v8h-cq-pic')).toMatch(/border-radius: 50%;/)
-    expect(at(css, '.v8h-cq-tile')).toMatch(/width: 104px;[^}]*height: 136px;/)
+    expect(at(css, '.v8h-cq-tile')).toMatch(/width: 104px;[^}]*height: 131px;/)
   })
 })
 

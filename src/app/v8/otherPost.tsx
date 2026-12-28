@@ -21,6 +21,7 @@ import { isPostSkinId, skinField } from '../postSkins'
 import { V8Story, readLabel } from './story'
 import { V8BackBar, useV8Skin } from './otherShared'
 import { V8Icon } from './homeShared'
+import { CliqueBadge } from './HomeCard'
 import { personStyle } from './person'
 import { PostReactionsRail } from './postReactions'
 import { V8ReactionCinema, V8ReactionLoading } from './reactionCinema'
@@ -86,53 +87,59 @@ export function V8PostDetail(p: V8PostParts) {
       style={personStyle(post.author.id)}
     >
       <V8BackBar parent={p.parent} title="Post" testId="v8-post-bar" />
-      <header className="v8f-head" data-testid="v8-post-who">
-        <MemberAvatarLink member={post.author} size={40} ring="none" />
-        <span className="v8f-who v8f-chip-w">
-          <b>
-            <MemberLink member={post.author} />
-          </b>
-          <small>
-            <When iso={post.createdAt} />
-            {post.authorInMyClique ? ' · Clique' : ''}
-            {p.topic}
-          </small>
-        </span>
-        <span className="v8f-more">{p.menu}</span>
-      </header>
-      {media && (
-        // The picture at the Home card's shape and framing (frameRatio): opening a post never crops or zooms it.
-        <div className="v8f-media" data-testid="v8-post-hero" data-ratio={frameRatio(media, true).toFixed(3)} style={{ '--v8h-ratio': String(frameRatio(media, true)) } as CSSProperties}>
-          {media.kind === 'photo' ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
-        </div>
-      )}
-      {!media && words !== '' && (
-        <div className="v8f-words" data-long={words.length > 160 ? '' : undefined} data-skin-chosen={chosen ? '' : undefined} style={chosen ? ({ '--v8f-words': chosen.field, '--v8f-words-t': chosen.text } as CSSProperties) : undefined}>
-          <p data-testid="post-caption">
-            <LinkedText text={words} />
-          </p>
-        </div>
-      )}
-      <footer className="v8f-acts" data-testid="post-actions">
-        {p.like}
-        {p.comments}
-        {p.share}
-        {p.views}
-        {p.canReact && (
-          <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
-            <V8Icon name="react" size={18} />
-            React
-          </button>
-        )}
-      </footer>
-      {media && words !== '' && (
-        <p className="v8f-cap v8f-cap-full">
-          <b>{firstName(post.author.displayName)}</b>{' '}
-          <span data-testid="post-caption">
-            <LinkedText text={words} />
+      <div className="v8f-card">
+        <header className="v8f-head" data-testid="v8-post-who">
+          <span className="v8f-face">
+            <MemberAvatarLink member={post.author} size={46} ring="none" />
           </span>
-        </p>
-      )}
+          <span className="v8f-who v8f-chip-w">
+            <span className="v8f-name">
+              <b>
+                <MemberLink member={post.author} />
+              </b>
+              {post.authorInMyClique && <CliqueBadge />}
+            </span>
+            <small>
+              <When iso={post.createdAt} />
+              {p.topic}
+            </small>
+          </span>
+          <span className="v8f-more">{p.menu}</span>
+        </header>
+        {media && (
+          // The picture at the Home card's shape and framing (frameRatio): opening a post never crops or zooms it.
+          <div className="v8f-media" data-testid="v8-post-hero" data-ratio={frameRatio(media, true).toFixed(3)} style={{ '--v8h-ratio': String(frameRatio(media, true)) } as CSSProperties}>
+            {media.kind === 'photo' ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
+          </div>
+        )}
+        {!media && words !== '' && (
+          <div className="v8f-words" data-long={words.length > 160 ? '' : undefined} data-skin-chosen={chosen ? '' : undefined} style={chosen ? ({ '--v8f-words': chosen.field, '--v8f-words-t': chosen.text } as CSSProperties) : undefined}>
+            <p data-testid="post-caption">
+              <LinkedText text={words} />
+            </p>
+          </div>
+        )}
+        <footer className="v8f-acts" data-testid="post-actions">
+          {p.like}
+          {p.comments}
+          {p.share}
+          {p.views}
+          {p.canReact && (
+            <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
+              <V8Icon name="react" size={18} />
+              React
+            </button>
+          )}
+        </footer>
+        {media && words !== '' && (
+          <p className="v8f-cap v8f-cap-full">
+            <b>{firstName(post.author.displayName)}</b>{' '}
+            <span data-testid="post-caption">
+              <LinkedText text={words} />
+            </span>
+          </p>
+        )}
+      </div>
       <div className="v8f-after">
         {p.tags}
         {p.after}

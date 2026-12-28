@@ -116,7 +116,7 @@ function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, vie
     : null
   return (
     <div className="v8f-post v8f-rxpost" data-testid="post-flat" data-design="v8" style={personStyle(post.author.id)}>
-      <article ref={watch} aria-label={`Post by ${name}`} data-testid="post" data-post-id={post.id} data-variant="reaction" data-v8="home" data-skin={skin} data-frame={frame ? '' : undefined}>
+      <article ref={watch} aria-label={`Post by ${name}`} className="v8f-card" data-testid="post" data-post-id={post.id} data-variant="reaction" data-v8="home" data-skin={skin} data-frame={frame ? '' : undefined}>
         {above && <div className="v8f-above">{above}</div>}
         {frame && creator ? (
           <div className="v8f-cf" data-testid="v8-corner-frame" data-written={written ? '' : undefined} data-no-swipe={group ? '' : undefined} {...swipe}>
