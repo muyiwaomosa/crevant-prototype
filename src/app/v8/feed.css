@@ -1,8 +1,9 @@
 /*
  * Home's posts, the calmer look (design_v3; HomeCard.tsx, HomeReactionCard.tsx, HomeReactions.tsx V8ReactionFaces).
- * One soft blue card round the whole post, the same for everyone (founder, Dec 28, 2026: one standard colour instead of
- * a variety): --v8f-card the card, --v8f-in what sits on it, --v8f-b and --v8f-bt the blue of the photo's ring, the
- * badge, React and Watch, and the text on it. A person's own colour (person.ts) stays on the faces of who reacted.
+ * A soft blue header on every post, the same for everyone, and the page's plain ground under the picture (founder, Dec
+ * 28, 2026: one standard colour instead of a variety, on the header only): --v8f-card the header and the bar of who
+ * reacted, --v8f-in the gap round a face on it, --v8f-b and --v8f-bt the blue of the photo's ring, the badge, React and
+ * Watch, and the text on it. A person's own colour (person.ts) stays on the faces of who reacted.
  */
 :root[data-design-v3] .v8f-post {
   --v8f-g: 16px;
@@ -20,27 +21,17 @@
   --v8f-bt: #101a36;
 }
 :root[data-design-v3] .v8f-card {
-  --cf-bg: var(--v8f-card);
-  padding-bottom: 14px;
-  border-radius: 28px;
-  background: var(--v8f-card);
-}
-:root[data-design-v3] .v8f-rxpost > .v8f-card {
-  padding-top: 8px;
-  border-radius: 38px;
-}
-:root[data-design-v3] .v8o-post > .v8f-card {
-  margin: 4px 8px 0;
+  padding-bottom: 6px;
 }
 :root[data-design-v3] .v8h-fold + .v8h-fold > .v8f-post,
 :root[data-design-v3] * + .v8f-post {
   margin-top: 16px;
 }
-/* On a phone the card sits 8px from the edge (Home's gutter is 12px). */
+/* Edge to edge on a phone: Home's 12px gutter is given back. */
 @media (max-width: 699.98px) {
   :root[data-design-v3] .v8f-post {
-    margin-left: -4px;
-    margin-right: -4px;
+    margin-left: -12px;
+    margin-right: -12px;
   }
 }
 :root[data-design-v3] .v8f-above {
@@ -53,7 +44,9 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 8px 10px 15px;
+  padding: 11px 8px 11px 19px;
+  border-radius: 24px 24px 0 0;
+  background: var(--v8f-card);
   color: var(--v8-ink);
 }
 :root[data-design-v3] .v8f-chip {
@@ -121,12 +114,10 @@
   height: 44px;
   color: inherit;
 }
-/* The photo or video: the app's own frame, rounded inside the card, at the post's own shape. */
+/* The photo or video: the app's own frame, full width under the header, at the post's own shape. */
 :root[data-design-v3] .v8f-media {
   position: relative;
   overflow: hidden;
-  margin: 0 8px;
-  border-radius: 20px;
   background: var(--color-surface-media);
 }
 :root[data-design-v3] .v8f-media > div {
@@ -154,17 +145,15 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-/* A post of words alone: on the card's inner ground, or the colour they chose. */
+/* A post of words alone: on a soft tint under the header, or the colour they chose. */
 :root[data-design-v3] .v8f-words {
   display: flex;
   flex-direction: column;
   gap: 10px;
   justify-content: center;
   min-height: 168px;
-  margin: 0 8px;
   padding: 26px 22px;
-  border-radius: 20px;
-  background: var(--v8f-words, var(--v8f-in));
+  background: var(--v8f-words, var(--v8-surf));
   color: var(--v8f-words-t, var(--v8-ink));
   font: 650 22px/1.35 var(--v8-font-body);
   letter-spacing: -0.01em;
@@ -202,10 +191,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 8px 8px 0;
+  margin: 10px 12px 0;
   padding: 8px 8px 8px 12px;
   border-radius: 24px;
-  background: var(--v8f-in);
+  background: var(--v8f-card);
 }
 :root[data-design-v3] .v8f-rx-faces {
   display: flex;
