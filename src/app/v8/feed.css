@@ -1,26 +1,50 @@
 /*
  * Home's posts, the calmer look (design_v3; HomeCard.tsx, HomeReactionCard.tsx, HomeReactions.tsx V8ReactionFaces).
- * On the page's own ground: the colour is a band behind the author's line, the bar of who reacted, and React. A person's
- * colour comes from person.ts (--pc ring, --po text on it, --pt tint, --pi ink).
+ * One soft blue card round the whole post, the same for everyone (founder, Dec 28, 2026: one standard colour instead of
+ * a variety): --v8f-card the card, --v8f-in what sits on it, --v8f-b and --v8f-bt the blue of the photo's ring, the
+ * badge, React and Watch, and the text on it. A person's own colour (person.ts) stays on the faces of who reacted.
  */
 :root[data-design-v3] .v8f-post {
   --v8f-g: 16px;
+  --v8f-card: #dfe8fd;
+  --v8f-in: #ffffff;
+  --v8f-b: #2447a6;
+  --v8f-bt: #ffffff;
   position: relative;
   color: var(--v8-ink);
 }
+:root[data-design-v3][data-theme='dark'] .v8f-post {
+  --v8f-card: #1c4680;
+  --v8f-in: #123566;
+  --v8f-b: #6f9bff;
+  --v8f-bt: #101a36;
+}
+:root[data-design-v3] .v8f-card {
+  --cf-bg: var(--v8f-card);
+  padding-bottom: 14px;
+  border-radius: 28px;
+  background: var(--v8f-card);
+}
+:root[data-design-v3] .v8f-rxpost > .v8f-card {
+  padding-top: 8px;
+  border-radius: 38px;
+}
+:root[data-design-v3] .v8o-post > .v8f-card {
+  margin: 4px 8px 0;
+}
 :root[data-design-v3] .v8h-fold + .v8h-fold > .v8f-post,
 :root[data-design-v3] * + .v8f-post {
-  margin-top: 26px;
+  margin-top: 16px;
 }
-/* Edge to edge on a phone: Home's 12px gutter is given back. */
+/* On a phone the card sits 8px from the edge (Home's gutter is 12px). */
 @media (max-width: 699.98px) {
   :root[data-design-v3] .v8f-post {
-    margin-left: -12px;
-    margin-right: -12px;
+    margin-left: -4px;
+    margin-right: -4px;
   }
 }
 :root[data-design-v3] .v8f-above {
-  padding: 0 var(--v8f-g) 6px;
+  padding: 12px var(--v8f-g) 0;
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8f-head {
@@ -28,24 +52,27 @@
   z-index: 4;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px var(--v8f-g);
-  background: var(--pc);
-  color: var(--po);
+  gap: 14px;
+  padding: 12px 8px 10px 15px;
+  color: var(--v8-ink);
 }
 :root[data-design-v3] .v8f-chip {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
   color: inherit;
   text-decoration: none;
   border-radius: 22px;
 }
 :root[data-design-v3] .v8f-face {
   flex: none;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2.5px var(--v8f-in),
+    0 0 0 5px var(--v8f-b);
   line-height: 0;
 }
 :root[data-design-v3] .v8f-who {
@@ -53,20 +80,34 @@
   flex-direction: column;
   min-width: 0;
 }
-:root[data-design-v3] .v8f-who > * {
+:root[data-design-v3] .v8f-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root[data-design-v3] .v8f-badge {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: var(--v8f-b);
+  color: var(--v8f-bt);
+  font: 700 12px/12px var(--v8-font-body);
+}
+:root[data-design-v3] .v8f-who :is(b, small) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 :root[data-design-v3] .v8f-who b,
 :root[data-design-v3] .v8f-who b a {
-  font: 750 16px/20px var(--v8-font-body);
+  font: 800 17px/22px var(--v8-font-body);
+  letter-spacing: -0.015em;
 }
 :root[data-design-v3] .v8f-who small {
-  font: 600 13px/17px var(--v8-font-body);
-  color: inherit;
+  font: 600 13.5px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
 }
-:root[data-design-v3] .v8f-who :is(a, b, small, span) {
+:root[data-design-v3] .v8f-who :is(a, b) {
   color: inherit;
 }
 :root[data-design-v3] .v8f-more {
@@ -80,10 +121,12 @@
   height: 44px;
   color: inherit;
 }
-/* The photo or video: the app's own frame, square edged and full width, at the post's own shape. */
+/* The photo or video: the app's own frame, rounded inside the card, at the post's own shape. */
 :root[data-design-v3] .v8f-media {
   position: relative;
   overflow: hidden;
+  margin: 0 8px;
+  border-radius: 20px;
   background: var(--color-surface-media);
 }
 :root[data-design-v3] .v8f-media > div {
@@ -111,27 +154,18 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-@media (min-width: 700px) {
-  :root[data-design-v3] .v8f-head {
-    border-radius: 20px 20px 0 0;
-  }
-  :root[data-design-v3] .v8f-media {
-    border-radius: 0 0 20px 20px;
-  }
-}
-
-/* A post of words alone: on the person's soft tint, or the colour they chose. */
+/* A post of words alone: on the card's inner ground, or the colour they chose. */
 :root[data-design-v3] .v8f-words {
   display: flex;
   flex-direction: column;
   gap: 10px;
   justify-content: center;
   min-height: 168px;
-  margin: 12px 12px 0;
+  margin: 0 8px;
   padding: 26px 22px;
-  border-radius: 24px;
-  background: var(--v8f-words, var(--pt));
-  color: var(--v8f-words-t, #101a36);
+  border-radius: 20px;
+  background: var(--v8f-words, var(--v8f-in));
+  color: var(--v8f-words-t, var(--v8-ink));
   font: 650 22px/1.35 var(--v8-font-body);
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -163,18 +197,15 @@
   color: inherit;
 }
 
-/* Who reacted: a bar of the first one's colour, a face each in their own, the line, and Watch. */
+/* Who reacted: a bar, a face each in their own, the line, and Watch. */
 :root[data-design-v3] .v8f-rx {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 10px 12px 0;
+  margin: 8px 8px 0;
   padding: 8px 8px 8px 12px;
   border-radius: 24px;
-  background: var(--pt);
-}
-:root[data-design-v3][data-theme='dark'] .v8f-rx {
-  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  background: var(--v8f-in);
 }
 :root[data-design-v3] .v8f-rx-faces {
   display: flex;
@@ -193,7 +224,7 @@
   height: 48px;
   border: 3px solid var(--pc);
   border-radius: 50%;
-  background: var(--v8-bg);
+  background: var(--v8f-in);
 }
 :root[data-design-v3] .v8f-rx-face > [data-avatar] {
   width: 38px !important;
@@ -208,12 +239,9 @@
   min-width: 0;
   min-height: 48px;
   border-radius: 18px;
-  color: #101a36;
+  color: var(--v8-ink);
   font: 400 15px/20px var(--v8-font-body);
   text-decoration: none;
-}
-:root[data-design-v3][data-theme='dark'] .v8f-rx-line {
-  color: #ffffff;
 }
 :root[data-design-v3] .v8f-rx-line b {
   font-weight: 700;
@@ -226,12 +254,12 @@
   min-height: 40px;
   padding: 0 15px 0 13px;
   border-radius: 20px;
-  background: var(--pc);
-  color: var(--po);
+  background: var(--v8f-b);
+  color: var(--v8f-bt);
   font: 700 14px/1 var(--v8-font-body);
 }
 
-/* Like, comment, repost, save, share, then React in the person's colour. */
+/* Like, comment, repost, save, share, then React in the standard blue. */
 :root[data-design-v3] .v8f-acts {
   display: flex;
   align-items: center;
@@ -295,8 +323,8 @@
   padding: 0 16px;
   border: 0;
   border-radius: 22px;
-  background: var(--pc);
-  color: var(--po);
+  background: var(--v8f-b);
+  color: var(--v8f-bt);
   font: 700 15px/1 var(--v8-font-body);
   text-decoration: none;
   cursor: pointer;

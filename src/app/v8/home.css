@@ -61,7 +61,7 @@
   align-items: center;
   gap: 7px;
   width: 104px;
-  height: 136px;
+  height: 131px;
   border-radius: 26px;
   color: var(--v8-ink);
   text-decoration: none;
@@ -632,7 +632,7 @@
 :root[data-design-v3] [data-testid='home-feed'][data-design='v3'] {
   margin-left: 0;
   margin-right: 0;
-  padding-top: 18px;
+  padding-top: 6px;
 }
 :root[data-design-v3] [data-testid='home-feed'][data-design='v3'] > .space-y-3 > * + *,
 :root[data-design-v3] [data-testid='clique-first-group'] > * + * {
