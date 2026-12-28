@@ -387,6 +387,9 @@ export interface Member extends MemberSummary {
 /** Where a follow started: a journey source, never a relationship stage. */
 /** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
 export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
+/** When the Clique's creators last posted something the app shows (cliqueLatest). */
+export type CliqueLatest = { at: Record<string, string> }
+
 /**
  * A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment.
  * usd_<n>: n whole dollars a month. Before Package A (20270126900000) only $3, $5 and $10; with it, any whole-dollar
@@ -2009,6 +2012,12 @@ export interface AppApi {
    * feedResurfaced).
    */
   homeFeed(before?: PostCursor, filter?: FeedFilter): Promise<Post[] | null>
+  /**
+   * When each creator in the member's Clique last posted something the app shows (a video, photo or reaction), from the
+   * newest 50 posts of the Clique feed: author id to time (someone missing posted before all of those, or never).
+   * Null where the read is unavailable.
+   */
+  cliqueLatest?(): Promise<CliqueLatest | null>
   /**
    * UX-44 (20261231700000): a member's Followers or Following, newest follow first, 30 a page (before: the
    * last row's followedAt), optionally searched by name or username. Your own always; another member's only
@@ -5190,6 +5199,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       // Before that migration: the earlier time-only paging, filtered here for My Clique.
       const posts = (await rpc<PostRow[]>('app_feed', { p_before: before?.createdAt ?? null, p_limit: 20 })).map(toPost)
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
+    },
+    async cliqueLatest() {
+      // app_home_feed_page, not app_home_page: this only orders the Clique row, so it must not count as Home being served.
+      const { data, error } = await client.rpc('app_home_feed_page', { p_filter: 'clique', p_before_at: null, p_before_id: null, p_limit: 50 })
+      if (error) {
+        if (isMissingFunction(error, 'app_home_feed_page')) return null
+        throw toAppError(error)
+      }
+      const rows = (data ?? []) as Array<{ author_id: string; created_at: string }>
+      const at: Record<string, string> = {}
+      // Newest first by activity; a post introduced by a repost keeps its own (older) time, so the later one wins.
+      for (const r of rows) if (!at[r.author_id] || Date.parse(r.created_at) > Date.parse(at[r.author_id])) at[r.author_id] = r.created_at
+      return { at }
     },
     async homeFeed(before, filter = 'all') {
       const args = {

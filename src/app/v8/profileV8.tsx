@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronRight, CircleHelp, Link2, Settings, Share, SlidersHorizontal, Users } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleHelp, Link2, Settings, Share, Users } from 'lucide-react'
 import { formatCompact, formatNumber } from '../../lib/format'
 import { cursorOf, websiteLabel, type Member, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails } from '../api'
 import { useAppApi } from '../AppApiContext'
@@ -31,8 +31,8 @@ import './profile-create.css'
  * The card: their cover, if they have one, their picture in its ring, the name once, "@handle · first creator topic ·
  * Member since …", the bio, why follow and website, one row of numbers, then the actions. Someone else's: Follow, Add to
  * Clique (the same follow and Clique logic, limits, eligibility and replace disclosure) and Support (the same Support
- * sheet). Your own: Edit profile and Insights; Settings is the icon at the top, and Settings and Help & support are rows
- * at the foot (V8ProfileFoot).
+ * sheet). Your own: Edit profile and Insights, with Settings and Help & support as rows at the foot (V8ProfileFoot);
+ * the top bar has Insights and Settings too.
  */
 
 /** "Member since March 2026" from the server's Member since read; null (no line) without it, on null or on an error. */
@@ -117,13 +117,7 @@ export function V8ProfileHeader({
           <button type="button" onClick={() => void share()} aria-label={ownName} title={ownName} className="sig-band-icon" data-testid="profile-band-share">
             <Share className="size-5" strokeWidth={2} aria-hidden="true" />
           </button>
-          {member.isMe ? (
-            <Link to="/app/settings" aria-label="Settings" title="Settings" className="sig-band-icon" data-testid="header-settings" data-tour="settings">
-              <SlidersHorizontal className="size-5" strokeWidth={2} aria-hidden="true" />
-            </Link>
-          ) : (
-            <VisitorMenu member={member} onChange={onChange} />
-          )}
+          {!member.isMe && <VisitorMenu member={member} onChange={onChange} />}
         </div>
       </div>
       <div className="v8p-id" data-testid="profile-identity-block">
@@ -205,7 +199,7 @@ export function V8ProfileHeader({
               <Link to="/app/profile?edit=1" className="v8p-btn" data-tone="card" data-testid="profile-edit">
                 Edit profile
               </Link>
-              <Link to="/app/insights" className="v8p-btn" data-tone="card" data-testid="header-insights">
+              <Link to="/app/insights" className="v8p-btn" data-tone="card" data-testid="profile-insights">
                 Insights
               </Link>
               {/* The Clique tile opens your Clique; this button only while that tile can't show (no relationships read). */}

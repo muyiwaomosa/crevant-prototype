@@ -13,7 +13,7 @@ import { startCameraRequest } from '../reactionRecorder'
 import { usePermanenceDisplay } from '../reactionPermanence'
 import { reactionLayout } from '../reactionCard'
 import { useTakePiecesRead } from '../takeSequenceView'
-import { PostMetaLine, ShareAction } from '../content'
+import { PostMetaLine, RepostButton, SaveButton, ShareAction } from '../content'
 import { V8_LIGHT_BLOCKS } from '../v8Colour'
 import { V8Sheet } from '../v8Primitives'
 import { usePostExtras } from '../postExtras'
@@ -41,6 +41,7 @@ export type V8PostParts = {
   parent: string
   like: ReactNode
   comments: ReactNode
+  /** Repost, Save and Share. */
   share: ReactNode
   views: ReactNode
   /** The post's "···" menu (report, or edit and delete for your own). */
@@ -62,7 +63,7 @@ export type V8PostParts = {
  * Who it is by, the photo or video edge to edge at the Home card's shape (nothing over it), the actions, then the whole
  * caption in ordinary text; the reactions and the comments follow. A words post is on the person's soft tint, or the
  * colour its creator chose. A post with a long-form story reads like an article below its actions ("Story, 4 min read":
- * story.tsx). Repost and Save are in the More menu, as on Home.
+ * story.tsx).
  */
 export function V8PostDetail(p: V8PostParts) {
   const { post, body } = p
@@ -294,7 +295,13 @@ export function V8PostPage({
     parent,
     like,
     comments,
-    share: <ShareAction post={post} />,
+    share: (
+      <>
+        <RepostButton post={post} />
+        <SaveButton post={post} />
+        <ShareAction post={post} />
+      </>
+    ),
     views,
     menu,
     after: (

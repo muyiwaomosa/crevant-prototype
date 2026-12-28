@@ -204,11 +204,11 @@ describe('v8 Home styles', () => {
     expect(i, sel).toBeGreaterThan(-1)
     return sheet.slice(i, sheet.indexOf('}', i))
   }
-  it('every control on a card is at least 44px tall, and More at least 44px wide too', () => {
-    for (const sel of ['.v8f-chip', '.v8f-react', '.v8f-rx-line', '.v8f-menu-act', '.v8f-cf-to']) expect(at(feedCss, sel), sel).toMatch(/min-height: (4[4-9]|[5-9]\d)px;/)
-    expect(at(feedCss, '.v8f-rx-face')).toMatch(/width: 46px;\s*height: 46px;/)
+  it('every control on a card is at least 44px tall, and More at least 44px wide too (the five icons 40px, so the row fits a small phone)', () => {
+    for (const sel of ['.v8f-chip', '.v8f-react', '.v8f-rx-line', '.v8f-cf-to']) expect(at(feedCss, sel), sel).toMatch(/min-height: (4[4-9]|[5-9]\d)px;/)
+    expect(at(feedCss, '.v8f-rx-face')).toMatch(/width: 48px;\s*height: 48px;/)
     expect(at(feedCss, '.v8f-more > div > button')).toMatch(/width: 44px;\s*height: 44px;/)
-    expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 44px;\s*min-height: 44px;/)
+    expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 40px;\s*min-height: 44px;/)
   })
   it('Your Clique as circles of the same size (104px), name under', () => {
     expect(at(css, '.v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
@@ -412,7 +412,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     }
   })
 
-  it('More on a card holds Repost and Save, both working from there', async () => {
+  it('Like, Comment, Repost, Save and Share are on the card itself, Repost and Save working from there', async () => {
     const api = makeApi()
     const save = vi.fn(async () => undefined)
     const repost = vi.fn(async () => undefined)
@@ -421,12 +421,10 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     await loaded()
     await waitFor(() => expect(screen.getAllByTestId('post').every((c) => c.dataset.variant === 'v8')).toBe(true))
     const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
-    // Not on the card itself.
-    for (const id of ['repost-action', 'save-action']) expect(within(photo).queryByTestId(id), id).toBeNull()
-    const more = within(photo).getByRole('button', { name: 'More options for this post by Priya Example' })
-    expect(more.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(more)
-    const menu = within(photo).getByTestId('overflow-menu')
+    const menu = within(photo).getByTestId('post-actions')
+    await within(menu).findByTestId('save-action')
+    const order = ['like-action', 'comment-toggle', 'repost-action', 'save-action', 'share-action'].map((id) => within(menu).getByTestId(id))
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await waitFor(() => expect(within(menu).getByTestId('repost-action').textContent).toBe('Repost, 3 reposts'))
     const button = await within(menu).findByRole('button', { name: 'Save' })
     const r = await axe.run(menu, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
@@ -446,7 +444,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
     const faces = await within(photo).findByTestId('v8-reaction-faces')
     const line = within(faces).getByTestId('v8-reaction-line')
-    await waitFor(() => expect(line.textContent).toBe('Lena and Marcus reacted'))
+    await waitFor(() => expect(line.textContent).toBe('Lena and Marcus reactedWatch'))
     expect(line.getAttribute('aria-label')).toBe('Lena and Marcus reacted. See the reactions')
     expect(line.getAttribute('href')).toBe('/app/post/t-1')
     const people = within(faces).getAllByTestId('v8-reaction-face')
@@ -607,7 +605,7 @@ describe.each(['light', 'dark'] as const)('reaction posts on Home, %s skin: the 
       ['Lena Example’s photo reaction', `/app/post/${R1.id}`],
       ['Marcus Example’s reaction', `/app/post/${R2.id}`],
     ])
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Lena and Marcus reacted')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Lena and Marcus reactedWatch')
   })
 
   it('a reaction whose original is not in the feed stays as a corner frame: who reacted, to whom, both pages linked, its own actions, and React answering the original', async () => {
@@ -677,7 +675,7 @@ describe.each(['light', 'dark'] as const)('reaction posts on Home, %s skin: the 
     await waitFor(() => expect(feedCards()[0].dataset.postId).toBe(MINE.id), { timeout: 4000 })
     await waitFor(() => fireEvent.click(within(feedCards()[0]).getByRole('button', { name: /^More options/ })), { timeout: 4000 })
     expect(await screen.findByRole('button', { name: /Delete/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Edit/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Edit/ })).toBeTruthy()
   })
 
   it('a reaction with a picture is watched, its words under it once; a recorded one (clips, no media of its own) shows its first clip', async () => {

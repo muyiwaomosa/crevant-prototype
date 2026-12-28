@@ -44,6 +44,8 @@ type Props = {
   /** The card's own Like, Comment and Share buttons (FullPost). */
   like: ReactNode
   comment: ReactNode
+  repost: ReactNode
+  save: ReactNode
   share: ReactNode
   takeAllowed: boolean
   /** Reacting is open here at all (the switch and video posts): the pill then reacts to the original. */
@@ -74,7 +76,7 @@ export function V8HomeReactionCard(props: Props) {
   )
 }
 
-function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, views, inClique, like, comment, share, takeAllowed, reactionsOpen, identityOn, onReactUse, above, below, group }: Props & { group: ReactionGroup | null }) {
+function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, views, inClique, like, comment, repost, save, share, takeAllowed, reactionsOpen, identityOn, onReactUse, above, below, group }: Props & { group: ReactionGroup | null }) {
   const skin = useV8Skin()
   const me = useMaybeMyProfile()?.profile.id
   const perm = usePermanenceDisplay(reaction)
@@ -162,6 +164,8 @@ function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, vie
         <div className="v8f-acts" data-testid="post-actions">
           {like}
           {comment}
+          {repost}
+          {save}
           {share}
           {reactTo && <V8HomeReact post={reactTo} identityOn={identityOn} onUse={onReactUse} />}
         </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // My Split and Community Champions under design_v3, the calmer look (founder approved, Dec 28, 2026): one cobalt card with
-// a ring, tinted ways to earn, and Champions as chips, a tinted podium, the member's own place and one quiet list. Other
+// a ring, a tinted row for each way to earn, More, and Champions as chips, a tinted podium, the member's own place and one quiet list. Other
 // members' points rounded, the same markup in both skins (the skin is CSS only), and with design_v3 off both pages
 // exactly as before.
 import { readFileSync } from 'node:fs'
@@ -132,23 +132,29 @@ function renderSplit(api: AppApi, at = '/app/split') {
 
 describe('v8 My Split (design_v3)', () => {
   for (const s of SKINS) {
-    it(`${s}: one card with the points toward qualifying and the balance, then three ways to earn in their own tints`, async () => {
+    it(`${s}: the card (Simulated, this week, the balance in the ring, what comes next), then every way to earn in its own tint`, async () => {
       skin(s)
       renderSplit(splitApi())
       const hero = await screen.findByTestId('v3-split-hero')
-      await waitFor(() => expect(within(hero).getByTestId('v3-split-ring').textContent).toBe('120.5 of 500 to qualify'))
-      // The same figure as the Qualifying row's own line.
+      await waitFor(() => expect(within(hero).getByTestId('v3-split-week-pill').textContent).toBe('+8 this week'))
+      expect(within(hero).getByTestId('v3-split-simulated').textContent).toBe('Simulated')
+      expect(within(hero).getByTestId('v3-split-ring').textContent).toBe('1,200Connection Points')
+      // The status is the More row's own line, word for word.
+      expect(within(hero).getByTestId('v3-split-hero-status').textContent).toBe('120.5 of 500 to qualify')
       const row = screen.getAllByTestId('v3-split-more-row').find((b) => b.dataset.key === 'connection')!
       expect(row.textContent).toContain('120.5 of 500 to qualify')
       expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-      const tiles = within(await screen.findByTestId('v3-split-earn-list')).getAllByTestId('v3-split-earn-row')
-      expect(tiles.map((r) => r.dataset.card)).toEqual(['engage', 'create', 'invite'])
-      expect(new Set(tiles.map((r) => r.style.getPropertyValue('--pt'))).size).toBe(3)
-      fireEvent.click(tiles[0])
+      const rows = screen.getAllByTestId('v3-split-earn-row')
+      expect(rows.map((r) => r.dataset.card)).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
+      expect(rows.map((r) => r.querySelector('.sp3-earn-row-title')!.textContent)).toEqual(['Connect', 'Engage · +1 CP', 'Stay connected · up to 3.75x', 'Create', 'Invite · +10 CP'])
+      expect(new Set(rows.map((r) => r.style.getPropertyValue('--pt'))).size).toBe(5)
+      fireEvent.click(rows[1])
       const card = within(await screen.findByTestId('v3-split-earn-sheet')).getByTestId('split-earn-card')
       expect(card.dataset.card).toBe('engage')
-      expect(card.style.getPropertyValue('--pt')).toBe(tiles[0].style.getPropertyValue('--pt'))
+      expect(card.style.getPropertyValue('--pt')).toBe(rows[1].style.getPropertyValue('--pt'))
       expect(within(card).getByTestId('split-earn-value').textContent).toBe('+1 CP')
+      expect(within(card).getByTestId('split-earn-detail').textContent).toBe(rows[1].querySelector('.sp3-earn-line')!.textContent)
+      expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
     })
   }
 
@@ -467,7 +473,7 @@ describe('v8/split.css', () => {
   })
 
   it('both skins: the ways to earn, the podium, the chips and the member’s place have their dark values; reduced motion turns the press off', () => {
-    for (const k of ['.sp3-earn-row', '.sp3-earn-icon', '.v8s-tile', '.sp3-earn-paused', '.v8c-me', '.v8c-switch', '.v8c-ped', '.v8c-av', ".v8c-periods > button[aria-selected='true']"])
+    for (const k of ['.sp3-earn-row', '.sp3-earn-tile', '.v8s-tile', '.sp3-earn-paused', '.v8c-me', '.v8c-switch', '.v8c-ped', '.v8c-av', ".v8c-periods > button[aria-selected='true']"])
       expect(selectors(css).some((x) => x.startsWith(":root[data-design-v3][data-theme='dark']") && x.includes(k)), k).toBe(true)
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sp3-earn-row:active \{\s*transform: none;/)
   })
