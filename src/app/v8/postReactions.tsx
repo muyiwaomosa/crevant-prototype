@@ -14,10 +14,11 @@ const kindLabel = (r: Post) => (r.media?.kind === 'photo' ? 'photo reaction' : '
  * the member may react. Nothing while reactions are off or the read is missing; nothing at all under a post nobody has
  * reacted to that the member can't react to either.
  */
-export function PostReactionsRail({ post, canReact, onReact, exclude, title }: { post: Pick<Post, 'id' | 'author' | 'media'>; canReact: boolean; onReact?: () => void; exclude?: string; title?: string }) {
+export function PostReactionsRail({ post, canReact, onReact, exclude, title, read }: { post: Pick<Post, 'id' | 'author' | 'media'>; canReact: boolean; onReact?: () => void; exclude?: string; title?: string; /** The same read, where the page around it already made it. */ read?: { data: Post[] | null | undefined; error: unknown } }) {
   const api = useAppApi()
   const on = useFeaturesState()?.reactions === true
-  const takes = useLoad(async () => (on && api.postTakes ? await api.postTakes(post.id) : null), [api, post.id, on])
+  const own = useLoad(async () => (on && !read && api.postTakes ? await api.postTakes(post.id) : null), [api, post.id, on, !read])
+  const takes = read ?? own
   if (!on || takes.data === null || takes.error !== null) return null
   const list = (takes.data ?? []).filter((r) => r.id !== exclude)
   const loading = takes.data === undefined

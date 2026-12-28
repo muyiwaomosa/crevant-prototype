@@ -52,6 +52,8 @@ type Props = {
   onReactUse?: () => void
   above?: ReactNode
   below?: ReactNode
+  /** The feed's own: any reaction sharing this card is one of its posts, so your own keeps Edit and Delete. */
+  onDeleted?: (id: string) => void
 }
 
 const SWIPE = 48
@@ -67,7 +69,7 @@ export function V8HomeReactionCard(props: Props) {
   if (shown === 0) return <Card {...props} group={group} />
   return (
     <ReactionGroupContext.Provider value={group}>
-      <PostItem key={all[shown].id} post={all[shown]} />
+      <PostItem key={all[shown].id} post={all[shown]} onDeleted={props.onDeleted} />
     </ReactionGroupContext.Provider>
   )
 }

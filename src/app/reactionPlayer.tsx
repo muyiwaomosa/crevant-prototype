@@ -11,6 +11,7 @@ import { TEXT_SHOW_MS } from './takeSequence'
 import { LOWERED_VOLUME } from './reactionQuestions'
 import { takeHandoff, useIsPostPage, writeHandoff } from './playbackHandoff'
 import { NEXT_REACTION_ORIGINAL_SOUND, reactionOriginalSound, setReactionOriginalSound, type ReactionOriginalSound } from './videoAutoplay'
+import { LinkedText } from '../lib/linkify'
 import { CinemaCards, useCinema } from './v8/cinemaCards'
 import { ReactionLayoutBar, reactionLayoutMode, useReactionLayoutMode } from './reactionLayout'
 
@@ -702,7 +703,7 @@ export function ReactionPlayer({
         cinema={cinema}
         label={label}
         reaction={clipVideos}
-        original={original.kind === 'video' ? originalVideo : original.kind === 'still' ? <div className={original.bare ? 'cine-fill' : 'cine-words'}>{original.node}</div> : null}
+        original={original.kind === 'video' ? originalVideo : original.kind === 'still' ? <div className="cine-fill">{original.node}</div> : null}
         state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'}
         onToggle={() => (!started || ended ? start() : setPlaying((p) => !p))}
         t={t}
@@ -1036,7 +1037,7 @@ export function RecordedReaction({
       ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: originalMs ?? 0, aspect }
       : identity && media?.kind === 'photo'
         ? { kind: 'still', node: <PhotoThumb post={{ id: original.id, media } as Post} />, aspect, bare: true }
-        : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p>, aspect }
+        : { kind: 'still', node: cinema ? <p className="cine-words" data-long={original.body.length > 140 ? '' : undefined}><LinkedText text={original.body} /></p> : <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p>, aspect }
   const linksFor = (s: Timeline['segments'][number]) => clips?.[`${takeId}:${pieces[s.index].position}`] ?? null
   const player = (
       <ReactionPlayer

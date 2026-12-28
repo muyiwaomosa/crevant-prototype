@@ -1188,7 +1188,8 @@ function MemberProfile({ username }: { username: string }) {
             </>
           ) : (
             <p className="text-body font-semibold leading-snug">
-              {reactionsTab
+              {/* Under design_v3 this shows only when there are no reactions either (Posts holds both). */}
+              {reactionsTab && !merged
                 ? `${m.displayName} hasn't shared an original post yet. Their reactions are in the Reactions tab.`
                 : m.followedByMe
                 ? `${m.displayName} hasn't posted yet. When they do, it will appear on your Home feed.`

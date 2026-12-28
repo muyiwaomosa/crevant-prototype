@@ -197,6 +197,13 @@
   -webkit-backdrop-filter: var(--v8-glass-blur);
   backdrop-filter: var(--v8-glass-blur);
 }
+/* Beside the rails (tablet and desktop) the bar belongs to the column, so it lines up with the post. */
+@media (min-width: 700px) {
+  :root[data-design-v3] .v8o-postpage .v8o-composer {
+    position: sticky;
+    max-width: none;
+  }
+}
 :root[data-design-v3] .v8o-postpage .v8o-composer form {
   display: flex;
   align-items: center;

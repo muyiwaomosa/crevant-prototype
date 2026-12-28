@@ -120,9 +120,7 @@ export function V8ReactionCinema(p: V8ReactionParts & { pieces: TakePiece[] | nu
         </CinemaContext.Provider>
         <div className="cine-foot" data-testid="v8-reaction-box">
           {words !== '' && !wordsOnCard && (
-            <p className="cine-cap" data-testid="post-caption">
-              <LinkedText text={words} />
-            </p>
+            <CinemaCaption key={post.id} text={words} />
           )}
           <p className="cine-by">
             {name} · <When iso={post.createdAt} />
@@ -153,7 +151,45 @@ export function V8ReactionCinema(p: V8ReactionParts & { pieces: TakePiece[] | nu
         {p.after}
         {answer.sheet}
       </div>
-      <PostReactionsRail post={original} canReact={false} exclude={post.id} title="More reactions" />
+      <PostReactionsRail post={original} canReact={false} exclude={post.id} title="More reactions" read={takes} />
+    </article>
+  )
+}
+
+/** What the reactor said: two lines, and all of it on a tap where there is more. */
+function CinemaCaption({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > 80 || text.split('\n').length > 2
+  return (
+    <div className="cine-capbox">
+      <p className="cine-cap" data-open={open || !long ? '' : undefined} data-testid="post-caption">
+        <LinkedText text={text} />
+      </p>
+      {long && (
+        <button type="button" className="cine-capmore" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="v8-cinema-caption-more">
+          {open ? 'Less' : 'More'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** While the page learns which kind of reaction this is: the empty stage, so nothing else flashes first. */
+export function V8ReactionLoading({ parent, label }: { parent: string; label: string }) {
+  const back = useBack(parent)
+  useHideMemberChrome(useNarrow())
+  return (
+    <article aria-label={label} aria-busy="true" className="v8o-rx cine" data-testid="v8-reaction-loading">
+      <div className="cine-stage">
+        <div className="cine-tools cine-tools-wait">
+          <button type="button" className="cine-glass" onClick={back} aria-label="Close" data-testid="nav-back">
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        <p className="sr-only" role="status">
+          Loading reaction
+        </p>
+      </div>
     </article>
   )
 }
@@ -294,7 +330,7 @@ function UploadedReaction({ post, original, autoStart }: { post: Post; original:
         </span>
       ) : (
         <p className="cine-words" data-long={text.length > 140 ? '' : undefined}>
-          {text}
+          <LinkedText text={text} />
         </p>
       )}
     </div>

@@ -23,7 +23,7 @@ import { V8BackBar, useV8Skin } from './otherShared'
 import { V8Icon } from './homeShared'
 import { personStyle } from './person'
 import { PostReactionsRail } from './postReactions'
-import { V8ReactionCinema } from './reactionCinema'
+import { V8ReactionCinema, V8ReactionLoading } from './reactionCinema'
 import { frameRatio } from './tileShape'
 import './feed.css'
 
@@ -314,7 +314,8 @@ export function V8PostPage({
     // The Cinema cards for every reaction whose original is live (its video, photo or words): recorded, uploaded, a
     // photo or words. They wait for the take's pieces, so the page never flips from one to the other.
     const live = reaction.state === 'available' && !!reaction.original
-    if (settled && live && layout !== 'written' && layout !== 'sequenced') return <V8ReactionCinema {...parts} reaction={reaction} view={view} recorded={layout === 'recorded'} pieces={pieces} />
+    if (!settled && live) return <V8ReactionLoading parent={parent} label={`Post by ${post.author.displayName}`} />
+    if (live && layout !== 'written' && layout !== 'sequenced') return <V8ReactionCinema {...parts} reaction={reaction} view={view} recorded={layout === 'recorded'} pieces={pieces} />
     return <V8ReactionDetail {...parts} reaction={reaction} view={view} recorded={layout === 'recorded'} />
   }
   return <V8PostDetail {...parts} />

@@ -95,7 +95,10 @@ export function V8CatchUpPage() {
       const fresh = earlier.filter((p) => !known.has(p.id))
       setPosts([...fresh, ...posts])
       // On to the oldest of them, so the story still runs in order.
-      if (fresh[0]) setAt(fresh[0].id)
+      if (fresh[0]) {
+        setAt(fresh[0].id)
+        setDone(false)
+      }
       setHasEarlier(earlier.length === 20)
     } catch (e) {
       setError(e)
@@ -197,7 +200,7 @@ export function V8CatchUpPage() {
           </div>
         </HomeCardsProvider>
         <button type="button" onClick={() => go(index + 1)} className="v8s-link v8s-next" data-testid="v8-catch-up-next">
-          {last ? `See ${first}’s earlier posts` : 'Next post'}
+          {!last ? 'Next post' : hasEarlier ? 'Finish' : `See ${first}’s earlier posts`}
           <ChevronRight className="size-4" strokeWidth={2.4} aria-hidden="true" />
         </button>
       </section>
@@ -213,7 +216,7 @@ export function V8CatchUpPage() {
         <span aria-hidden="true">{m.inMyClique ? 'Your Clique' : 'Catching up'}</span>
         <span className="w-11" aria-hidden="true" />
       </div>
-      <CatchUpHeader member={m} count={posts ? 0 : null} onChange={(next) => member.setData((x) => (x ? { ...x, ...next } : x))} />
+      <CatchUpHeader member={m} count={posts && !hasEarlier ? 0 : null} onChange={(next) => member.setData((x) => (x ? { ...x, ...next } : x))} />
       {error !== null && <ErrorNote error={error} />}
       {posts === null && error === null && (
         <div role="status" aria-label="Loading unseen posts…">
@@ -230,6 +233,11 @@ export function V8CatchUpPage() {
         <p className="v8s-caught" data-testid="caught-up">
           <Check className="size-4 shrink-0" strokeWidth={2.6} aria-hidden="true" /> Nothing new from {m.displayName}. Here are their earlier posts.
         </p>
+      )}
+      {hasEarlier && (
+        <button type="button" onClick={showEarlier} disabled={loadingEarlier} className="v8s-link" data-testid="v8-catch-up-more">
+          {loadingEarlier ? 'Loading…' : 'Show earlier unseen posts'}
+        </button>
       )}
       {posts && posts.length > 0 && (
         <button

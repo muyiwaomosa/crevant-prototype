@@ -2,7 +2,7 @@
 // v8.3 Back (founder report, Dec 26, Production: "I clicked on a post from Trending posts and when I went back it didn't
 // take me back to where I clicked from"). Back, the in-app arrows and the browser's or Android's own, returns to exactly
 // where the member came from: the same screen, the same segment (in the address), the same scroll position, and for
-// sideways rows (Home's Trending carousel) the same card. Against the real members area with an in-memory data layer;
+// sideways rows (Home's Clique) the same place. Against the real members area with an in-memory data layer;
 // jsdom has no layout, so the window's scroll is modelled as window.scrollY (moved by scrollTo) and a row's as scrollLeft.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
@@ -257,7 +257,7 @@ describe('restoreScroll: Back puts a scroller where it was and holds it while th
     expect(done).toHaveBeenCalledWith(true)
   })
 
-  it('a layout change that pulls the page back to the top after it got there (the founder’s Trending case) is undone', () => {
+  it('a layout change that pulls the page back to the top after it got there (the founder’s case) is undone', () => {
     let pos = 0
     const done = vi.fn()
     restoreScroll(() => pos, (v) => (pos = v), 1866, done)
@@ -317,58 +317,62 @@ describe('the switches are known in the first frame once loaded (no classic-layo
   })
 })
 
-describe('Home → Trending card → post → Back (the founder’s report)', () => {
-  const trendingCard = (id: string) => {
-    const a = document.querySelector(`[data-testid="v8-home-trending-card"][href="/app/post/${id}"]`)
-    if (!a) throw new Error(`no trending card ${id}`)
-    return a
+describe('Home → a post in the feed → Back (the founder’s report)', () => {
+  const clique = [PRIYA, LENA, MARCUS].map((p) => ({ ...p, followedAt: ago(100), inMyClique: true, cliqueAddedAt: ago(90), activeSupporter: false, muted: false, supportChoice: null, latestPostAt: ago(1) }))
+  /** The card's own link to its post (its words), once the card is drawn. */
+  const openPost = async (id: string) => {
+    const link = await waitFor(() => {
+      const a = document.querySelector(`[data-testid="post"][data-variant="v8"][data-post-id="${id}"] a[href="/app/post/${id}"]`)
+      if (!a) throw new Error(`no card for ${id}`)
+      return a
+    })
+    fireEvent.click(link)
+    await waitFor(() => expect(here).toBe(`/app/post/${id}`))
   }
 
   it.each([
     ['the post page’s own Back', 'in-app'],
     ['the browser or Android Back', 'system'],
-  ])('%s returns to Home at the same scroll position with the carousel at the same card', async (_what, how) => {
-    renderAt('/app', makeApi())
-    const list = await screen.findByTestId('v8-home-trending-list')
-    await within(list).findAllByTestId('v8-home-trending-card')
+  ])('%s returns to Home at the same scroll position, with Your Clique’s row where it was', async (_what, how) => {
+    renderAt('/app', makeApi({}, { relationships: async () => clique }))
+    const row = await screen.findByTestId('clique-strip')
+    await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
+    await waitFor(() => expect(within(row).getAllByTestId('clique-portrait')).toHaveLength(3))
     scrollPageTo(1866)
-    list.scrollLeft = 624
-    fireEvent.scroll(list)
-    fireEvent.click(trendingCard('pop-3'))
-    await waitFor(() => expect(here).toBe('/app/post/pop-3'))
+    row.scrollLeft = 224
+    fireEvent.scroll(row)
+    await openPost('h-3')
     await screen.findAllByTestId('nav-back')
     // A new page opens at the top.
     await waitFor(() => expect(window.scrollY).toBe(0))
     if (how === 'in-app') fireEvent.click(screen.getAllByTestId('nav-back')[0])
     else act(() => go(-1))
     await waitFor(() => expect(here).toBe('/app'))
-    const back = await screen.findByTestId('v8-home-trending-list')
+    const back = await screen.findByTestId('clique-strip')
     await waitFor(() => expect(window.scrollY).toBe(1866))
-    await waitFor(() => expect(back.scrollLeft).toBe(624))
-    // The card that was tapped is still in the carousel, where it was.
-    expect(within(back).getByRole('link', { name: /Trending number 3/ })).toBeTruthy()
+    await waitFor(() => expect(back.scrollLeft).toBe(224))
+    // The card that was opened is still in the feed.
+    expect(document.querySelector('[data-testid="post"][data-post-id="h-3"]')).toBeTruthy()
   })
 
   it('a page that shrinks for a moment while Home comes back never overwrites the kept place', async () => {
     renderAt('/app', makeApi())
-    await screen.findByTestId('v8-home-trending-list')
+    await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     scrollPageTo(1500)
-    fireEvent.click(trendingCard('pop-1'))
-    await waitFor(() => expect(here).toBe('/app/post/pop-1'))
+    await openPost('h-1')
     act(() => go(-1))
     await waitFor(() => expect(here).toBe('/app'))
     // The browser pulls the page to the top mid-restore (a short frame): put back, and the kept place is still 1500.
     scrollPageTo(0)
     await waitFor(() => expect(window.scrollY).toBe(1500))
-    fireEvent.click(trendingCard('pop-2'))
-    await waitFor(() => expect(here).toBe('/app/post/pop-2'))
+    await openPost('h-2')
     act(() => go(-1))
     await waitFor(() => expect(here).toBe('/app'))
     await waitFor(() => expect(window.scrollY).toBe(1500))
   })
 
   it('a row’s kept place is keyed by the history entry, the page’s address and the row', () => {
-    expect(keptRowKey({ key: 'k1', pathname: '/app', search: '' }, 'home-trending')).toBe('k1.x./app.home-trending')
+    expect(keptRowKey({ key: 'k1', pathname: '/app', search: '' }, 'clique-strip')).toBe('k1.x./app.clique-strip')
     expect(keptRowKey({ key: 'k1', pathname: '/app/discover', search: '?tab=topics' }, 'creators')).not.toBe(keptRowKey({ key: 'k1', pathname: '/app/discover', search: '' }, 'creators'))
   })
 })
@@ -402,31 +406,34 @@ describe('segments are kept in the address, so Back returns to the same one', ()
   })
 })
 
-describe('the Activity Centre: Your activity’s Back', () => {
+describe('Activity: your own history is the My Activity tab, kept in the address', () => {
   const ACT = { activityCentre: true, activityCentreAvailable: true, activityFeed: true }
+  const mineItem = { kind: 'like', at: ago(1), postId: 'h-2', commentId: null, excerpt: null, postExcerpt: 'Wild garlic season', author: MARCUS }
+  const api = () => makeApi(ACT, { activityFeed: async () => ({ items: [], more: false }), myActivity: async () => [mineItem] })
+  const tab = () => screen.findByRole('button', { name: 'My Activity' })
 
-  it('goes back to the Activity Centre entry it came from, not a new entry on top of Your activity', async () => {
-    renderAt('/app/activity', makeApi(ACT, { activityFeed: async () => ({ items: [], more: false }) }))
-    // The feed's own quiet link to Your activity.
-    const mine = await waitFor(() => {
-      const a = document.querySelector('a[href="/app/activity?view=mine"]')
-      if (!a) throw new Error('no Your activity link')
-      return a
-    })
-    fireEvent.click(mine)
-    await waitFor(() => expect(here).toBe('/app/activity?view=mine'))
-    const back = await screen.findByTestId('your-activity-back')
-    expect(back.getAttribute('href')).toBe('/app/activity')
-    fireEvent.click(back)
+  it('My Activity → a post → Back: My Activity again, where it was; the tab adds no Back step of its own', async () => {
+    renderAt('/app', api())
+    fireEvent.click(await screen.findByTestId('header-activity'))
     await waitFor(() => expect(here).toBe('/app/activity'))
-    // A history Back, not a push: Forward returns to Your activity.
-    act(() => go(1))
-    await waitFor(() => expect(here).toBe('/app/activity?view=mine'))
+    fireEvent.click(await tab())
+    await waitFor(() => expect(here).toBe('/app/activity?filter=mine'))
+    const link = within(await screen.findByTestId('my-activity-item')).getByRole('link')
+    scrollPageTo(420)
+    fireEvent.click(link)
+    await waitFor(() => expect(here).toBe('/app/post/h-2'))
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/activity?filter=mine'))
+    expect((await tab()).getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => expect(window.scrollY).toBe(420))
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app'))
   })
 
-  it('opened directly (a first entry), it goes to the Activity Centre', async () => {
-    renderAt('/app/activity?view=mine', makeApi(ACT, { activityFeed: async () => ({ items: [], more: false }) }))
-    fireEvent.click(await screen.findByTestId('your-activity-back'))
-    await waitFor(() => expect(here).toBe('/app/activity'))
+  it('an old link to Your activity (?view=mine) opens the tab, replacing the entry', async () => {
+    renderAt('/app/activity?view=mine', api())
+    await waitFor(() => expect(here).toBe('/app/activity?filter=mine'))
+    expect((await tab()).getAttribute('aria-pressed')).toBe('true')
+    expect(await screen.findByTestId('my-activity-item')).toBeTruthy()
   })
 })

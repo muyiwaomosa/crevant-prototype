@@ -102,7 +102,10 @@ export function CinemaCards({
   const done = total > 0 ? Math.min(1, t / total) : 0
   const card = (side: Side, body: ReactNode) => (
     <div className="cine-card" data-side={side} data-testid={side === 'reaction' ? 'reaction-own' : 'reaction-original'} style={personStyle(side === 'reaction' ? reactor.id : o.authorId)}>
-      <div className="cine-media">{body}</div>
+      {/* Words sit above the card's own button, so they scroll and their links open; a tap on them does what it does. */}
+      <div className="cine-media" onClick={(e) => (e.target as Element).closest('.cine-words') && !(e.target as Element).closest('a') && open(side)}>
+        {body}
+      </div>
       <button type="button" className="cine-tap" aria-label={full ? 'Show both' : `Show ${names[side]} full`} aria-pressed={full === side} onClick={() => open(side)} data-testid={`v8-cinema-open-${side}`} />
       {side === 'original' ? (
         <Link to={`/app/post/${o.id}`} className="cine-tag" aria-label={`Open ${o.name}’s ${o.noun}`} data-testid="watch-original">

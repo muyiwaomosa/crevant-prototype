@@ -180,6 +180,11 @@
   -webkit-line-clamp: 9;
   overflow: hidden;
 }
+/* On its own page a post of words is there in full. */
+:root[data-design-v3] .v8o-post .v8f-words > [data-testid='post-caption'] {
+  display: block;
+  overflow: visible;
+}
 :root[data-design-v3] .v8f-kicker {
   display: block;
   color: var(--v8-ink2);

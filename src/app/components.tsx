@@ -552,6 +552,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         reactionsOpen={reactionsOn && videoReactions}
         identityOn={identityOn}
         onReactUse={markTipSeen}
+        onDeleted={onDeleted}
         above={
           (repostLine || post.suggestion) && (
             <>

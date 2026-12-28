@@ -110,6 +110,7 @@
 :root[data-design-v3] .cine-words {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   align-content: center;
   margin: 0;
@@ -345,6 +346,29 @@
   font: 700 18px/24px var(--v8-font-body);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+}
+:root[data-design-v3] .cine-cap[data-open] {
+  display: block;
+  max-height: 34svh;
+  overflow: auto;
+}
+:root[data-design-v3] .cine-capmore {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -14px 0 -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.82);
+  font: 650 14px/20px var(--v8-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] .cine-tools-wait {
+  padding: 18px 4px;
+}
+:root[data-design-v3] .cine-words a {
+  text-decoration: underline;
 }
 :root[data-design-v3] .cine-cap a {
   text-decoration: underline;

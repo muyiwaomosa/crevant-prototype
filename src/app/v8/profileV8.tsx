@@ -394,8 +394,11 @@ export function V8Masonry({
 export type TileMark = 'Reaction' | 'Story'
 
 function ProfileTile({ post, repost, sharer, action, unavailable, mark }: { post: Post; repost?: boolean; sharer?: string; action?: ReactNode; unavailable: boolean; mark: TileMark | null }) {
-  const take = !!usePostReaction(post.id)?.reaction || mark === 'Reaction'
-  const label = `${tileLabel(post, { take, repost, sharer, length: post.media?.kind === 'video' })}${mark === 'Story' ? '. With a story' : ''}`
+  const reaction = usePostReaction(post.id)?.reaction ?? null
+  const take = !!reaction || mark === 'Reaction'
+  const to = !reaction ? '' : reaction.state !== 'available' ? 'The original post isn’t available' : reaction.original ? `To ${reaction.original.author.displayName}’s post` : ''
+  const parts = [tileLabel(post, { take, repost, sharer, length: post.media?.kind === 'video' }), to, mark === 'Story' ? 'With a story' : '']
+  const label = parts.filter(Boolean).reduce((a, b) => `${a}${/[.!?…]$/.test(a) ? '' : '.'} ${b}`)
   return <ClassicTile post={post} label={label} mark={mark === 'Story' ? 'Story' : repost ? 'Repost' : null} unavailable={unavailable} action={action} state={take ? { play: true } : undefined} />
 }
 

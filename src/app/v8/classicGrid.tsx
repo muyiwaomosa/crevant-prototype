@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Play } from 'lucide-react'
 import type { Post } from '../api'
@@ -66,7 +66,7 @@ export function ClassicTile({
         data-post-id={post.id}
         data-unavailable={unavailable ? 'true' : undefined}
       >
-        {reaction ? <ReactionThumbArt d={thumbFromTake(post, reaction)} size="tile" /> : <PostTileArt post={post} />}
+        {reaction ? <ReactionThumbArt d={thumbFromTake(post, reaction)} size="tile" /> : <PostTileArt post={post} unavailable={unavailable} />}
         {mark && (
           <span className="v8g-mark" aria-hidden="true" data-testid="grid-tile-badges" data-mark={mark.toLowerCase()}>
             {mark}
@@ -99,16 +99,12 @@ export function ClassicGridSkeleton({ label = 'Loading posts', lead = false }: {
   )
 }
 
-function PostTileArt({ post }: { post: Post }) {
+function PostTileArt({ post, unavailable = false }: { post: Post; unavailable?: boolean }) {
   const skin = useV8Skin()
   const chosen = usePostExtras(post.media ? null : post.id)?.skin
   const field = isPostSkinId(chosen) ? skinField(chosen, skin, V8_LIGHT_BLOCKS[0]) : null
-  if (post.media?.kind === 'photo')
-    return (
-      <span className="v8g-pic" aria-hidden="true">
-        <PhotoArt postId={post.id} />
-      </span>
-    )
+  if (unavailable) return <WordsArt text="This post is no longer available" />
+  if (post.media?.kind === 'photo') return <PhotoArt post={post} />
   if (post.media?.kind === 'video')
     return (
       <span className="v8g-pic" aria-hidden="true">
@@ -119,19 +115,29 @@ function PostTileArt({ post }: { post: Post }) {
         </span>
       </span>
     )
+  return <WordsArt text={tileExcerpt(post.body)} style={field ? { background: field.field, color: field.text } : undefined} />
+}
+
+function WordsArt({ text, style }: { text: string; style?: CSSProperties }) {
   return (
-    <span className="v8g-words" aria-hidden="true" data-testid="grid-tile-text-box" style={field ? { background: field.field, color: field.text } : undefined}>
-      <span data-testid="grid-tile-text">{tileExcerpt(post.body)}</span>
+    <span className="v8g-words" aria-hidden="true" data-testid="grid-tile-text-box" style={style}>
+      <span data-testid="grid-tile-text">{text}</span>
     </span>
   )
 }
 
-/** A photo's feed picture. One that can't load is reported (mosaicGrid.tsx), so Discover's grid closes up around it. */
-function PhotoArt({ postId }: { postId: string }) {
+/** A photo's feed picture. One that can't load is reported (mosaicGrid.tsx), so Discover's grid closes up around it; anywhere
+    else its words stand in for it (or its maker's name), never an empty tile. */
+function PhotoArt({ post }: { post: Post }) {
+  const postId = post.id
   const { links, failed } = usePhotoLinks(postId)
   useEffect(() => {
     if (links === null) markMediaBroken(postId)
   }, [links, postId])
-  if (!links) return null
-  return <img src={links.feed} alt="" loading="lazy" decoding="async" onError={() => (markMediaBroken(postId), failed())} data-testid="grid-photo" />
+  if (links === null) return <WordsArt text={tileExcerpt(post.body) || post.author.displayName} />
+  return (
+    <span className="v8g-pic" aria-hidden="true">
+      {links && <img src={links.feed} alt="" loading="lazy" decoding="async" onError={() => (markMediaBroken(postId), failed())} data-testid="grid-photo" />}
+    </span>
+  )
 }
