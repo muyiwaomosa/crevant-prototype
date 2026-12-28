@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Play } from 'lucide-react'
 import type { Post } from '../api'
-import { PhotoThumb } from '../media'
+import { usePhotoLinks } from '../media'
+import { markMediaBroken } from '../mosaicGrid'
 import { usePostExtras } from '../postExtras'
 import { isPostSkinId, skinField } from '../postSkins'
 import { tileExcerpt } from '../profileGrid'
@@ -12,7 +13,7 @@ import { formatDuration } from '../videoPrep'
 import { V8_LIGHT_BLOCKS } from '../v8Colour'
 import { useV8Skin } from './homeShared'
 import { personStyle } from './person'
-import { ReactionThumbArt, thumbFromTake } from './reactionThumb'
+import { ReactionThumbArt, reactionLabel, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import './classicGrid.css'
 
 /**
@@ -77,6 +78,27 @@ export function ClassicTile({
   )
 }
 
+/** A reaction read on its own (the reactions feed, the interest page's Reactions): the corner frame, named in full. */
+export function ClassicReactionTile({ d, state }: { d: ReactionThumbData; state?: unknown }) {
+  return (
+    <li className="v8g-cell" style={personStyle(d.reactor.id)}>
+      <Link to={`/app/post/${d.id}`} state={state} aria-label={reactionLabel(d)} className="v8g-tile" data-testid="mosaic-tile" data-kind="reaction" data-post-id={d.id}>
+        <ReactionThumbArt d={d} size="tile" />
+      </Link>
+    </li>
+  )
+}
+
+export function ClassicGridSkeleton({ label = 'Loading posts', lead = false }: { label?: string; lead?: boolean }) {
+  return (
+    <div className="v8g" role="status" aria-label={label} data-lead={lead ? '' : undefined} data-testid="v8-grid-skeleton">
+      {Array.from({ length: lead ? 6 : 9 }, (_, i) => (
+        <span key={i} className="v8g-cell v8g-skel" />
+      ))}
+    </div>
+  )
+}
+
 function PostTileArt({ post }: { post: Post }) {
   const skin = useV8Skin()
   const chosen = usePostExtras(post.media ? null : post.id)?.skin
@@ -84,7 +106,7 @@ function PostTileArt({ post }: { post: Post }) {
   if (post.media?.kind === 'photo')
     return (
       <span className="v8g-pic" aria-hidden="true">
-        <PhotoThumb post={post} />
+        <PhotoArt postId={post.id} />
       </span>
     )
   if (post.media?.kind === 'video')
@@ -102,4 +124,14 @@ function PostTileArt({ post }: { post: Post }) {
       <span data-testid="grid-tile-text">{tileExcerpt(post.body)}</span>
     </span>
   )
+}
+
+/** A photo's feed picture. One that can't load is reported (mosaicGrid.tsx), so Discover's grid closes up around it. */
+function PhotoArt({ postId }: { postId: string }) {
+  const { links, failed } = usePhotoLinks(postId)
+  useEffect(() => {
+    if (links === null) markMediaBroken(postId)
+  }, [links, postId])
+  if (!links) return null
+  return <img src={links.feed} alt="" loading="lazy" decoding="async" onError={() => (markMediaBroken(postId), failed())} data-testid="grid-photo" />
 }

@@ -104,7 +104,6 @@ export function V8ProfileHeader({
   const handleLine: Array<[string, string | undefined]> = [
     [`@${member.username}`, 'profile-username'],
     ...(!member.isMe && topic ? ([[topic, 'profile-topic']] as Array<[string, string]>) : []),
-    ...(since ? ([[since, 'profile-member-since']] as Array<[string, string]>) : []),
   ]
 
   return (
@@ -167,6 +166,11 @@ export function V8ProfileHeader({
             </span>
           ))}
         </p>
+        {since && (
+          <p className="v8p-hdl v8p-joined" data-testid="profile-member-since">
+            {since}
+          </p>
+        )}
         {cliqueSince && (
           <p className="v8p-since" data-testid="profile-clique-since">
             <span aria-hidden="true" />

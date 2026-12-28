@@ -261,6 +261,10 @@
   outline-offset: -2px;
 }
 
+:root[data-design-v3] .v8p-joined {
+  margin-top: 0;
+}
+
 /* Actions. */
 :root[data-design-v3] .v8p-acts {
   margin-top: 16px;
@@ -516,15 +520,16 @@
 }
 :root[data-design-v3] .v8c-tile {
   display: flex;
-  min-height: 118px;
+  min-height: 92px;
   flex-direction: column;
+  gap: 10px;
   justify-content: space-between;
   align-items: flex-start;
   padding: 14px;
   border: 0;
-  border-radius: 26px;
-  background: var(--v8-f);
-  color: var(--v8-t);
+  border-radius: 24px;
+  background: var(--pt);
+  color: var(--pi);
   text-align: left;
   cursor: pointer;
   transition: transform var(--v8-dur-s) var(--v8-spring);
@@ -541,19 +546,19 @@
 }
 :root[data-design-v3] .v8c-ic {
   display: grid;
-  width: 34px;
-  height: 34px;
   place-items: center;
-  border-radius: 50%;
-  background: var(--v8c-pill);
 }
 :root[data-design-v3] .v8c-ic svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+}
+:root[data-design-v3][data-theme='dark'] .v8c-tile {
+  background: color-mix(in srgb, var(--pc) 30%, var(--v8-card));
+  color: #ffffff;
 }
 :root[data-design-v3] .v8c-tile b {
   display: block;
-  font: 800 16px/20px var(--v8-font-body);
+  font: 700 16px/20px var(--v8-font-body);
 }
 :root[data-design-v3] .v8c-tile small {
   display: block;
@@ -594,7 +599,7 @@
  */
 :root[data-design-v3] .v8c-bar {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -612,7 +617,7 @@
   place-items: center;
   border: 0;
   border-radius: 999px;
-  background: var(--v8-btn);
+  background: none;
   color: var(--v8-ink);
   cursor: pointer;
 }
@@ -627,6 +632,7 @@
 }
 :root[data-design-v3] .v8c-post {
   display: inline-flex;
+  justify-self: end;
   min-width: 68px;
   height: 44px;
   align-items: center;
@@ -643,14 +649,25 @@
   opacity: 0.5;
   cursor: default;
 }
+/* The post being written, on its maker's soft colour: the picture, then the words. */
+:root[data-design-v3] .v8c-card {
+  padding: 8px;
+  border-radius: 28px;
+  background: var(--pt);
+  color: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .v8c-card {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
+}
 :root[data-design-v3] .v8c-media {
   position: relative;
   overflow: hidden;
-  border-radius: 30px;
+  border-radius: 22px;
 }
 :root[data-design-v3] .v8c-media img,
 :root[data-design-v3] .v8c-media video {
-  border-radius: 30px !important;
+  border-radius: 22px !important;
 }
 :root[data-design-v3] .v8c-mtools {
   position: absolute;
@@ -661,16 +678,16 @@
   gap: 8px;
 }
 :root[data-design-v3] .v8c-mtool {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
   border: 0;
-  border-radius: 50%;
-  background: rgb(10 14 30 / 0.6);
-  color: #ffffff;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  border-radius: 22px;
+  background: #ffffff;
+  color: #101a36;
+  font: 650 15px/1 var(--v8-font-body);
   cursor: pointer;
 }
 :root[data-design-v3] .v8c-mtool:disabled {
@@ -681,26 +698,25 @@
   height: 18px;
 }
 :root[data-design-v3] [data-v8-compose] [data-testid='composer-text'] {
-  min-height: 110px;
-  padding: 16px;
+  min-height: 84px;
+  padding: 12px 10px;
   border: 0;
-  border-radius: 22px;
-  background: var(--v8-input);
-  color: var(--v8-ink);
-  font: 500 16px/23px var(--v8-font-body);
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: 500 17px/24px var(--v8-font-body);
 }
 :root[data-design-v3] [data-v8-compose] [data-testid='composer-text']:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 1px;
 }
 :root[data-design-v3] [data-v8-compose] [data-testid='composer-text']::placeholder {
-  color: var(--v8-ink3);
+  color: inherit;
+  opacity: 0.72;
 }
 :root[data-design-v3] .v8c-label {
   margin: 18px 4px 0;
-  font: 800 13px/1 var(--v8-font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 700 14px/1 var(--v8-font-body);
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8c-tools {
@@ -743,6 +759,16 @@
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
 }
+:root[data-design-v3] .v8c-list[data-quiet] {
+  background: var(--v8-surf);
+  box-shadow: none;
+}
+:root[data-design-v3] .v8c-row-chev {
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8c-row[aria-expanded='true'] .v8c-row-chev {
+  transform: rotate(90deg);
+}
 :root[data-design-v3] .v8c-row {
   display: flex;
   width: 100%;
@@ -761,12 +787,13 @@
 }
 :root[data-design-v3] .v8c-row-ic {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex: none;
   place-items: center;
   border-radius: 12px;
-  background: var(--v8-btn);
+  background: var(--pt, var(--v8-btn));
+  color: var(--pi, inherit);
 }
 :root[data-design-v3] .v8c-row-tx {
   display: flex;
