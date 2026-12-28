@@ -383,6 +383,9 @@
   font: 500 14px/20px var(--v8-font-body);
 }
 :root[data-design-v3] .v8f-cf-who a {
+  display: inline-block;
+  padding: 4px 0;
+  margin: -4px 0;
   color: inherit;
 }
 :root[data-design-v3] .v8f-cf-more {
