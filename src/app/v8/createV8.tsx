@@ -111,7 +111,7 @@ export function V8ComposeRows({ topic, onMention, disabled = false }: { topic: {
           onClick={topic.onToggle}
           disabled={disabled}
           aria-expanded={topic.open}
-          aria-label={topic.chosen ? `Interest: ${topic.label ?? 'change your interest'}` : 'Interest: add an interest'}
+          aria-label={topic.chosen ? `Topic: ${topic.label ?? 'change your topic'}` : 'Topic: add a topic'}
           className="v8c-row"
           data-on={topic.chosen ? '' : undefined}
           data-testid="composer-topic"
@@ -120,8 +120,8 @@ export function V8ComposeRows({ topic, onMention, disabled = false }: { topic: {
             <Hash className="size-5" />
           </span>
           <span className="v8c-row-tx">
-            <b>Interest</b>
-            <span>{topic.chosen ? (topic.label ?? 'Interest added') : 'Help the right people find it'}</span>
+            <b>Topic</b>
+            <span>{topic.chosen ? (topic.label ?? 'Topic added') : 'Pick one so the right people find it'}</span>
           </span>
           <ChevronRight className="v8c-row-chev size-5 shrink-0" aria-hidden="true" />
         </button>

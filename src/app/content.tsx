@@ -300,7 +300,7 @@ export function SubjectPicker(props: SubjectPickerProps) {
   // SP-UX-002 v1.3 S4: while ux13_three_topics is on (and the creator labels are there), up to 3 topics from any
   // categories; otherwise exactly today's picker.
   const three = useFeaturesState()?.ux13ThreeTopics === true
-  return three && props.options ? <ThreeTopicPicker value={props.value} onChange={props.onChange} options={props.options} describedBy={props.describedBy} /> : <LabelSubjectPicker {...props} />
+  return three && props.options ? <ThreeTopicPicker value={props.value} onChange={props.onChange} options={props.options} describedBy={props.describedBy} startOpen={props.startOpen} /> : <LabelSubjectPicker {...props} />
 }
 type SubjectPickerProps = {
   value: PostCategory
@@ -309,6 +309,8 @@ type SubjectPickerProps = {
   topics: Topic[]
   options: PostLabelOptions | null
   describedBy?: string
+  /** Show the topics to choose from straight away (Post was tapped with none chosen). */
+  startOpen?: boolean
 }
 
 /**
@@ -321,13 +323,18 @@ export function ThreeTopicPicker({
   onChange,
   options,
   describedBy,
+  startOpen = false,
 }: {
   value: PostCategory
   onChange: (v: PostCategory) => void
   options: PostLabelOptions
   describedBy?: string
+  startOpen?: boolean
 }) {
-  const [picker, setPicker] = useState(false)
+  const [picker, setPicker] = useState(startOpen)
+  useEffect(() => {
+    if (startOpen) setPicker(true)
+  }, [startOpen])
   const [query, setQuery] = useState('')
   const inputId = useId()
   const { labels } = value

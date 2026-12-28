@@ -526,7 +526,7 @@ describe('Create', () => {
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
   })
 
-  it.each(SKINS)('%s: the media-first composer: New post, Post at the top right, the photo with Change, the caption, Interest, the feed preview; never "Show first to your Clique"', async (skin) => {
+  it.each(SKINS)('%s: the media-first composer: New post, Post at the top right, the photo with Change, the caption, Topic, the feed preview; never "Show first to your Clique"', async (skin) => {
     setSkin(skin)
     const { api, log } = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never, createPhotoPost: vi.fn(async () => ({ id: 'new1' })) as never })
     renderAt('/app/new', api)
@@ -619,6 +619,50 @@ describe('Create', () => {
     await waitFor(() => expect(publish.disabled).toBe(false))
     fireEvent.click(publish)
     await waitFor(() => expect(setPostExtras).toHaveBeenCalledWith('new1', 'seafoam', 'It was hot.\n\n## Then\n\nThey walked out.'))
+  })
+
+  // Founder decision (Dec 28, 2026): a post needs a topic, so Discover knows where it belongs.
+  const TOPICS = [{ slug: 'food', label: 'Food & cooking' }, { slug: 'music', label: 'Music' }]
+  async function writePhoto(extra: Record<string, unknown>) {
+    const createPhotoPost = vi.fn(async () => 'new1')
+    const setPostTopic = vi.fn(async () => undefined)
+    const made = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never, createPhotoPost: createPhotoPost as never, setPostTopic: setPostTopic as never, ...extra } as never)
+    renderAt('/app/new', made.api)
+    await screen.findByTestId('post-composer')
+    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    const layer = await screen.findByTestId('review-layer')
+    const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
+    await waitFor(() => expect(publish.disabled).toBe(false))
+    return { layer, publish, createPhotoPost, setPostTopic }
+  }
+
+  it('Post with no topic asks for one (the picker opens, says why, takes focus) and publishes nothing; with one it posts', async () => {
+    const { layer, publish, createPhotoPost } = await writePhoto({ topics: (async () => TOPICS) as never })
+    const row = await within(layer).findByTestId('composer-topic')
+    expect(row.textContent).toBe('TopicPick one so the right people find it')
+    expect(within(layer).queryByTestId('composer-topic-ask')).toBeNull()
+    fireEvent.click(publish)
+    const ask = await within(layer).findByTestId('composer-topic-ask')
+    expect(ask.getAttribute('role')).toBe('alert')
+    expect(ask.textContent).toBe('Pick a topic to post. It helps the right people find it.')
+    await waitFor(() => expect(document.activeElement).toBe(ask))
+    expect(createPhotoPost).not.toHaveBeenCalled()
+    // From the preview too: Post there comes back to the picker.
+    fireEvent.click(within(layer).getByTestId('v8-preview-open'))
+    fireEvent.click(await within(layer).findByTestId('v8-preview-post'))
+    await waitFor(() => expect(within(layer).queryByTestId('v8-compose-preview')).toBeNull())
+    expect(createPhotoPost).not.toHaveBeenCalled()
+    fireEvent.click(within(within(layer).getByTestId('composer-topic-panel')).getAllByRole('button')[0])
+    fireEvent.click(await screen.findByRole('button', { name: /Food & cooking/ }))
+    await waitFor(() => expect(within(layer).queryByTestId('composer-topic-ask')).toBeNull())
+    fireEvent.click(publish)
+    await waitFor(() => expect(createPhotoPost).toHaveBeenCalledTimes(1))
+  })
+
+  it('topics that can’t be read never keep a post back', async () => {
+    const { publish, createPhotoPost } = await writePhoto({ topics: (async () => Promise.reject(new Error('offline'))) as never })
+    fireEvent.click(publish)
+    await waitFor(() => expect(createPhotoPost).toHaveBeenCalledTimes(1))
   })
 
   it('v8.1 without the read (before 20270131600000): no colour picker and no story field; nothing saved', async () => {

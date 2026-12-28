@@ -763,9 +763,21 @@ function PhotoComposer({
     dropJob();
   }
 
+  // Founder decision (Dec 28, 2026): on Create (design_v3) a post needs a topic, so Discover knows where it belongs. Post
+  // stays tappable and asks for it (askTopic) rather than sitting greyed out with no reason. Never for a reaction (it
+  // follows its original), and never when the topics couldn't be read: nobody is kept from posting by a failed read.
+  const topicPicked = topic !== "" || category.labels.subject !== null || category.labels.topics.length > 0;
+  const topicMissing = porcelain && features?.designV3 === true && Boolean(topics && topics.length > 0) && !topicPicked;
+  const [topicAsks, setTopicAsks] = useState(0);
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current || cannotPost) return;
+    if (topicMissing) {
+      setTopicAsks((n) => n + 1);
+      return;
+    }
+    setTopicAsks(0);
     sending.current = true;
     setError(null);
     const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}\u0000${reactionTo ?? ""}\u0000${reactionComment ?? ""}`;
@@ -1010,9 +1022,10 @@ function PhotoComposer({
             : null
         }
         topicPicker={
-          hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
+          hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} startOpen={topicAsks > 0 && topicMissing} /> : null
         }
-        topicChosen={category.topic !== "" || hasLabels(category.labels)}
+        topicAsks={topicMissing ? topicAsks : 0}
+        topicChosen={topicPicked || (!(porcelain && features?.designV3 === true) && hasLabels(category.labels))}
         topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? null}
         status={
           <>
@@ -1247,6 +1260,8 @@ function SimpleComposer(p: {
   cameraOn: boolean;
   topicPicker: React.ReactNode;
   topicChosen: boolean;
+  /** Times Post was tapped with no topic (0: not asked, or one is chosen): the picker opens and says why. */
+  topicAsks: number;
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
@@ -1260,6 +1275,17 @@ function SimpleComposer(p: {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
+  // Post was tapped with no topic: open the picker, bring it into view, and move there.
+  useEffect(() => {
+    if (p.topicAsks === 0) return;
+    setTopicOpen(true);
+    const t = setTimeout(() => {
+      const ask = document.querySelector<HTMLElement>('[data-testid="composer-topic-ask"]');
+      ask?.scrollIntoView?.({ block: "center" });
+      ask?.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [p.topicAsks]);
   const [styleOpen, setStyleOpen] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
@@ -1395,6 +1421,7 @@ function SimpleComposer(p: {
       )}
       {topicOpen && (
         <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
+          {p.topicAsks > 0 && <TopicAsk />}
           {p.topicPicker}
         </div>
       )}
@@ -1528,12 +1555,12 @@ function SimpleComposer(p: {
                   onClick={a.onClick}
                   disabled={a.disabled}
                   aria-pressed={a.pressed}
-                  aria-label={a.id === "topic" ? (p.topicChosen ? "Interest: change your interest" : "Interest: add an interest") : a.name}
+                  aria-label={a.id === "topic" ? (p.topicChosen ? "Topic: change your topic" : "Topic: add a topic") : a.name}
                   className="v8c-chip"
                   data-testid={a.testId}
                 >
                   <a.Icon aria-hidden="true" />
-                  {a.short === "Topic" ? "Interest" : a.short}
+                  {a.short}
                 </button>
               </li>
             ))}
@@ -1651,6 +1678,15 @@ type PorcelainCreate = {
 };
 
 
+/** Why the topic picker opened when Post was tapped. */
+function TopicAsk() {
+  return (
+    <p role="alert" tabIndex={-1} className="v8c-ask" data-testid="composer-topic-ask">
+      Pick a topic to post. It helps the right people find it.
+    </p>
+  );
+}
+
 /** The recording or chosen video, playable in the preview before it is published. */
 function ReviewVideo({ file, poster }: { file: File; poster?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -1738,6 +1774,10 @@ function ReviewLayer({
   }
   // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
   const [preview, setPreview] = useState(false);
+  // Post on the preview with no topic: back to the post, where the picker is open.
+  useEffect(() => {
+    if (p.topicAsks > 0) setPreview(false);
+  }, [p.topicAsks]);
   // v8.3: the Thumbnail sheet, for a video.
   const [coverOpen, setCoverOpen] = useState(false);
   const cover = video ? pc.cover ?? null : null;
@@ -1812,6 +1852,7 @@ function ReviewLayer({
             />
             {topicOpen && p.topicPicker && (
               <div className="space-y-2" data-testid="composer-topic-panel">
+                {p.topicAsks > 0 && <TopicAsk />}
                 {p.topicPicker}
               </div>
             )}
