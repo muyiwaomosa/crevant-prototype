@@ -68,37 +68,43 @@ Founder decision, Dec 27, 2026: "Approve with defaults, draft the privacy wordin
 Each step is a separate approval. This branch merges into `main` first: with `comment_photos` absent or off, members
 see no change.
 
-1. **Migration on Staging, then member Production.**
+**Staging is not part of this release** (founder decision, December 27, 2026: Production first, no Staging cycles).
+The member Production workflows and the deploy script run from `main` and need nothing from Staging.
+
+**Status (December 27, 2026):** steps 1 to 3 are done on member Production at `5779c23`: plan run 52183131888, release
+run 52185436939 (20270131970000 and 20270131980000 applied together), check run 52187669907 (156 and 157 passed),
+post-media v13 verified by run 52189699009, and privacy 1.6-interim required as of 23:50:52 UTC (as the founder
+reported). All are recorded in `docs/MEMBER-PRODUCTION.md`. Step 4 (the switch) is not yet recorded.
+
+1. **Migration on member Production.**
    This migration comes after **20270131970000** (reactions are videos, `docs/MEMBER-PRODUCTION.md`, "Prepared, not
    applied: 20270131970000"). Each plan below lists what is not yet applied, oldest first: **exactly
    `20270131970000` and `20270131980000`** if the video-only block has not been applied there yet (both are then
    applied together, in that order), or **exactly `20270131980000`** if it has. Anything else listed: stop.
-   * Staging: run **Deploy database to staging** (`docs/STAGING-DATABASE.md`) on `main`, mode `plan`. It must list
-     what is said above. Then run it in mode `apply`. `157_v83_comment_photos.sql` (and `156_v83_video_only_reactions.sql`
-     when it was listed) must pass.
    * Member Production: run `deploy-db-members-production.yml` in mode `plan`, with `expected_commit` set to the full
      40-character `main` SHA. It must list what is said above; if anything else is listed, stop. Confirm a
      backup. Then run `release-db-members-production.yml` with the same SHA, `confirm_project_ref`
      `brfdqkondnnzsguailcc`, `confirm_phrase` `APPLY TO MEMBER PRODUCTION` and `backup_confirmed` ticked. After that,
      `deploy-db-members-production.yml` mode `check` must pass with 157 included (`docs/MEMBER-PRODUCTION.md`).
-2. **Deploy post-media to Staging, then member Production**, from your computer, pinned to that `main` commit. Use the
+2. **Deploy post-media to member Production**, from your computer, pinned to that `main` commit. Use the
    deploy script (`docs/FUNCTIONS-DEPLOYMENT.md`):
    ```bash
-   node scripts/functions/deploy.mjs deploy --target staging --function post-media --commit <full main sha> --operator <your label> --confirm "DEPLOY post-media TO kpudeppgokpjhvaqrprn"
    node scripts/functions/deploy.mjs deploy --target member-production --function post-media --commit <full main sha> --db-check-run <the step 1 check run id> --operator <your label> --confirm "DEPLOY post-media TO brfdqkondnnzsguailcc"
    ```
-   After each deploy, run **Verify Edge Functions** with the target, `post-media`, mode `deployed`, the commit and the
-   version the script printed. Then record each deployment in `config/function-deployments.json` and
+   After the deploy, run **Verify Edge Functions** with the target, `post-media`, mode `deployed`, the commit and the
+   version the script printed. Then record the deployment in `config/function-deployments.json` and
    `docs/function-evidence-log.md` by reviewed PR. The current approved post-media stays the rollback target.
 3. **Require Member Privacy Notice 1.6-interim on member Production.** The 1.6 text is already published in the app
    (PR 476). The founder runs `ops.set_policy_requirements` for privacy 1.6-interim, as written in
    `docs/MEMBER-PRODUCTION.md` ("Pending founder step: Member Privacy Notice 1.6-interim"), and the run is recorded
    by its follow-up PR.
-4. **Switch on**, only once step 3's run is confirmed: in Control Center on Staging first, then on Production, turn on
+4. **Switch on**, only once step 3's run is confirmed: in Control Center on Production, turn on
    "Photos in comments" (`comment_photos`). Photos must already be on for the member.
 
 Then make a ledger PR: `appliedThrough` set to `20270131980000` (with the 20270131970000 apply recorded too, if it was
 applied in the same run), and the `app_add_comment_photo` entry removed from `config/rpc-ahead-of-production.json`.
+Done: the v8.3 ledger PR records `appliedThrough` 20270131980000 (both migrations, one run), removes
+`app_add_comment_photo`, and records post-media v13 and privacy 1.6-interim.
 
 ## Rollback
 

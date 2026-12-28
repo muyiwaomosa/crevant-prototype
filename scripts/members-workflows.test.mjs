@@ -2121,23 +2121,29 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
   // Appended as reviewed independent migrations, in order: the video-only reactions, then photos in comments, last.
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !V83_RELEASE.includes(l.slice(0, 14)) && !V83_PHOTOS_RELEASE.includes(l.slice(0, 14))), lines(`${BEFORE_V83_RELEASE}/members-independent-migrations.txt`))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-2).map((l) => l.slice(0, 14)), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
-  // The release plan from main: member Production is applied through 20270131800000, so the member subset after it is
-  // exactly the two v8.3 migrations, oldest first (only 20270131980000 once 20270131970000's apply is recorded).
+  // The release plan from main: member Production was applied through 20270131800000, so the member subset after it is
+  // exactly the two v8.3 migrations, oldest first (only 20270131980000 once 20270131970000's apply is recorded). Both
+  // were applied together by release run 52185436939 (Dec 27, 2026; plan run 52183131888 listed exactly the two), and
+  // that apply is recorded (appliedThrough 20270131980000): nothing after it is left to release.
   const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
-  if (applied === '20270131800000') assert.deepEqual(unheld.filter((v) => v > applied), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
-  else {
-    assert.equal(applied, V83_RELEASE[0], 'member Production is applied through 20270131800000 or 20270131970000')
-    assert.deepEqual(unheld.filter((v) => v > applied), V83_PHOTOS_RELEASE)
-  }
+  assert.deepEqual(unheld.filter((v) => v > '20270131800000'), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
+  assert.deepEqual(unheld.filter((v) => v > V83_RELEASE[0]), V83_PHOTOS_RELEASE)
+  assert.equal(applied, V83_PHOTOS_RELEASE[0], 'the v8.3 apply is recorded: member Production is applied through 20270131980000')
+  assert.deepEqual(unheld.filter((v) => v > applied), [])
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes('20270131980000')), [], 'the hold guard reports nothing for it')
   // Without its reviewed value use (app_features names the feature switch feedback_recognition, as 20270131100000 does),
   // exactly that pair is reported, nothing else.
   assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !V83_PHOTOS_RELEASE.includes(uv)) }),
     ["R2 20270131980000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
   // The allowlist: the fixture's entries unchanged, plus only entries of this migration (the photo comment RPC, which the
-  // app calls only while app_features names comment_photos as on).
-  const allowNow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  // app calls only while app_features names comment_photos as on). Read as the release left the allowlist, until its
+  // apply was recorded (scripts/fixtures/members-before-v83-ledger; release run 52185436939): that record removed the
+  // entries of the applied migration, app_add_comment_photo (scripts/check-rpc-compat.test.mjs).
+  const allowNow = JSON.parse(read('scripts/fixtures/members-before-v83-ledger/rpc-ahead-of-production.json'))
+  const now = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  for (const k of Object.keys(now.rpcs)) assert.deepEqual(now.rpcs[k], allowNow.rpcs[k], k)
+  assert.deepEqual(Object.keys(allowNow.rpcs).filter((k) => !(k in now.rpcs)), ['app_add_comment_photo'], 'app_add_comment_photo: its apply is recorded')
   const was = JSON.parse(read(`${BEFORE_V83_RELEASE}/rpc-ahead-of-production.json`))
   for (const k of Object.keys(was.rpcs)) assert.deepEqual(allowNow.rpcs[k], was.rpcs[k], k)
   const added = Object.keys(allowNow.rpcs).filter((k) => !(k in was.rpcs))
