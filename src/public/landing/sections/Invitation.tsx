@@ -16,7 +16,7 @@ export function Invitation() {
   return (
     <section id="invitation" aria-labelledby="invitation-title" className="relative isolate scroll-mt-16 bg-lp-tint-sea pt-12 text-lp-ink">
       <div className="mx-auto max-w-6xl px-5 text-center sm:px-6">
-        <h2 id="invitation-title" className="mx-auto max-w-[20ch] font-sp-display text-[clamp(2rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
+        <h2 id="invitation-title" className="mx-auto max-w-[20ch] font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
           {copy.headline}
         </h2>
         <div data-testid="invitation-body" className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-lp-ink-2">

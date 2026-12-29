@@ -140,7 +140,7 @@ export function SplitCoin() {
 /** Coins for the reaction comparison: none for the original, a stack for the reaction. */
 export function CoinStack({ full }: { full: boolean }) {
   return (
-    <svg viewBox="0 0 28 22" aria-hidden="true" className="h-5 w-6 shrink-0">
+    <svg viewBox="0 0 28 22" aria-hidden="true" className="h-4 w-5 shrink-0 min-[380px]:h-5 min-[380px]:w-6">
       {full ? (
         <g fill={SAFFRON} stroke="#c98d00" strokeWidth="1.2">
           <ellipse cx="14" cy="17" rx="9" ry="3.5" />

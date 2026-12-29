@@ -16,7 +16,7 @@ export function Where() {
     <section id="where" aria-labelledby="where-title" className="bg-lp-ink pt-12 text-white">
       <div className="mx-auto max-w-6xl px-5 sm:px-6">
         <Eyebrow tone="dark">{copy.eyebrow}</Eyebrow>
-        <h2 id="where-title" className="mt-4 max-w-[18ch] font-sp-display text-[clamp(2rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
+        <h2 id="where-title" className="mt-4 max-w-[18ch] font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
           {copy.headline}
         </h2>
         <p data-testid="where-intro" className="mt-5 max-w-[56ch] text-lg leading-relaxed text-lp-on-navy">

@@ -22,7 +22,7 @@ export function Why() {
       <div className="mx-auto max-w-6xl px-5 sm:px-6">
         <div className="mx-auto max-w-3xl text-center">
           <Eyebrow>{copy.eyebrow}</Eyebrow>
-          <h2 id="why-title" className="mt-4 font-sp-display text-[clamp(2rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
+          <h2 id="why-title" className="mt-4 font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
             <span className="block">{copy.headlineLines[0]}</span> <span className="block">{copy.headlineLines[1]}</span>
           </h2>
           <p data-testid="why-intro" className="mx-auto mt-5 max-w-[60ch] text-lg leading-relaxed text-lp-ink-2 sm:text-xl">
@@ -38,7 +38,7 @@ export function Why() {
         <Beat beat={reactions} art={<ReactionCompare />} />
 
         <div data-testid="why-verdict" className="mx-auto mt-24 max-w-4xl rounded-[36px] bg-lp-ink px-6 py-14 text-center text-white">
-          <p className="font-sp-display text-[clamp(1.7rem,4vw,2.9rem)] font-black uppercase leading-[1.05] [font-stretch:115%]">{copy.verdict.headline}</p>
+          <p className="font-sp-display text-[clamp(1.3rem,4vw,2.9rem)] font-black uppercase leading-[1.05] [font-stretch:115%]">{copy.verdict.headline}</p>
           <p className="mt-4 text-lg text-lp-on-navy">{copy.verdict.body}</p>
         </div>
       </div>
@@ -78,9 +78,9 @@ function ReactionCompare() {
       <figure data-testid={`why-${side}`} className={clsx('relative m-0 overflow-hidden rounded-3xl shadow-[0_24px_40px_-26px_rgb(16_26_54/0.55)]', hot && 'outline outline-4 outline-lp-saffron sm:scale-[1.04]')}>
         <SitePicture id={hot ? 'reaction' : 'original'} sizes="(min-width: 1024px) 230px, 42vw" className={clsx('aspect-[3/4]', !hot && 'grayscale-[0.9] brightness-[0.82]')} />
         <span className="absolute left-3 top-3 rounded-full bg-lp-ink/75 px-2.5 py-1 text-[13px] font-bold text-white">{c.label}</span>
-        <figcaption className="absolute inset-x-2.5 bottom-2.5 grid gap-1.5">
-          <span className={clsx('flex items-center gap-2 rounded-xl bg-white px-2.5 py-1.5 font-sp-display text-[13px] font-black sm:text-[15px]', hot ? 'text-lp-coral-text' : 'text-lp-ink-2')}>{c.views}</span>
-          <span className={clsx('flex items-center gap-2 rounded-xl bg-white px-2.5 py-1.5 font-sp-display text-[13px] font-black sm:text-[15px]', hot ? 'text-lp-coral-text' : 'text-lp-ink-2')}>
+        <figcaption className="absolute inset-x-1.5 bottom-1.5 grid gap-1 min-[380px]:inset-x-2.5 min-[380px]:bottom-2.5 min-[380px]:gap-1.5">
+          <span className={clsx('flex items-center gap-1.5 rounded-xl leading-tight bg-white px-1.5 py-1.5 min-[380px]:px-2 font-sp-display text-[11px] font-black min-[380px]:text-[13px] sm:gap-2 sm:px-2.5 sm:text-[15px]', hot ? 'text-lp-coral-text' : 'text-lp-ink-2')}>{c.views}</span>
+          <span className={clsx('flex items-center gap-1.5 rounded-xl leading-tight bg-white px-1.5 py-1.5 min-[380px]:px-2 font-sp-display text-[11px] font-black min-[380px]:text-[13px] sm:gap-2 sm:px-2.5 sm:text-[15px]', hot ? 'text-lp-coral-text' : 'text-lp-ink-2')}>
             <CoinStack full={hot} />
             {c.earned}
           </span>

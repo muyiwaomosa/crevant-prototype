@@ -37,8 +37,8 @@ export function Hero() {
         </div>
         <div data-testid="hero-scene" className="relative mx-auto w-full max-w-[230px] sm:max-w-[300px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <Phone id="screenReaction" sizes="300px" eager />
-          <HeroBadge id="split" className="-right-12 top-12 sm:-right-12 sm:top-16" mark={<span className="grid h-11 w-11 place-items-center rounded-full bg-[conic-gradient(var(--color-lp-saffron)_0_50%,#a8d9cf_0)]"><span className="grid h-8 w-8 place-items-center rounded-full bg-white font-sp-display text-sm font-black text-lp-ink">50</span></span>} />
-          <HeroBadge id="credit" className="-left-12 bottom-28 sm:-left-12 sm:bottom-40" mark={<span className="grid h-9 w-9 place-items-center rounded-full bg-sp-primary text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>} />
+          <HeroBadge id="split" className="-right-6 top-12 min-[400px]:-right-12 sm:top-16" mark={<span className="grid h-11 w-11 place-items-center rounded-full bg-[conic-gradient(var(--color-lp-saffron)_0_50%,#a8d9cf_0)]"><span className="grid h-8 w-8 place-items-center rounded-full bg-white font-sp-display text-sm font-black text-lp-ink">50</span></span>} />
+          <HeroBadge id="credit" className="-left-6 bottom-28 min-[400px]:-left-12 sm:bottom-40" mark={<span className="grid h-9 w-9 place-items-center rounded-full bg-sp-primary text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>} />
           <p className="sr-only">{HOMEPAGE_COPY.how.screenLabel}</p>
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
@@ -81,11 +81,11 @@ export function Hero() {
 function HeroBadge({ id, className, mark }: { id: 'split' | 'credit'; className: string; mark: ReactNode }) {
   const b = copy.badges.find((x) => x.id === id)!
   return (
-    <div data-testid={`hero-badge-${id}`} className={`absolute z-10 flex items-center gap-3 rounded-[20px] bg-white py-2.5 pl-2.5 pr-4 shadow-[0_18px_36px_-20px_rgb(16_26_54/0.45)] motion-safe:animate-[lp-bob_6s_ease-in-out_infinite] ${className}`}>
+    <div data-testid={`hero-badge-${id}`} className={`absolute z-10 flex max-w-[236px] items-center gap-3 rounded-[20px] min-[400px]:max-w-none bg-white py-2.5 pl-2.5 pr-4 shadow-[0_18px_36px_-20px_rgb(16_26_54/0.45)] motion-safe:animate-[lp-bob_6s_ease-in-out_infinite] ${className}`}>
       {mark}
       <span className="grid leading-tight">
         <span className="whitespace-nowrap text-[13.5px] font-extrabold text-lp-ink sm:text-[15px]">{b.title}</span>
-        <span className="whitespace-nowrap text-[11.5px] font-medium text-lp-ink-2 sm:text-[12.5px]">{b.body}</span>
+        <span className="text-[11.5px] font-medium text-lp-ink-2 min-[400px]:whitespace-nowrap sm:text-[12.5px]">{b.body}</span>
       </span>
     </div>
   )

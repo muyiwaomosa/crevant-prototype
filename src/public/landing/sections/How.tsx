@@ -15,7 +15,7 @@ export function How() {
     <section id="how" aria-labelledby="how-title" className="scroll-mt-16 bg-white pt-10 text-lp-ink">
       <div className="mx-auto max-w-6xl px-5 sm:px-6">
         <Eyebrow>{copy.eyebrow}</Eyebrow>
-        <h2 id="how-title" className="mt-4 font-sp-display text-[clamp(2rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
+        <h2 id="how-title" className="mt-4 font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
           {copy.headline}
         </h2>
         <ol className="mt-11 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
