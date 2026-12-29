@@ -16,6 +16,7 @@ import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
+import { InstallSetting } from './v8/installSetting'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -2536,6 +2537,7 @@ export function SettingsPage() {
         <V8BackBar parent="/app/profile" title="Settings" testId="v8-settings-bar" />
         <h1 className="sr-only">Settings</h1>
         <V8Appearance />
+        <InstallSetting />
         {videoAutoplay && <VideoSoundSetting />}
         <h2 className="v8o-lhead">Account</h2>
         {list}
@@ -2643,6 +2645,7 @@ function SignOutSection() {
   const { profile } = useMyProfile()
   const { session } = useAuth()
   const { signOut, busy, error } = useSignOut(clearSessionCaches)
+  const v3 = useDesignV3On()
   const email = session?.user.email
   return (
     <section aria-labelledby="sign-out-title" className="mt-8" data-testid="settings-sign-out">
@@ -2658,7 +2661,7 @@ function SignOutSection() {
           </div>
         </div>
         {error && <Message tone="error">{error}</Message>}
-        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full border-brand-600! text-brand-700! hover:border-brand-700! hover:bg-brand-50!')}>
+        <button type="button" onClick={() => signOut('local')} disabled={busy !== null} className={clsx(buttonClass('secondary', 'lg'), 'w-full', !v3 && 'border-brand-600! text-brand-700! hover:border-brand-700! hover:bg-brand-50!')}>
           <LogOut className="size-5" aria-hidden="true" />
           {busy === 'local' ? 'Signing out…' : 'Sign out'}
         </button>

@@ -2006,7 +2006,10 @@ async function established(browser, vp) {
         porcelainSeen.push(`Create offers ${offered.join(', ')} (${vfCreate ? 'no Text' : 'Text, visual first off'}), Library and Publish on screen ${create}`)
         porcelainOk = porcelainOk && create
       }
-      await composer.text.fill(text)
+      // design_v3 (founder, Dec 29 2026): while a post needs a photo or video, Create starts with that alone and the
+      // caption comes with it, so it is written once the photo or video is in.
+      const captionLater = (await composer.text.count()) === 0
+      if (!captionLater) await composer.text.fill(text)
       // SP-PRODUCT-007: with visual_first on, Create has no text option and the server refuses a caption-only post, so
       // the caption alone cannot be published: Publish waits and says why. Founder decision B1 (Dec 23): with it off,
       // words alone post as before the release: no "needs a photo or video" line, Publish ready, and Text offered.
@@ -2065,24 +2068,46 @@ async function established(browser, vp) {
           }
         } else photo = 'did not attach'
       }
+      if (captionLater) await page.getByLabel('Caption', { exact: true }).fill(text)
       const format = composer.simple ? 'none shown (simple composer)' : flat(await page.getByTestId('composer-format').innerText())
-      const add = async (q, label) => {
-        // Simple composer: Topic opens the topic picker in place (it stays open after a pick).
-        if (composer.simple && !(await page.getByTestId('composer-topic-panel').count())) await page.getByTestId('composer-topic').click()
-        // The list stays open after a pick, as in the prototype: open it only when it is closed.
-        if (!(await page.getByTestId('topic-options').count())) await page.getByRole('button', { name: '+ Add topic' }).click()
-        await page.getByPlaceholder('Find a topic, like Football (Soccer) or Gospel').fill(q)
-        await page.getByTestId('topic-options').getByRole('button', { name: new RegExp(`^${label.replace(/[()&]/g, '\\$&')}`) }).first().click()
+      // design_v3's Create: one category, then up to three topics under it (src/app/v8/topicField.tsx).
+      const v8Topics = (await page.getByTestId('topic-quick').count()) > 0
+      let topics
+      let three
+      let most
+      let noMore
+      let implied
+      if (v8Topics) {
+        await page.getByTestId('composer-topic').click()
+        const sheet = page.getByTestId('topic-sheet')
+        await sheet.getByRole('searchbox').fill('Football')
+        // A result says which category it is in.
+        implied = await visible(sheet.getByRole('button', { name: /^Football \(Soccer\)\s*In Sports/ }), 3000)
+        await sheet.getByRole('button', { name: /^Football \(Soccer\)/ }).first().click()
+        topics = page.getByTestId('composer-topic-panel')
+        for (let i = 0; i < 2; i++) await topics.getByTestId('topic-option').first().click()
+        three = (await topics.getByTestId('topic-chip').count()) === 3
+        most = await visible(topics.getByText('Up to 3.'), 3000)
+        noMore = await topics.getByTestId('topic-option').first().isDisabled()
+      } else {
+        const add = async (q, label) => {
+          // Simple composer: Topic opens the topic picker in place (it stays open after a pick).
+          if (composer.simple && !(await page.getByTestId('composer-topic-panel').count())) await page.getByTestId('composer-topic').click()
+          // The list stays open after a pick, as in the prototype: open it only when it is closed.
+          if (!(await page.getByTestId('topic-options').count())) await page.getByRole('button', { name: '+ Add topic' }).click()
+          await page.getByPlaceholder('Find a topic, like Football (Soccer) or Gospel').fill(q)
+          await page.getByTestId('topic-options').getByRole('button', { name: new RegExp(`^${label.replace(/[()&]/g, '\\$&')}`) }).first().click()
+        }
+        await add('Football', 'Football (Soccer)')
+        await add('Home cooking', 'Home cooking & recipes')
+        await add('Basketball', 'Basketball')
+        topics = page.getByTestId('post-topics')
+        await topics.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        three = await visible(topics.getByText('3 of 3'), 3000)
+        most = await visible(topics.getByText("That's 3 topics, the most a post can have. Remove one to choose another."), 3000)
+        noMore = (await topics.getByRole('button', { name: '+ Add topic' }).count()) === 0
+        implied = await visible(topics.getByText('Also listed under Sports and Food & cooking'), 3000)
       }
-      await add('Football', 'Football (Soccer)')
-      await add('Home cooking', 'Home cooking & recipes')
-      await add('Basketball', 'Basketball')
-      const topics = page.getByTestId('post-topics')
-      await topics.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-      const three = await visible(topics.getByText('3 of 3'), 3000)
-      const most = await visible(topics.getByText("That's 3 topics, the most a post can have. Remove one to choose another."), 3000)
-      const noMore = (await topics.getByRole('button', { name: '+ Add topic' }).count()) === 0
-      const implied = await visible(topics.getByText('Also listed under Sports and Food & cooking'), 3000)
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'composer')
       await topics.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -2136,8 +2161,10 @@ async function established(browser, vp) {
         const c2 = await openComposer(page)
         if (c2.simple && (await c2.accepts('video', TIMEOUT))) {
           const text2 = `Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`
-          await c2.text.fill(text2)
+          const later2 = (await c2.text.count()) === 0
+          if (!later2) await c2.text.fill(text2)
           await page.getByTestId('media-input').setInputFiles(testVideo())
+          if (later2) await page.getByLabel('Caption', { exact: true }).fill(text2)
           const ready2 = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
           let above2 = false
           let caption2 = false

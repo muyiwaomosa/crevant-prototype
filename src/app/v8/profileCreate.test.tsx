@@ -526,7 +526,7 @@ describe('Create', () => {
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
   })
 
-  it.each(SKINS)('%s: the media-first composer: New post, Post at the top right, the photo with Change, the caption, Topic, the feed preview; never "Show first to your Clique"', async (skin) => {
+  it.each(SKINS)('%s: the media-first composer: New post, Post at the top right, the photo with Change, the caption, Topic; never "Show first to your Clique"', async (skin) => {
     setSkin(skin)
     const { api, log } = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never, createPhotoPost: vi.fn(async () => ({ id: 'new1' })) as never })
     renderAt('/app/new', api)
@@ -550,16 +550,9 @@ describe('Create', () => {
     const caption = within(layer).getByLabelText('Caption')
     fireEvent.change(caption, { target: { value: 'Same mug, two years apart' } })
     expect(layer.textContent).not.toMatch(/Show first to your Clique/i)
-    // The preview: the post as a v8 colour block with zero counts and the palette note; Edit comes back.
-    fireEvent.click(within(layer).getByTestId('v8-preview-open'))
-    const preview = await within(layer).findByTestId('v8-compose-preview')
-    expect(within(preview).getByRole('heading', { name: 'Preview' })).toBeTruthy()
-    expect(within(preview).getByTestId('v8-preview-card').textContent).toContain('Same mug, two years apart')
-    expect(within(preview).getByTestId('v8-preview-photo').getAttribute('src')).toBe('blob:preview')
-    // jsdom samples no photo, so both skins name the palette (the dark skin names the photo once it is sampled).
-    expect(within(preview).getByTestId('v8-preview-note').textContent).toBe('The colour comes from the Splitpost palette, rotating through the feed.')
-    fireEvent.click(within(preview).getByTestId('v8-preview-edit'))
-    expect(within(layer).queryByTestId('v8-compose-preview')).toBeNull()
+    // The step already looks like the post (who, the photo, the caption), so there is no separate preview.
+    expect(within(layer).getByTestId('composer-meta').textContent).toBe('Now')
+    expect(within(layer).queryByTestId('v8-preview-open')).toBeNull()
     // Post publishes through the same path, once.
     const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
     await waitFor(() => expect(publish.disabled).toBe(false))
@@ -567,58 +560,31 @@ describe('Create', () => {
     await waitFor(() => expect(log.filter((k) => k === 'createPhotoPost')).toHaveLength(1))
   })
 
-  it.each(SKINS)('%s: v8.1 the colour picker (Auto and eight skins, live preview, arrow keys) and Add a story; both saved with the post', async (skin) => {
-    setSkin(skin)
+  // Founder decision (Dec 29, 2026): a post is a picture and a caption; no colours to pick and no story.
+  it('Create offers no colour and no story, and saves neither', async () => {
     const setPostExtras = vi.fn(async () => undefined)
+    const createPhotoPost = vi.fn(async () => 'new1')
     const { api } = makeApi(CREATE, {
       uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never,
-      createPhotoPost: vi.fn(async () => 'new1') as never,
+      createPhotoPost: createPhotoPost as never,
       postExtras: (async () => ({})) as never,
       setPostExtras: setPostExtras as never,
+      homeFeed: (async () => []) as never,
+      feed: (async () => []) as never,
     })
     renderAt('/app/new', api)
     await screen.findByTestId('post-composer')
     fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
     const layer = await screen.findByTestId('review-layer')
     fireEvent.change(within(layer).getByLabelText('Caption'), { target: { value: 'Three boys in the fire' } })
-    const picker = await within(layer).findByTestId('v8-skin-picker')
-    const group = within(picker).getByRole('radiogroup', { name: 'Colour' })
-    const radios = within(group).getAllByRole('radio')
-    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Auto: colour from your photo or the Splitpost palette', 'Cobalt skin', 'Seafoam skin', 'Coral skin', 'Saffron skin', 'Violet skin', 'Forest skin', 'Berry skin', 'Midnight skin',
-    ])
-    // Auto by default: today's behaviour.
-    expect(radios[0].getAttribute('aria-checked')).toBe('true')
-    expect(radios.filter((r) => r.tabIndex === 0)).toEqual([radios[0]])
-    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Auto · from your photo or the palette')
-    expect(within(picker).getByTestId('v8-skin-preview').textContent).toContain('Three boys in the fire')
-    const { POST_SKINS } = await import('../postSkins')
-    fireEvent.click(within(picker).getByTestId('v8-skin-coral'))
-    expect(within(picker).getByTestId('v8-skin-coral').getAttribute('aria-checked')).toBe('true')
-    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Coral')
-    expect(within(picker).getByTestId('v8-skin-preview').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.coral[skin].field}`)
-    fireEvent.keyDown(within(picker).getByTestId('v8-skin-coral'), { key: 'ArrowRight' })
-    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Saffron')
-    expect(document.activeElement).toBe(within(picker).getByTestId('v8-skin-saffron'))
-    fireEvent.keyDown(within(picker).getByTestId('v8-skin-saffron'), { key: 'ArrowLeft' })
-    fireEvent.keyDown(within(picker).getByTestId('v8-skin-coral'), { key: 'ArrowLeft' })
-    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Seafoam')
-    // The preview card uses the chosen skin.
-    fireEvent.click(within(layer).getByTestId('v8-preview-open'))
-    const preview = await within(layer).findByTestId('v8-compose-preview')
-    expect(within(preview).getByTestId('v8-preview-card').outerHTML.toLowerCase()).toContain(`--v8-f: ${POST_SKINS.seafoam[skin].field.toLowerCase()}`)
-    expect(within(preview).getByTestId('v8-preview-note').textContent).toContain('Seafoam')
-    fireEvent.click(within(preview).getByTestId('v8-preview-edit'))
-    // Add a story: collapsed until asked for, then a field with its read time and the limit.
-    fireEvent.click(within(layer).getByTestId('v8-story-open'))
-    const text = within(layer).getByTestId('v8-story-text')
-    expect(within(layer).getByLabelText('Story')).toBe(text)
-    fireEvent.change(text, { target: { value: '  It was hot.\n\n## Then\n\nThey walked out.  ' } })
-    expect(within(layer).getByTestId('v8-story-count').textContent).toBe('1 min read · 38/20,000')
+    await act(async () => new Promise((r) => setTimeout(r, 30)))
+    expect(layer.textContent).not.toMatch(/colour|story|preview/i)
     const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
     await waitFor(() => expect(publish.disabled).toBe(false))
     fireEvent.click(publish)
-    await waitFor(() => expect(setPostExtras).toHaveBeenCalledWith('new1', 'seafoam', 'It was hot.\n\n## Then\n\nThey walked out.'))
+    await waitFor(() => expect(createPhotoPost).toHaveBeenCalledTimes(1))
+    await act(async () => new Promise((r) => setTimeout(r, 30)))
+    expect(setPostExtras).not.toHaveBeenCalled()
   })
 
   // Founder decision (Dec 28, 2026): a post needs a topic, so Discover knows where it belongs.
@@ -639,7 +605,10 @@ describe('Create', () => {
   it('Post with no topic asks for one (the picker opens, says why, takes focus) and publishes nothing; with one it posts', async () => {
     const { layer, publish, createPhotoPost } = await writePhoto({ topics: (async () => TOPICS) as never })
     const row = await within(layer).findByTestId('composer-topic')
-    expect(row.textContent).toBe('TopicPick one so the right people find it')
+    expect(row.textContent).toBe('Search or see all topics')
+    // Nothing is chosen for the member.
+    const quick = within(layer).getByTestId('topic-quick')
+    expect(within(quick).getAllByRole('button').map((b) => `${b.textContent}:${b.getAttribute('aria-pressed')}`)).toEqual(['Food & cooking:false', 'Music:false'])
     expect(within(layer).queryByTestId('composer-topic-ask')).toBeNull()
     fireEvent.click(publish)
     const ask = await within(layer).findByTestId('composer-topic-ask')
@@ -647,14 +616,9 @@ describe('Create', () => {
     expect(ask.textContent).toBe('Pick a topic to post. It helps the right people find it.')
     await waitFor(() => expect(document.activeElement).toBe(ask))
     expect(createPhotoPost).not.toHaveBeenCalled()
-    // From the preview too: Post there comes back to the picker.
-    fireEvent.click(within(layer).getByTestId('v8-preview-open'))
-    fireEvent.click(await within(layer).findByTestId('v8-preview-post'))
-    await waitFor(() => expect(within(layer).queryByTestId('v8-compose-preview')).toBeNull())
-    expect(createPhotoPost).not.toHaveBeenCalled()
-    fireEvent.click(within(within(layer).getByTestId('composer-topic-panel')).getAllByRole('button')[0])
-    fireEvent.click(await screen.findByRole('button', { name: /Food & cooking/ }))
+    fireEvent.click(within(quick).getByRole('button', { name: 'Food & cooking' }))
     await waitFor(() => expect(within(layer).queryByTestId('composer-topic-ask')).toBeNull())
+    expect(within(layer).getByTestId('composer-meta').textContent).toBe('Now · Food & cooking')
     fireEvent.click(publish)
     await waitFor(() => expect(createPhotoPost).toHaveBeenCalledTimes(1))
   })
@@ -663,24 +627,6 @@ describe('Create', () => {
     const { publish, createPhotoPost } = await writePhoto({ topics: (async () => Promise.reject(new Error('offline'))) as never })
     fireEvent.click(publish)
     await waitFor(() => expect(createPhotoPost).toHaveBeenCalledTimes(1))
-  })
-
-  it('v8.1 without the read (before 20270131600000): no colour picker and no story field; nothing saved', async () => {
-    const setPostExtras = vi.fn(async () => undefined)
-    const { api } = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never, createPhotoPost: vi.fn(async () => 'new1') as never, setPostExtras: setPostExtras as never, homeFeed: (async () => []) as never, feed: (async () => []) as never })
-    renderAt('/app/new', api)
-    await screen.findByTestId('post-composer')
-    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
-    const layer = await screen.findByTestId('review-layer')
-    fireEvent.change(within(layer).getByLabelText('Caption'), { target: { value: 'Hello' } })
-    await act(async () => new Promise((r) => setTimeout(r, 30)))
-    expect(within(layer).queryByTestId('v8-skin-picker')).toBeNull()
-    expect(within(layer).queryByTestId('v8-story-open')).toBeNull()
-    const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
-    await waitFor(() => expect(publish.disabled).toBe(false))
-    fireEvent.click(publish)
-    await act(async () => new Promise((r) => setTimeout(r, 30)))
-    expect(setPostExtras).not.toHaveBeenCalled()
   })
 
   it.each(SKINS)('%s: v8.3 a video offers Thumbnail: a frame from the video or a photo, in a frame of the video\'s shape, with the ideal sizes', async (skin) => {

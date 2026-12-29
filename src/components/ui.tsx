@@ -472,7 +472,8 @@ export function Sheet({
       data-sheet-layer=""
       data-side={side || undefined}
       className={clsx(
-        'fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5]',
+        // Above every full-screen layer too (Create's photo step is z-60): a sheet is always opened from what is under it.
+        'fixed inset-0 z-[65] flex items-end justify-center text-body leading-[1.5]',
         side ? 'desk:top-[calc(4rem_+_env(safe-area-inset-top))] desk:items-stretch desk:justify-end' : 'desk:items-center desk:p-6',
       )}
     >
