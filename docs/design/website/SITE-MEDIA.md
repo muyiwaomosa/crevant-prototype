@@ -22,7 +22,7 @@ The register of approved files (name, size, SHA-256) is
    Storage, create a bucket named `site-media`, and make it **public**. Leave
    every other setting at its default. Add no policies: a public bucket serves
    files to anyone without one, and uploads stay limited to the dashboard.
-3. In that bucket, create the folder `v1` and upload the 14 files into it.
+3. In that bucket, create the folder `v1` and upload the 20 files into it.
 4. Repeat steps 2 and 3 in the Staging project, so Previews show the pictures.
 5. Confirm each project serves exactly the approved files:
    `node scripts/check-site-media.mjs https://hmrliwoychnqrbbydorg.supabase.co`

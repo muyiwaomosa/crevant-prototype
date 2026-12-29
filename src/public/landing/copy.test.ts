@@ -50,9 +50,13 @@ describe('Splitpost homepage copy (Dec 29 rebuild)', () => {
     expect(c.why.chart.note).toBe('An illustration, not measured data.')
   })
 
+  it('WHY is introduced as Why Splitpost, never as "the problem" (founder request, Dec 29)', () => {
+    expect(c.why.eyebrow).toBe('Why Splitpost')
+    expect(JSON.stringify(c)).not.toMatch(/the problem/i)
+  })
   it('WHO: creators only, three cards, no supporters or fans sharing in revenue (founder direction, Dec 29)', () => {
     expect(c.who.headline).toBe('For people with something worth sharing.')
-    expect(c.who.cards.map((x) => x.tag)).toEqual(['Teachers and leaders', 'Creators going full time', 'Original creators'])
+    expect(c.who.cards.map((x) => x.tag)).toEqual(['Community builders', 'Creators going full time', 'Original creators'])
     expect(allHomepageText().join(' ')).not.toMatch(/fan pool|supporters? (share|earn)|fans (share|earn)/i)
   })
 

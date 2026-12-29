@@ -33,12 +33,12 @@ describe('homepage pictures (site-media bucket)', () => {
     }
   })
 
-  it('has the four app screens HOW and the hook show, at phone size, and the five AI-generated photos', () => {
+  it('has the four app screens HOW and the hook show, at phone size, and the eight AI-generated photos', () => {
     const screens = pictures.filter((p) => p.kind === 'app-screen')
     expect(screens.map((p) => p.id)).toEqual(['screen-reaction', 'screen-home', 'screen-insights', 'screen-split'])
     for (const s of screens) expect(SITE_MEDIA_FILES[s.files[0]]).toMatchObject({ width: 780, height: 1688 })
     const photos = pictures.filter((p) => p.kind === 'ai-generated')
-    expect(photos.map((p) => p.id)).toEqual(['original', 'reaction', 'leader', 'full-time', 'original-creator'])
+    expect(photos.map((p) => p.id)).toEqual(['original', 'reaction', 'leader', 'full-time', 'original-creator', 'frustrated', 'hustle', 'together'])
     for (const p of photos) {
       expect(p.files, p.id).toHaveLength(2)
       const [small, large] = p.files.map((f) => SITE_MEDIA_FILES[f])

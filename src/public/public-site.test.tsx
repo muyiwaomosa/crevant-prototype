@@ -258,11 +258,14 @@ describe('pictures', () => {
     const imgs = [...landing().querySelectorAll('img[data-picture]')]
     expect(imgs.map((i) => i.getAttribute('data-picture'))).toEqual([
       'screen-reaction',
+      'frustrated',
+      'hustle',
       'original',
       'reaction',
       'leader',
       'full-time',
       'original-creator',
+      'together',
       'screen-home',
       'screen-reaction',
       'screen-insights',
@@ -282,7 +285,14 @@ describe('pictures', () => {
   })
   it('says the photos are AI-generated fictional people and the screens are sample data', () => {
     expect(norm(landing())).toContain(HOMEPAGE_COPY.peopleNote)
-    expect(Object.values(SITE_PICTURES).filter((p) => p.kind === 'ai-generated')).toHaveLength(5)
+    expect(Object.values(SITE_PICTURES).filter((p) => p.kind === 'ai-generated')).toHaveLength(8)
+  })
+  it('shows the frustration under the hook, the work under Why Splitpost and the destination under Where (founder request, Dec 29)', () => {
+    const at = (id: string) => landing().querySelector(`[data-testid="${id}"] img`)?.getAttribute('data-picture')
+    expect([at('hero-frustration'), at('why-picture'), at('where-picture')]).toEqual(['frustrated', 'hustle', 'together'])
+    expect(landing().querySelector('#hero [data-testid="hero-frustration"]')).not.toBeNull()
+    expect(landing().querySelector('#why [data-testid="why-picture"]')).not.toBeNull()
+    expect(landing().querySelector('#where [data-testid="where-picture"]')).not.toBeNull()
   })
   it('never presents a person as a member or a testimonial', () => {
     expect(norm(landing())).not.toMatch(/testimonial|[“”]|\b(said|says):/i)

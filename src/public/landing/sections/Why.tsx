@@ -32,6 +32,9 @@ export function Why() {
             {copy.notYourFault}
           </p>
         </div>
+        <figure data-testid="why-picture" className="mx-auto mt-10 max-w-[740px]">
+          <SitePicture id="hustle" sizes="(min-width: 780px) 740px, calc(100vw - 40px)" className="aspect-[4/3] rounded-[28px] sm:aspect-[16/9] sm:rounded-[36px]" />
+        </figure>
 
         <Beat beat={algorithm} art={<div className="rounded-[32px] bg-[linear-gradient(160deg,var(--color-lp-tint-cobalt),var(--color-lp-tint-violet))] p-6 sm:p-7"><ReachChart /><p className="mt-2 text-center text-[13px] text-lp-ink-2">{copy.chart.note}</p></div>} />
         <Beat flip beat={pyramid} art={<div className="rounded-[32px] bg-[linear-gradient(160deg,var(--color-lp-tint-saffron),#fdeddf)] p-6 sm:p-7"><Pyramid /></div>} />

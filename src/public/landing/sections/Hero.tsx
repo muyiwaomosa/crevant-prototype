@@ -5,7 +5,7 @@ import { DISCOVER_PATH } from '../../../entry'
 import { useMemberLinks } from '../../member-links'
 import { HOMEPAGE_COPY } from '../copy'
 import { JOIN_PATH, waitlistCta } from '../../waitlist/status'
-import { Phone } from '../ui/SitePicture'
+import { Phone, SitePicture } from '../ui/SitePicture'
 import { Bridge } from '../ui/Story'
 
 const copy = HOMEPAGE_COPY.hero
@@ -73,7 +73,10 @@ export function Hero() {
         </div>
       </div>
       <Bridge line={bridge.line} sub={bridge.sub} />
-      <div className="h-10" />
+      <figure data-testid="hero-frustration" className="mx-auto mt-9 max-w-4xl px-5 sm:px-6">
+        <SitePicture id="frustrated" sizes="(min-width: 960px) 896px, calc(100vw - 40px)" className="aspect-[16/9] rounded-[28px] sm:rounded-[36px]" />
+      </figure>
+      <div className="h-12" />
     </section>
   )
 }

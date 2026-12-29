@@ -56,6 +56,12 @@ export const SITE_MEDIA_FILES: Readonly<Record<string, SiteMediaFile>> = {
   'who-fulltime-1200.webp': { width: 1200, height: 900, bytes: 97198, sha256: '6b0c489203c2655beb540c1b8bbaeb60cfa8c82956c26c90999a26dcd45da009' },
   'who-original-w-640.webp': { width: 640, height: 480, bytes: 35410, sha256: '0727e2e82b01fe641ba690b6c69986e3fdd654a64f4157bae15f82f3c056ff7a' },
   'who-original-w-1200.webp': { width: 1200, height: 900, bytes: 79348, sha256: 'e2d9f16f3ab4f924d32c814bd47880e334a054afdf94014914040d76321f689d' },
+  'hook-frustrated-774.webp': { width: 774, height: 432, bytes: 32844, sha256: '67fe5e4bea72e46589fd122da21c24eb0ff123e9380d47ed086d9e8b1b0a08c6' },
+  'hook-frustrated-1376.webp': { width: 1376, height: 768, bytes: 70794, sha256: '829faf0b3a213894b4147c4298e1e0611dad7e1fbb4c14aa0c4d30e0d10de2f9' },
+  'why-hustle-640.webp': { width: 640, height: 478, bytes: 31708, sha256: '9810c4a5dddcad5845f1a77b10a38a3ee94ab363fc1e014de24bbbfaf13441e6' },
+  'why-hustle-1200.webp': { width: 1200, height: 896, bytes: 68056, sha256: '8f67650a65ff872447a82ffafac60e4e9478de9ea72c95b31fb09ec773a68984' },
+  'where-together-774.webp': { width: 774, height: 432, bytes: 60118, sha256: '510099d09ac9a7896c59aa6eeb82a85c6572d1542950fd373e1944480a6e1150' },
+  'where-together-1376.webp': { width: 1376, height: 768, bytes: 112474, sha256: '484d39c0452e7d3f247ac22c5ba0437202dee0621136ccbcc124b21e60e3c7d9' },
 }
 
 export type SiteMediaKind = 'app-screen' | 'ai-generated'
@@ -124,6 +130,24 @@ export const SITE_PICTURES = {
     'ai-generated',
     ['who-original-w-640.webp', 'who-original-w-1200.webp'],
     'A ceramic artist shaping a bowl on a pottery wheel, filming herself on a phone on a tripod.',
+  ),
+  frustrated: picture(
+    'frustrated',
+    'ai-generated',
+    ['hook-frustrated-774.webp', 'hook-frustrated-1376.webp'],
+    'A creator at her desk late at night, her camera and ring light switched off, staring at her phone, tired and frustrated.',
+  ),
+  hustle: picture(
+    'hustle',
+    'ai-generated',
+    ['why-hustle-640.webp', 'why-hustle-1200.webp'],
+    'A creator in his home studio carefully setting up a light beside his camera, focused like a professional at work.',
+  ),
+  together: picture(
+    'together',
+    'ai-generated',
+    ['where-together-774.webp', 'where-together-1376.webp'],
+    'Two creators of different generations laughing and high-fiving over a phone in a sunny loft.',
   ),
 } as const
 
