@@ -266,3 +266,13 @@ that path to the public `site-media` bucket of one project per host:
 `app.splitpost.ca` to neither. The security headers are unchanged
 (`img-src 'self'`), and the public bundle still names no Supabase address
 except the waitlist function (`scripts/check-site-bundle.mjs` unchanged).
+
+## 11. Pictures for both sides of the brain (founder request and approval, Dec 29)
+
+- **The frustration** under "You already do the work.": a creator at her desk late at night, camera and ring light off, tired and deflated (`frustrated`).
+- **WHY is "Why Splitpost"**, no longer "The problem". Under its headline, a creator carefully setting up his studio, working like a professional (`hustle`).
+- **WHO's first card is "Community builders"** (was "Teachers and leaders", which narrowed the audience).
+- **WHERE**: two creators of different generations celebrating together (`together`), for credit and sharing the success.
+- **Footer**: the logo's turquoise (`sp-secondary`, #a8d9cf) with dark text, replacing the royal blue. It appears on every public page.
+
+All three are AI-generated photographs of fictional people under the same rules as section 10 (no text, logos or real people; the page notice says so). They are added to `site-media/v1` (6 new files, 20 in all); the 14 existing files are unchanged.

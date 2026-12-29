@@ -6,7 +6,7 @@ import { bucketUrl, checkFile, readRegister } from './check-site-media.mjs'
 test('reads every file of the homepage picture register', () => {
   const { version, files } = readRegister()
   assert.equal(version, 'v1')
-  assert.equal(files.length, 14)
+  assert.equal(files.length, 20)
   for (const f of files) assert.match(f.sha256, /^[0-9a-f]{64}$/)
 })
 

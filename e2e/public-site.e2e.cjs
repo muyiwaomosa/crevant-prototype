@@ -283,8 +283,11 @@ async function newContext(browser, options = {}) {
       const imgs = await page.$$eval('main img', (els) =>
         Promise.all(els.map((img) => (img.complete ? img.naturalWidth : new Promise((ok) => img.addEventListener('load', () => ok(img.naturalWidth), { once: true }))))),
       )
-      // Ten pictures from the site-media bucket (the hook's screen, two comparison photos, three creator photos, four app screens) and the founder photo.
-      check(`${label}: every image loads (eleven: ten homepage pictures and the founder photo)`, imgs.length === 11 && imgs.every((w) => w > 0), imgs.join(','))
+      // Thirteen pictures from the site-media bucket (the hook's screen, the frustration, the work, two comparison photos, three creator
+      // photos, where we're going, four app screens) and the founder photo.
+      check(`${label}: every image loads (fourteen: thirteen homepage pictures and the founder photo)`, imgs.length === 14 && imgs.every((w) => w > 0), imgs.join(','))
+      const placed = await page.evaluate(() => ['#hero [data-testid="hero-frustration"]', '#why [data-testid="why-picture"]', '#where [data-testid="where-picture"]'].map((s) => document.querySelector(`${s} img`)?.getAttribute('data-picture')))
+      check(`${label}: the frustration, the work and where we're going each sit in their section`, placed.join() === 'frustrated,hustle,together', placed.join())
 
       const disclosures = await Promise.all(
         ['hero-small-print', 'where-disclosure', 'how-screen-label', 'how-reach', 'pilot-details', 'invitation-disclosure', 'people-note'].map((t) => page.getByTestId(t).isVisible()),

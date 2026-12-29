@@ -1,5 +1,6 @@
 import { HOMEPAGE_COPY } from '../copy'
 import { SplitCoin } from '../ui/Illustrations'
+import { SitePicture } from '../ui/SitePicture'
 import { Bridge, Eyebrow } from '../ui/Story'
 
 const copy = HOMEPAGE_COPY.where
@@ -22,6 +23,9 @@ export function Where() {
         <p data-testid="where-intro" className="mt-5 max-w-[56ch] text-lg leading-relaxed text-lp-on-navy">
           {copy.intro}
         </p>
+        <figure data-testid="where-picture" className="mt-10 max-w-[840px]">
+          <SitePicture id="together" sizes="(min-width: 880px) 840px, calc(100vw - 40px)" className="aspect-[16/9] rounded-[28px] sm:rounded-[36px]" />
+        </figure>
         <ul className="mt-11 grid gap-4 md:grid-cols-3">
           {copy.promises.map((p) => (
             <li key={p.id} data-testid={`where-${p.id}`} className="rounded-[26px] bg-lp-navy p-6">

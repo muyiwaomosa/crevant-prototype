@@ -132,42 +132,42 @@ export function PublicLayout({ account }: { account?: ReactNode }) {
         <Outlet context={outletContext} />
       </main>
 
-      <footer className="bg-sp-primary text-white">
+      <footer className="bg-sp-secondary text-lp-ink">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1fr_auto] md:items-start">
           <div className="max-w-md">
-            <SplitpostWordmark />
-            <p className="mt-4 font-sp-display text-xl font-extrabold text-sp-secondary">{HOMEPAGE_COPY.hero.tagline}</p>
-            <p className="mt-2 text-sm leading-relaxed text-sp-muted-on-dark">An invitation-only pilot for adults 18 and older.</p>
-            <p data-testid="product-images-note" className="mt-1 text-sm leading-relaxed text-sp-muted-on-dark">
+            <SplitpostWordmark tone="light" />
+            <p className="mt-4 font-sp-display text-xl font-extrabold text-sp-primary">{HOMEPAGE_COPY.hero.tagline}</p>
+            <p className="mt-2 text-sm leading-relaxed text-lp-ink-2">An invitation-only pilot for adults 18 and older.</p>
+            <p data-testid="product-images-note" className="mt-1 text-sm leading-relaxed text-lp-ink-2">
               {PRODUCT_IMAGES_DISCLOSURE}
             </p>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-white/85">
-            <Link to="/#why" className="hover:text-sp-secondary-on-dark">
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-lp-ink">
+            <Link to="/#why" className="hover:text-sp-primary">
               Why Splitpost
             </Link>
-            <Link to="/#how" className="hover:text-sp-secondary-on-dark">
+            <Link to="/#how" className="hover:text-sp-primary">
               How It Works
             </Link>
-            <Link to="/#pilot" className="hover:text-sp-secondary-on-dark">
+            <Link to="/#pilot" className="hover:text-sp-primary">
               The Pilot
             </Link>
-            <Link to={JOIN_PATH} className="hover:text-sp-secondary-on-dark">
+            <Link to={JOIN_PATH} className="hover:text-sp-primary">
               {waitlistCta()}
             </Link>
             {import.meta.env.MODE !== 'site' && memberLinks && (
-              <Link to="/sign-in" className="hover:text-sp-secondary-on-dark">
+              <Link to="/sign-in" className="hover:text-sp-primary">
                 Sign In
               </Link>
             )}
             {!memberLinks && (
-              <a href={MEMBER_SIGN_IN_URL} className="hover:text-sp-secondary-on-dark">
+              <a href={MEMBER_SIGN_IN_URL} className="hover:text-sp-primary">
                 Sign In
               </a>
             )}
           </nav>
         </div>
-        <p className="mx-auto max-w-6xl border-t border-white/10 px-4 py-6 text-[13px] text-sp-muted-on-dark sm:px-6">© 2026 Splitpost. All rights reserved.</p>
+        <p className="mx-auto max-w-6xl border-t border-lp-ink/10 px-4 py-6 text-[13px] text-lp-ink-2 sm:px-6">© 2026 Splitpost. All rights reserved.</p>
       </footer>
     </div>
   )

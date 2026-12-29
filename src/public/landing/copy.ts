@@ -59,7 +59,7 @@ export const HOMEPAGE_COPY = {
 
   why: {
     status: 'final' as CopyStatus,
-    eyebrow: 'The problem',
+    eyebrow: 'Why Splitpost',
     headline: "You work like a professional. You're paid like it's a hobby.",
     headlineLines: ['You work like a professional.', "You're paid like it's a hobby."],
     intro:
@@ -114,7 +114,7 @@ export const HOMEPAGE_COPY = {
     cards: [
       {
         id: 'leaders',
-        tag: 'Teachers and leaders',
+        tag: 'Community builders',
         body: 'You show up for your people every week. They asked for it, and the algorithm still decides if they see it.',
       },
       { id: 'full-time', tag: 'Creators going full time', body: "You've built an audience that trusts you, but not an income you can plan on. Yet." },
