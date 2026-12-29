@@ -179,6 +179,11 @@
 :root[data-design-v3] .v8i-point[data-at='down'] {
   justify-content: center;
 }
+/* Over the lines at the left of Safari 27's web address, a little over a quarter of the way across. */
+:root[data-design-v3] .v8i-point[data-at='down-left'] {
+  flex-direction: row-reverse;
+  padding-left: max(0px, calc(28vw - 38px));
+}
 :root[data-design-v3] .v8i-point svg,
 :root[data-design-v3] .v8i-up svg {
   width: 40px;
@@ -297,4 +302,12 @@
 }
 :root[data-design-v3][data-theme='dark'] .v8i-no {
   color: #ffffff;
+}
+:root[data-design-v3] .v8i-bar-pic[data-left] {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 6px;
+}
+:root[data-design-v3] .v8i-bar-pic[data-left] > span {
+  flex: none;
 }

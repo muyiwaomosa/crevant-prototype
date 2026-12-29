@@ -50,6 +50,7 @@ export function openedAsApp(w: Window = window): boolean {
 /** Where the steps differ: each browser names its buttons its own way, and keeps them in its own corner. */
 export type InstallPlace =
   | 'ios'
+  | 'ios-26'
   | 'ios-old'
   | 'ipad'
   | 'ios-chrome'
@@ -75,8 +76,11 @@ export function installPlace(ua: string, touchPoints = 0): InstallPlace {
     if (/CriOS/.test(ua)) return 'ios-chrome'
     if (/FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|YaBrowser|GSA\//.test(ua)) return 'ios-browser'
     if (pad) return 'ipad'
-    // Safari 26 moved Share into the menu beside the web address. An iPhone reports its Safari version truthfully.
-    return Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0) >= 26 ? 'ios' : 'ios-old'
+    // Each of the last Safaris keeps Share somewhere else: 27 in the menu left of the web address (seen on a phone, Dec 29,
+    // 2026), 26 behind the three dots right of it, earlier ones in the bar. The iPhone's own version is frozen in what
+    // Safari says; Safari's is not.
+    const safari = Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0)
+    return safari >= 27 ? 'ios' : safari === 26 ? 'ios-26' : 'ios-old'
   }
   if (/Android/.test(ua)) {
     if (/SamsungBrowser/.test(ua)) return 'samsung'

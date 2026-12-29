@@ -7,7 +7,7 @@ import { installGuide } from './app/v8/installGuide'
 import { InstallCard, InstallSetting } from './app/v8/installSetting'
 import { INSTALL_KEY, shouldOfferInstall, installPlace, listenForInstall, putOffInstall } from './install'
 
-const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
@@ -30,9 +30,10 @@ afterEach(() => {
 describe('which browser this is', () => {
   it.each([
     [SAFARI, 'ios'],
-    [SAFARI.replace('26.1', '18.5'), 'ios-old'],
-    [SAFARI.replace('Version/26.1', 'CriOS/143.0'), 'ios-chrome'],
-    [SAFARI.replace('Version/26.1', 'FxiOS/145.0'), 'ios-browser'],
+    [SAFARI.replace('27.1', '26.2'), 'ios-26'],
+    [SAFARI.replace('27.1', '18.5'), 'ios-old'],
+    [SAFARI.replace('Version/27.1', 'CriOS/143.0'), 'ios-chrome'],
+    [SAFARI.replace('Version/27.1', 'FxiOS/145.0'), 'ios-browser'],
     [SAFARI + ' Instagram 400.0', 'in-app-ios'],
     [ANDROID, 'chrome'],
     [ANDROID.replace('Chrome/', 'SamsungBrowser/29.0 Chrome/'), 'samsung'],
@@ -62,10 +63,18 @@ describe('the guide uses each browser’s own words', () => {
     expect(t).toContain('Choose Install, not Create shortcut')
     expect(screen.getByTestId('install-arrow')).toBeTruthy()
   })
-  it('Safari on iPhone: the menu then Share, Add to Home Screen, Open as Web App', () => {
+  it('Safari on iPhone: its own menu, then Share, View More, Add to Home Screen, Open as Web App', () => {
     const t = words(SAFARI)
-    for (const w of ['then Share', 'Add to Home Screen', 'View More', 'Open as Web App']) expect(t).toContain(w)
+    for (const w of ['Tap the lines to the left of the web address, then Share', 'Tap View More, then Add to Home Screen', 'Open as Web App']) expect(t).toContain(w)
     expect(t).not.toContain('Install')
+  })
+  it('Safari 26 keeps Share behind the three dots on the right, and the arrow points at that side', () => {
+    const arrow = () => screen.getByText('Start down here').parentElement!.dataset.at
+    expect(words(SAFARI.replace('27.1', '26.2'))).toContain('Tap the three dots to the right of the web address, then Share')
+    expect(arrow()).toBe('down-right')
+    cleanup()
+    words(SAFARI)
+    expect(arrow()).toBe('down-left')
   })
   it('Edge and Samsung Internet have their own', () => {
     expect(words(ANDROID + ' EdgA/143.0')).toContain('Tap Add to phone')
@@ -84,7 +93,7 @@ describe('the guide uses each browser’s own words', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/In Safari, go to .+\/app$/))
   })
   it('every place has steps', () => {
-    for (const p of ['ios', 'ios-old', 'ipad', 'ios-chrome', 'ios-browser', 'chrome', 'samsung', 'edge', 'firefox', 'android', 'mac-safari', 'desktop-chrome', 'desktop-edge', 'desktop'] as const) expect(installGuide(p).steps.length, p).toBeGreaterThan(0)
+    for (const p of ['ios', 'ios-26', 'ios-old', 'ipad', 'ios-chrome', 'ios-browser', 'chrome', 'samsung', 'edge', 'firefox', 'android', 'mac-safari', 'desktop-chrome', 'desktop-edge', 'desktop'] as const) expect(installGuide(p).steps.length, p).toBeGreaterThan(0)
   })
 })
 

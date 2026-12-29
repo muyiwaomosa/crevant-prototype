@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, Check, Copy, Ellipsis, EllipsisVertical, Menu, MonitorDown, Share, SquarePlus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Ellipsis, EllipsisVertical, Menu, MonitorDown, Share, SquarePlus } from 'lucide-react'
 import { Sheet } from '../../components/ui'
 import { deviceWord, type InstallPlace } from '../../install'
 import './install.css'
@@ -10,7 +10,9 @@ import './install.css'
  * for; `also` gives the other name an earlier or later version of the same browser has for it.
  *
  * The words, as their makers give them (read December 2026):
- *   Safari on iPhone   the menu beside the web address, Share, Add to Home Screen, Open as Web App, Add (Apple)
+ *   Safari 27, iPhone  the Page Menu (lines, left of the web address), Share, View More, Add to Home Screen, Add (Apple; a phone)
+ *   Safari 26, iPhone  the three dots right of the web address, then the same
+ *   Chrome on iPhone   Share, right of the web address at the top, then the same (a phone)
  *   Chrome on Android  "Install and create shortcut" (earlier: "Add to Home screen"), then Install or Create shortcut
  *   Edge on Android    "Add to phone", then Install or Create shortcut (earlier: "Install app")
  *   Samsung Internet   Add page to, Home screen, Add
@@ -19,7 +21,7 @@ import './install.css'
  *   Edge on computer   More tools, Apps, "Install this site as an app"
  */
 type Step = { text: ReactNode; also?: ReactNode; pic: ReactNode }
-type Arrow = 'down-right' | 'down' | 'up-right'
+type Arrow = 'down-left' | 'down-right' | 'down' | 'up-right'
 export type Guide = { steps: Step[]; note?: string; arrow?: Arrow; copy?: string }
 
 /** A row of the browser's own menu, as it looks there: the one to tap is ringed, one to leave alone is faded. */
@@ -37,6 +39,17 @@ const Bar = ({ icon, middle = false }: { icon: ReactNode; middle?: boolean }) =>
     <i />
     <span>{icon}</span>
     {middle && <i />}
+  </span>
+)
+/** Safari 27's bar: its Page Menu is the lines at the left of the web address. */
+const PageMenuBar = () => (
+  <span className="v8i-bar-pic" data-left>
+    <span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+        <path d="M3 6h18M3 12h18M3 18h12" />
+      </svg>
+    </span>
+    <i />
   </span>
 )
 const Confirm = ({ word }: { word: string }) => (
@@ -58,6 +71,13 @@ const addToHome: Step = {
   also: <>Not in the list? Tap <b>View More</b> or <b>Edit Actions</b>.</>,
   pic: <Row icon={<SquarePlus />}>Add to Home Screen</Row>,
 }
+/** The share sheet of iOS 26 and later opens short: the rest of its list is behind View More. */
+const moreThenHome: Step = {
+  text: <>Tap <b>View More</b>, then <b>Add to Home Screen</b></>,
+  also: <>No View More? Scroll down the list.</>,
+  pic: <><Row icon={<ChevronDown />}>View More</Row><Row icon={<SquarePlus />}>Add to Home Screen</Row></>,
+}
+const openAsApp: Step = { text: <>Leave <b>Open as Web App</b> on and tap <b>Add</b></>, pic: <Confirm word="Add" /> }
 const tapAdd: Step = { text: <>Tap <b>Add</b></>, pic: <Confirm word="Add" /> }
 const pickInstall: Step = {
   text: <>Choose <b>Install</b>, not Create shortcut</>,
@@ -70,11 +90,21 @@ export function installGuide(place: InstallPlace): Guide {
     case 'ios':
       return {
         note: SIGN_IN,
+        arrow: 'down-left',
+        steps: [
+          { text: <>Tap the <b>lines</b> to the left of the web address, then <b>Share</b></>, also: <>See the Share button already? Tap it.</>, pic: <><PageMenuBar /><Row icon={<Share />}>Share</Row></> },
+          moreThenHome,
+          openAsApp,
+        ],
+      }
+    case 'ios-26':
+      return {
+        note: SIGN_IN,
         arrow: 'down-right',
         steps: [
-          { text: <>Tap the <b>menu</b> beside the web address, then <b>Share</b></>, also: <>See the Share button already? Tap it.</>, pic: <><Bar icon={<Ellipsis />} /><Row icon={<Share />}>Share</Row></> },
-          addToHome,
-          { text: <>Leave <b>Open as Web App</b> on and tap <b>Add</b></>, pic: <Confirm word="Add" /> },
+          { text: <>Tap the <b>three dots</b> to the right of the web address, then <b>Share</b></>, also: <>See the Share button already? Tap it.</>, pic: <><Bar icon={<Ellipsis />} /><Row icon={<Share />}>Share</Row></> },
+          moreThenHome,
+          openAsApp,
         ],
       }
     case 'ios-old':
@@ -85,10 +115,10 @@ export function installGuide(place: InstallPlace): Guide {
       return {
         note: SIGN_IN,
         arrow: 'up-right',
-        steps: [{ text: <>Tap <b>Share</b> beside the web address</>, also: <>Don’t see it? Tap the three dots, then Share.</>, pic: <Bar icon={<Share />} /> }, addToHome, tapAdd],
+        steps: [{ text: <>Tap <b>Share</b> beside the web address</>, also: <>Don’t see it? Tap the three dots, then Share.</>, pic: <Bar icon={<Share />} /> }, moreThenHome, tapAdd],
       }
     case 'ios-browser':
-      return { note: SIGN_IN, steps: [{ text: <>Open your browser’s menu and tap <b>Share</b></>, pic: <Row icon={<Share />}>Share</Row> }, addToHome, tapAdd] }
+      return { note: SIGN_IN, steps: [{ text: <>Open your browser’s menu and tap <b>Share</b></>, pic: <Row icon={<Share />}>Share</Row> }, moreThenHome, tapAdd] }
     case 'chrome':
       return {
         arrow: 'up-right',
