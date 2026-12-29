@@ -951,7 +951,7 @@ describe('the offer to put Splitpost on the phone', () => {
     const api = makeApi({ clique: [] })
     const none = async () => []
     const me = async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 })
-    renderApp(new Proxy(api, { get: (t, k) => (k === 'homeFeed' || k === 'feed' ? none : k === 'me' ? me : Reflect.get(t, k)) }))
+    renderApp(new Proxy(api, { get: (t, k) => (k === 'homeFeed' || k === 'feed' || k === 'suggested' ? none : k === 'me' ? me : Reflect.get(t, k)) }))
     const card = await screen.findByTestId('install-card')
     expect(before(card, await screen.findByText('Your feed is quiet'))).toBe(true)
   })
