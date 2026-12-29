@@ -16,7 +16,7 @@ import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
-import { InstallSetting } from './v8/installSetting'
+import { InstallCard, InstallSetting } from './v8/installSetting'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -456,6 +456,8 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           }
         />
       )}
+      {/* From the third visit: the offer to put Splitpost on the home screen, once the feed is in (nothing moves under a finger). */}
+      {feed.data && !holding && <InstallCard />}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
       <HomeCardsProvider on={v3}>
       <ReactionFoldProvider on={v3}>
