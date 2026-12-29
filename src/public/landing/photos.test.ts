@@ -2,7 +2,6 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { WHO_PHOTO, USE_CASE_PHOTOS, PHOTOS, PHOTOS_TO_VERIFY, HERO_POST, HERO_PICTURES } from './photos'
-import { HOMEPAGE_COPY } from './copy'
 
 const PUBLIC = join(__dirname, '../../../public')
 const MEDIA = join(PUBLIC, 'media/landing')
@@ -23,10 +22,12 @@ function webpSize(buf: Buffer): { width: number; height: number } {
 describe('homepage photos', () => {
   const photos = Object.values(PHOTOS)
 
-  it('has exactly the slots of the final website brief: why, who, where and one per use case', () => {
+  // Since the Dec 29 rebuild the homepage pictures come from the site-media bucket (media.ts);
+  // this register stays for the sign-in pages and the interest photos, which still use it.
+  it('keeps the licensed photo register used by the sign-in pages and interest photos', () => {
     expect(photos.map((p) => p.id)).toEqual(['creator-editing', 'supporter-phone', 'community-table', 'usecase-faith', 'usecase-growth', 'usecase-business'])
     expect(PHOTOS[WHO_PHOTO].id).toBe('supporter-phone')
-    expect(HOMEPAGE_COPY.useCases.cases.map((u) => PHOTOS[USE_CASE_PHOTOS[u.id]].id)).toEqual(['usecase-faith', 'usecase-growth', 'usecase-business'])
+    expect(Object.values(USE_CASE_PHOTOS).map((k) => PHOTOS[k].id)).toEqual(['usecase-faith', 'usecase-growth', 'usecase-business'])
   })
 
   /** The register's source, listing and licence, checked together for each source. */
@@ -98,18 +99,13 @@ describe('homepage photos', () => {
       ...HERO_POST.community.map((c) => c.src.split('/').pop()),
     ])
     for (const f of readdirSync(join(MEDIA, 'photos'))) expect(used.has(f), `${f} is unused`).toBe(true)
-    for (const f of readdirSync(MEDIA)) expect(['photos', 'screens', 'founder.jpg'].includes(f), `${f} is unused`).toBe(true)
+    for (const f of readdirSync(MEDIA)) expect(['photos', 'founder.jpg'].includes(f), `${f} is unused`).toBe(true)
   })
 
-  it('ships exactly the five app screens HOW shows, each small, portrait and free of metadata', () => {
-    const screens = HOMEPAGE_COPY.how.steps.map((s) => s.screen.split('/').pop())
-    expect(readdirSync(join(MEDIA, 'screens')).sort()).toEqual([...screens].sort())
-    for (const s of HOMEPAGE_COPY.how.steps) {
-      const buf = readFileSync(join(PUBLIC, s.screen))
-      expect(webpSize(buf), s.id).toEqual({ width: 780, height: 1688 })
-      expect(buf.length, s.id).toBeLessThan(90_000)
-      expect(buf.includes(Buffer.from('EXIF')), s.id).toBe(false)
-    }
+  it('ships no app screens or AI-generated pictures in the repository: they live in the site-media bucket', () => {
+    expect(existsSync(join(MEDIA, 'screens'))).toBe(false)
+    const all = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? all(join(dir, f)) : [f]))
+    expect(all(PUBLIC).filter((f) => /^(screen-|orig-cook|react-couch|who-|gen-)/.test(f))).toEqual([])
   })
 
   it('records every hero picture: licensed Unsplash photos, credited, small and free of metadata', () => {

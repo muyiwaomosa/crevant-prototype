@@ -1,20 +1,28 @@
 // The Splitpost homepage copy, in one place. Section components and tests
 // both read from here, so the words on the page are exactly these.
 //
-// Final website brief (founder-approved Nov 29), following the influence
-// framework Hook, Why, Who, Where, How, Invitation:
-//   HOOK         Don't just post. Get your split. (SP-BRAND-002, retained)
-//   WHY          You do the work. Who gets the reward? (BR-001, locked verbatim Nov 28)
-//   WHO          Your value shouldn't be determined by an algorithm.
-//   WHERE        Imagine what you could build if social media worked for you.
-//   USE CASES    Whatever your passion, there's value in sharing it. (BR-004)
-//   HOW          A better experience. By design. (resolves BR-005)
-//   ONE ACCOUNT  You don't have to choose a side.
-//   INVITATION   The future of social media should benefit all of us. (with the pilot disclosures)
-// The words are the founder's, verbatim, with straight apostrophes ('),
-// as written in the brief. Do not rewrite them without the founder's
+// Rebuild of Dec 29 (founder-approved draft, "Ready to build"), following
+// the framework Hook, Why, Who, Where, How, with soft bridge lines between
+// the sections:
+//   HOOK    Content creation feels like a job. It's time it paid like one.
+//   WHY     You work like a professional. You're paid like it's a hobby.
+//           Three beats: the algorithm, the pyramid, reactions.
+//   WHO     For people with something worth sharing.
+//   WHERE   Create with a plan, not a guess. (the 50:50 vision)
+//   HOW     Simple, fair, predictable.
+//   JOIN    the invitation and the pilot disclosures
+// Creators only: the site no longer describes supporters or fans sharing in
+// revenue (founder direction, Dec 29). The words are the founder's, with
+// straight apostrophes ('). Do not rewrite them without the founder's
 // approval: where a sentence meets a legal safeguard, it is listed in
 // FOUNDER_LOCKED_EXCEPTIONS below and flagged, never silently reworded.
+//
+// Founder decisions recorded with this copy (Dec 29, docs/design/website/DECISIONS.md):
+//  * 50:50 between creators and Splitpost replaces the provisional
+//    allocation as the public long-term vision. It is always described as
+//    a plan, never as something paid today;
+//  * the pyramid line reads "it works like a pyramid scheme";
+//  * section 3 shows illustrative view counts, and coins instead of amounts.
 
 import { DISCLOSURES } from './claims'
 
@@ -23,270 +31,161 @@ export type CopyStatus = 'final' | 'approved-in-principle' | 'proposed'
 export const HOMEPAGE_COPY = {
   hero: {
     status: 'final' as CopyStatus,
-    /** The signature line is the headline: two lines, the second in the apricot accent. */
-    headline: "Don't just post. Get your split.",
-    headlineLines: ["Don't just post.", 'Get your split.'],
+    headline: "Content creation feels like a job. It's time it paid like one.",
+    headlineLines: ['Content creation feels like a job.', "It's time it paid like one."],
     body: [
-      'The social network where everyone who contributes to the success of content has an opportunity to benefit.',
-      'Create what you love. Connect with people you value. Get recognized for the difference you make.',
+      'You create the photos and videos that keep platforms full. Splitpost is the creator first social network where your followers see your work, the original always gets credit, and you get a split of what you help earn.',
     ],
     primaryCta: 'Join the Waitlist',
     secondaryCta: 'Discover Splitpost',
     smallPrint: 'Invitation-only pilot for adults 18+. All pilot earnings are simulated. Earnings are not guaranteed.',
+    /** The two labels beside the hero screen. */
+    badges: [
+      { id: 'split', title: 'Split 50:50', body: 'Amara and Marcus share what it earns' },
+      { id: 'credit', title: "Amara's original, credited", body: 'Every reaction plays with it' },
+    ],
     /** The brand line, used in the footer. */
     tagline: 'Every Post. A Better Split.',
-    /** The core brand belief. */
-    belief: 'Everyone deserves a split.',
   },
 
-  /**
-   * The hero's sample post (the split-post illustration, simplified for
-   * SP-UAT-001): a fictional creator, labelled SAMPLE, shown as a photo post.
-   * No sample text, statistics or comments.
-   */
-  /** The hero picture (SP-BRAND-003): the founder's signature caption, and a note that the people are illustrative. */
-  split: {
-    caption: 'Created by one. Grown by many.',
-    note: 'Illustrative sample: a fictional creator and stock photos of models, not Splitpost members.',
+  /** The bridge lines that hand one section to the next. */
+  bridges: {
+    hero: { line: 'You already do the work.', sub: "So why does it still feel like you're doing it for free?" },
+    why: { line: 'We built Splitpost for the people who make it all happen.', sub: "Maybe that's you." },
+    who: { line: 'Now imagine if it actually worked for you.' },
+    where: { line: "Here's how we make it real." },
+    how: { line: 'Be one of the first creators to get your split.' },
   },
 
   why: {
     status: 'final' as CopyStatus,
-    /**
-     * Founder-approved and locked (Nov 28, SP-BRAND-004, BR-001).
-     * Verbatim: do not rewrite, paraphrase, shorten or add to it. The
-     * paragraph breaks are part of the approval; the emphasis line is shown
-     * with greater visual prominence.
-     */
-    headline: 'You do the work. Who gets the reward?',
-    body: [
-      'You create the content. Your followers watch, like, comment, save and share it. Together, you generate the attention that platforms turn into billions in advertising revenue.',
-      'Yet the platforms decide who sees your content, how much you earn and whether you earn anything at all.',
-      'They have built predictable businesses from your creativity, while you are left trying to build a business on unpredictable algorithms.',
-      'Your followers help you grow, but rarely share in the financial value they help create.',
+    eyebrow: 'The problem',
+    headline: "You work like a professional. You're paid like it's a hobby.",
+    headlineLines: ['You work like a professional.', "You're paid like it's a hobby."],
+    intro:
+      "Hours of filming, editing and posting. Replying to every comment. Building an audience from nothing and showing up for them every single week. That's a job. But on today's platforms it pays like a hobby, if it pays at all.",
+    notYourFault: "It isn't your fault. The system was built this way.",
+    beats: [
+      {
+        id: 'algorithm',
+        number: 'ONE',
+        title: 'You earned your followers. An algorithm decides if they see you.',
+        body: [
+          "Every follower took work. Then an algorithm you can't see decides how many of them get your next post: thousands one week, a handful the next.",
+          "Your reach swings, so your income swings. You can't plan on it, you can't quit for it, you can't build a business on it.",
+        ],
+        punch: "That's why it stays a side hustle. Not because you aren't good enough, but because it isn't predictable.",
+      },
+      {
+        id: 'pyramid',
+        number: 'TWO',
+        title: 'The platform gets rich. A few creators get paid. Everyone else works for free.',
+        body: [
+          'Every platform is built on creators. Your videos keep people scrolling. Your audience keeps advertisers paying.',
+          'The platform keeps the money. A handful of creators at the very top get a cut. Millions more give their work away, told that if they just keep posting, they could be next.',
+        ],
+        punch: "That isn't a creator economy. It works like a pyramid scheme, and the creators at the bottom are holding the whole thing up.",
+      },
+      {
+        id: 'reactions',
+        number: 'THREE',
+        title: 'And now someone else can take your spotlight.',
+        body: ['Someone reacts to your video, and their reaction is the one that takes off. Your idea, your effort, your moment. Their views.'],
+        punch: "The person who made it gets nothing. That isn't fair, and it's happening more every day.",
+      },
     ],
-    emphasis: 'Everyone contributes. Not everyone gets a split.',
-    closing: "We believe it's time to change that.",
-    /** The value-flow illustration's only words (SP-BRAND-004, founder decision Nov 28, round 2), exactly as approved. */
-    flow: ['Everyone creates value.', 'Platforms control the split.', 'Not everyone benefits.'],
+    /** The illustrations' only words. */
+    chart: { followers: 'Followers', followersValue: 'Always growing', seen: 'Who saw it', seenValue: "Anyone's guess", note: 'An illustration, not measured data.' },
+    pyramid: { top: 'The platform', middle: 'A few creators', bottom: 'Everyone else: doing the work for free' },
+    reactions: {
+      original: { label: 'The original', views: '2.1K views', earned: 'Earns nothing' },
+      reaction: { label: 'The reaction', views: '1.4M views', earned: 'Takes the earnings' },
+      arrow: 'Reacted to',
+      note: "How it plays out on today's platforms. Illustrative figures, not real data.",
+    },
+    verdict: { headline: 'Creators make platforms successful.', body: "It's time platforms shared that success with them." },
   },
 
-
-  /**
-   * WHO (final website brief, Nov 29): one unified audience, not separate
-   * creator and supporter cards. The six pain points are experiences the
-   * same person can relate to at different points in their journey.
-   * Founder-approved wording, verbatim.
-   */
   who: {
     status: 'final' as CopyStatus,
-    eyebrow: "WHO WE'RE BUILDING FOR",
-    headline: "Your value shouldn't be determined by an algorithm.",
-    intro:
-      'You have knowledge to share, people to inspire, a community to build or a message that deserves to be heard. But the platforms you rely on can make it difficult to turn that value into something more.',
-    painPoints: [
+    eyebrow: "Who it's for",
+    headline: 'For people with something worth sharing.',
+    intro: 'Whether you lead, teach, perform, cook or build, you deserve to know your work will be seen, credited and paid.',
+    cards: [
       {
-        id: 'reach',
-        title: "You've built a following you struggle to reach.",
-        body: 'You worked hard to earn their trust. Yet every time you post, you have to fight for the attention of people who already chose to follow you.',
+        id: 'leaders',
+        tag: 'Teachers and leaders',
+        body: 'You show up for your people every week. They asked for it, and the algorithm still decides if they see it.',
       },
-      {
-        id: 'unnoticed',
-        title: 'You create valuable content that goes unnoticed.',
-        body: 'You know your content can make a difference, but getting it in front of the right people often feels like a game of chance.',
-      },
-      {
-        id: 'business',
-        title: "You've grown an audience, but not a business.",
-        body: "Your followers are increasing. Your views are growing. But your income doesn't reflect the time, effort and value you put into creating content.",
-      },
-      {
-        id: 'profession',
-        title: 'You want to turn your passion into a profession.',
-        body: 'You would love to dedicate more time to what you do best, but unpredictable income makes it difficult to plan your future or take that next step.',
-      },
-      {
-        id: 'unrewarded',
-        title: 'You help others succeed, but your contributions go unrewarded.',
-        body: 'You watch, comment, share and introduce people to creators you believe in. You help build their communities, yet rarely share in the financial value you help create.',
-      },
-      {
-        id: 'scrolling',
-        title: 'You want more from social media than endless scrolling.',
-        body: 'You want to discover content that enriches your life, connect with people who share your interests and be part of something meaningful.',
-      },
+      { id: 'full-time', tag: 'Creators going full time', body: "You've built an audience that trusts you, but not an income you can plan on. Yet." },
+      { id: 'originals', tag: 'Original creators', body: 'Your work gets reacted to and reshared. You should get credit, and a split, every time.' },
     ],
-    closing: ['Social media should help you build the life you want, not just keep you on the platform.', "That's why we're building Splitpost."],
   },
 
-  /** WHERE (final website brief, Nov 29): the transformation. Founder-approved wording, verbatim. */
   where: {
     status: 'final' as CopyStatus,
-    eyebrow: 'A BETTER FUTURE',
-    headline: 'Imagine what you could build if social media worked for you.',
-    intro:
-      'A world where your creativity opens doors, your connections create opportunities, and the value you bring to others creates value for you too.',
-    aspirations: [
-      {
-        id: 'community',
-        title: 'Build a community, not just a following.',
-        body: 'Stay connected to the people who believe in you, value what you share and want to see you succeed.',
-      },
-      {
-        id: 'profession',
-        title: 'Turn your passion into a profession.',
-        body: 'Work towards building a sustainable business around what you love, instead of depending on the hope that your next post goes viral.',
-      },
-      {
-        id: 'meaningful',
-        title: 'Make your time online more meaningful.',
-        body: 'Discover ideas that inspire you, learn from people you trust and build relationships that enrich your life.',
-      },
-      {
-        id: 'together',
-        title: 'Grow together. Benefit together.',
-        body: 'Help others succeed and have an opportunity to share in the financial value you help create.',
-      },
+    eyebrow: "Where we're going",
+    headline: 'Create with a plan, not a guess.',
+    intro: 'A place where growth means something, credit goes to the creator, and creators share in what their work earns.',
+    promises: [
+      { id: 'seen', title: 'Your followers see you', body: 'More followers means more people who get your next post. Growth you can count on.' },
+      { id: 'credit', title: 'Originals get credit', body: 'Every reaction keeps your post attached, and what it earns is split 50:50 with you.' },
+      { id: 'share', title: 'You share the success', body: 'The platform grows because you bring the audience. So you get a split.' },
     ],
-    closing: [
-      "Your success shouldn't have to come at someone else's expense.",
-      'We believe the future of social media is one where the more value we create for one another, the more opportunities we have to grow together.',
-      "That's the future we're building with Splitpost.",
-    ],
-    /** The earlier approved vision disclosure (SP-BRAND-002), retained: these aspirations are not promises. */
-    disclosure: 'This is our long-term vision, not a promise of income during the pilot.',
-  },
-
-  /** Practical use cases, BR-004 (final website brief, Nov 29). Founder-approved wording, verbatim. Illustrative, never testimonials. */
-  useCases: {
-    status: 'final' as CopyStatus,
-    headline: "Whatever your passion, there's value in sharing it.",
-    intro: "Discover what's possible when people connect around the things that matter to them.",
-    cases: [
-      {
-        id: 'faith',
-        category: 'Faith & Spirituality',
-        body: "Imagine sharing a message that transforms someone's life, building a community around your faith and having the opportunity to dedicate more time to your calling.",
-      },
-      {
-        id: 'growth',
-        category: 'Personal Development',
-        body: 'Imagine turning your experiences and knowledge into content that helps others grow, while building a community that supports your own growth.',
-      },
-      {
-        id: 'business',
-        category: 'Business & Entrepreneurship',
-        body: "Imagine sharing what you've learned, helping others achieve their business goals and building new opportunities around your expertise.",
-      },
-    ],
-    closing: ['You can be the person who inspires others, the person being inspired, or both.', 'Every meaningful connection is an opportunity to create value together.'],
+    belief: 'We believe creators deserve a split from the platform they help make successful.',
+    ratio: '50:50',
+    vision: "Our long-term plan: when Splitpost earns from your content, we'll split it 50:50 with you.",
+    disclosure: 'This is our long-term vision. During the pilot, all earnings are simulated. Connection Points are not money and have no cash value. No payouts take place during the pilot.',
+    coin: { left: 'Creators', right: 'Splitpost' },
   },
 
   how: {
     status: 'final' as CopyStatus,
-    eyebrow: 'HOW SPLITPOST WORKS',
-    headline: 'A better experience. By design.',
-    intro:
-      "We've reimagined the social media experience around five simple principles that help you find your people, build meaningful connections, create value and share in the success you help build.",
-    /** The two labels on every step (decision D10, approved Nov 29). */
-    problemLabel: 'The problem',
-    answerLabel: 'How Splitpost helps',
-    /**
-     * The five stages at a glance (decision D9, retained where it complements
-     * HOW): the label and the founder-approved principle line from the app's
-     * welcome post, word for word (the official account's welcome post,
-     * supabase/migrations/20261225000000_official_account.sql).
-     */
-    principlesStatus: 'final' as CopyStatus,
+    eyebrow: 'How it works',
+    headline: 'Simple, fair, predictable.',
     steps: [
       {
-        id: 'discover',
-        principle: 'Find valuable content and people who share your interests.',
-        number: '01',
-        label: 'DISCOVER',
-        title: 'Find your people. Be found by yours.',
-        problem: 'Valuable content often goes unnoticed, while people struggle to find content that genuinely enriches their lives.',
-        body: [
-          'Discover content, creators and communities based on what genuinely interests you. Share what you know and become discoverable to people looking for the value you offer.',
-        ],
-        tagline: 'Less searching. More meaningful discoveries.',
-        screen: '/media/landing/screens/how-discover.webp',
-        alt: "The Splitpost Discover screen: posts picked from your interests, from people you don't follow yet, each with the reason it was suggested.",
+        id: 'seen',
+        number: '1',
+        title: 'Your followers see you',
+        body: 'Home shows the people you follow, newest first, with no engagement ranking. Your Clique sees your new posts at the top.',
+        picture: 'screenHome',
       },
       {
-        id: 'connect',
-        principle: 'Build meaningful relationships through following and your Clique.',
-        number: '02',
-        label: 'CONNECT',
-        title: "Build connections you don't have to fight to keep.",
-        problem: "You've worked hard to build a following, but an algorithm determines whether those people see your content.",
-        body: [
-          "Following someone should mean something. Splitpost makes eligible posts available in followers' Home feeds and lets you prioritize the people who matter most by adding them to your Clique.",
-        ],
-        tagline: "Stop fighting to reach the people you've already connected with.",
-        screen: '/media/landing/screens/how-connect.webp',
-        alt: 'The Splitpost Home feed: your Clique at the top, then new posts from the people you follow, newest first.',
+        id: 'credit',
+        number: '2',
+        title: 'Reactions credit you',
+        body: 'Every reaction plays beside the original, and what it earns splits 50:50 between the reactor and the creator.',
+        picture: 'screenReaction',
       },
       {
-        id: 'create',
-        principle: 'Share your knowledge, creativity and experiences.',
-        number: '03',
-        label: 'CREATE',
-        title: 'Build something more than a following.',
-        problem: "More followers and more views don't necessarily translate into a sustainable business.",
-        body: [
-          'Share your knowledge, creativity and experiences through text, photos and videos. Understand how your content performs, how your community grows and how your efforts contribute towards qualifying for a share of eligible revenue.',
-        ],
-        tagline: 'Create with purpose. Grow with insight.',
-        screen: '/media/landing/screens/how-create.webp',
-        alt: 'Your Insights on Splitpost: your posts, your followers and how many of them saw a post, kept apart from availability, and what to try next.',
+        id: 'insights',
+        number: '3',
+        title: 'You know what works',
+        body: 'Insights show what each post does against the weeks before, so your numbers turn into a plan.',
+        picture: 'screenInsights',
       },
       {
-        id: 'contribute',
-        principle: 'Help others grow through meaningful engagement, sharing and genuine referrals.',
-        number: '04',
-        label: 'CONTRIBUTE',
-        title: 'Your support is worth more than a like.',
-        problem: 'You help creators grow, reach new audiences and build communities, but your contributions often go unrecognized.',
-        body: [
-          "Meaningful engagement, sharing and genuine referrals help others grow. Splitpost recognizes eligible contributions through Connection Points, helping you see the difference you're making and your progress towards qualification.",
-        ],
-        tagline: 'Make a difference. See the difference you make.',
-        screen: '/media/landing/screens/how-contribute.webp',
-        alt: 'Connection Points on My Split: your recognized contributions, marked as having no cash value, then your Splitpost Journey goals.',
-      },
-      {
-        id: 'earn',
-        principle: 'Understand how eligible contributions, qualification, review and rewards allocation work together.',
-        number: '05',
-        label: 'EARN',
-        title: 'Get a split of the value you help create.',
-        problem: 'Creators and their communities generate financial value together, but not everyone has an opportunity to benefit from it.',
-        body: [
-          'Splitpost is designed to share eligible content-associated advertising revenue with qualified creators and supporters. Track your progress, understand your qualification goals and see your simulated share through My Split during the pilot.',
-        ],
-        tagline: 'When we create value together, we should have an opportunity to benefit together.',
-        note: 'During the pilot, all earnings are simulated. Connection Points are not money and have no cash value. Future financial rewards are subject to eligibility, qualification and applicable programme rules.',
-        screen: '/media/landing/screens/how-earn.webp',
-        alt: 'My Split on Splitpost: your split so far, marked Simulated, with supporter and creator earnings shown apart and locked until the goals are met.',
+        id: 'split',
+        number: '4',
+        title: 'You get your split',
+        body: "My Split shows what your work has earned. In the pilot it's tracked in Connection Points, which are simulated and have no cash value.",
+        picture: 'screenSplit',
       },
     ],
-    /** Under every product screen. */
+    reach: "Followers still choose when they open the app, so we can't promise every follower sees every post. We do promise no algorithm hides you from them.",
+    /** Under the product screens. */
     screenLabel: 'The Splitpost app, with illustrative sample people and data. Amounts are simulated.',
   },
 
-  /** One account. One journey. (final website brief, Nov 29). Founder-approved wording, verbatim. */
-  account: {
+  /** The invitation and the primary call to action, with the pilot disclosures right under it. */
+  invitation: {
     status: 'final' as CopyStatus,
-    eyebrow: 'One account. One journey.',
-    headline: "You don't have to choose a side.",
-    body: [
-      "You can create content that inspires others, discover people who inspire you, build your own community and contribute to someone else's.",
-      "With Splitpost, you aren't limited to being a creator or a supporter. You have the freedom to be both.",
-    ],
-    closing: ['One account. One identity. One journey.', 'Multiple ways to create value and earn a split.'],
-    /** The visual's five labels: the HOW stages, in order. */
-    principles: ['Discover', 'Connect', 'Create', 'Contribute', 'Earn'],
+    headline: "Content creation feels like a job. It's time it paid like one.",
+    body: ['Join the waitlist for the invitation-only pilot.'],
+    cta: 'Join the Waitlist',
+    disclosure: 'Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.',
+    signOff: 'Muyiwa Omosa, Founder of Splitpost',
   },
 
   /**
@@ -313,24 +212,6 @@ export const HOMEPAGE_COPY = {
       DISCLOSURES.adsAndRevenueTested,
       DISCLOSURES.pilotStart,
     ],
-  },
-
-  /** The pilot invitation and primary call to action (final website brief, Nov 29). Founder-approved wording, verbatim. */
-  invitation: {
-    status: 'final' as CopyStatus,
-    eyebrow: 'BE PART OF SOMETHING DIFFERENT',
-    headline: 'The future of social media should benefit all of us.',
-    body: [
-      "We're building a world where creativity is valued, connections matter and the people who contribute to the success of content have an opportunity to benefit from it.",
-      "But we can't build that future alone.",
-      'Join our founding community and help shape a social media experience that works better for all of us.',
-    ],
-    cta: 'Join the Waitlist',
-    tagline: 'Early access. One account. A new way to grow together.',
-    /** The earlier approved short disclosure beside the call to action, retained. */
-    disclosure: 'Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.',
-    /** The founder sign-off beneath the invitation, restored with its earlier approved wording (founder decision, Nov 29, release preparation 3). */
-    signOff: 'Muyiwa Omosa, Founder of Splitpost',
   },
 
   /** The /join page (final website brief, Nov 29). Founder-approved wording, verbatim. */
@@ -371,53 +252,33 @@ export const HOMEPAGE_COPY = {
     },
   },
 
-  peopleNote: 'Photos show models from stock images, not Splitpost members. App screens use illustrative sample people and data.',
-  /** Shown on a photo placeholder until the founder approves the shortlist. */
-  photoPending: 'Photo pending approval',
+  peopleNote:
+    'Photos of people on this page are AI-generated images of fictional people, not Splitpost members. App screens use illustrative sample people and data.',
 } as const
 
 /**
- * Founder-locked sentences that a safeguard check flags, kept word for word
- * and listed here instead of being reworded (see the note at the top of this
- * file). Each is excluded from the named checks only, by exact match; every
- * other sentence still goes through every check. Each needs the founder's
- * and counsel's sign-off before publication.
+ * Founder-approved sentences that a safeguard check flags, kept word for
+ * word and listed here instead of being reworded (see the note at the top
+ * of this file). Each is excluded from the named checks only, by exact
+ * match; every other sentence still goes through every check. Each needs
+ * counsel's sign-off before publication.
  *
- *   SP-BRAND-004, BR-001 (Nov 28): describes how platforms earn from
- *   attention today, not anything Splitpost offers. It trips three checks:
- *   "revenue sharing described as existing today" (the claims checker),
- *   "no statistics" (the word "billions") and "no mention of advertising in
- *   WHY" (it names advertising revenue, but offers nothing to advertisers).
- *   "Billions" is substantiated by published financial statements (Meta
- *   Platforms FY2024 Form 10-K: advertising $160,633 million; Alphabet FY2024
- *   Form 10-K: YouTube ads $36,147 million). The sources, with links and
- *   access dates, are in docs/design/brand/SP-BRAND-004.md. The exception
- *   covers this exact sentence only; no other safeguard is loosened.
+ * Dec 29 rebuild, WHY beat two (the pyramid). Both describe how other
+ * platforms pay creators today, and offer nothing to anyone:
+ *   "get paid" trips the money-promise check and the banned phrase list;
+ *   "millions" trips the no-statistics check. The figure is a description of
+ *   the creator market, not a Splitpost number; counsel to confirm.
  */
 export const FOUNDER_LOCKED_EXCEPTIONS: ReadonlyArray<{ sentence: string; checks: readonly string[]; approved: string }> = [
   {
-    sentence: 'Together, you generate the attention that platforms turn into billions in advertising revenue.',
-    checks: ['revenue sharing described as existing today', 'no statistics', 'no advertising in WHY'],
-    approved: 'Founder, Nov 28 (SP-BRAND-004, BR-001, locked wording); sources in docs/design/brand/SP-BRAND-004.md; counsel review pending',
-  },
-  /*
-   * Final website brief (founder-approved Nov 29), HOW, Create and Earn. Both
-   * describe how Splitpost is designed to share eligible revenue in the
-   * future, without the checker's vision words ("future", "vision"), so the
-   * "revenue sharing described as existing today" check flags them. Kept
-   * word for word and flagged for counsel (docs/design/website/DECISIONS.md,
-   * legal and claims review). The Earn step's disclosure sits right under them.
-   */
-  {
-    sentence:
-      'Understand how your content performs, how your community grows and how your efforts contribute towards qualifying for a share of eligible revenue.',
-    checks: ['revenue sharing described as existing today'],
-    approved: 'Founder, Nov 29 (final website brief, HOW 03 Create, verbatim); counsel review pending',
+    sentence: 'A few creators get paid.',
+    checks: ['a promise of money, pay or income', 'banned phrase: get paid'],
+    approved: 'Founder, Dec 29 (website rebuild, WHY beat two, verbatim); describes other platforms today; counsel review pending',
   },
   {
-    sentence: 'Splitpost is designed to share eligible content-associated advertising revenue with qualified creators and supporters.',
-    checks: ['revenue sharing described as existing today'],
-    approved: 'Founder, Nov 29 (final website brief, HOW 05 Earn, verbatim); counsel review pending',
+    sentence: 'Millions more give their work away, told that if they just keep posting, they could be next.',
+    checks: ['no statistics'],
+    approved: 'Founder, Dec 29 (website rebuild, WHY beat two, verbatim); describes the creator market, not a Splitpost figure; counsel review pending',
   },
 ]
 

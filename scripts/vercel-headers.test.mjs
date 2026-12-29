@@ -200,3 +200,22 @@ test('the projects in the policy are the ones in config/supabase-projects.json, 
   assert.match(PROJECT_REFS.memberProduction.ref, /^[a-z]{20}$/)
   assert.deepEqual(MEMBER, [`https://${PROJECT_REFS.memberProduction.ref}.supabase.co`])
 })
+
+// The homepage pictures (founder decision Dec 29: a public Supabase bucket, never the repository). The site
+// requests /media/site/<version>/<file>.webp from itself; these two rules forward only that, only to the public
+// site-media bucket, and only to one project per host: www.splitpost.ca to Production (waitlist), Previews to
+// Staging, app.splitpost.ca to neither. The security headers stay unchanged (img-src 'self').
+test('forwards homepage pictures to one public bucket per host, and nothing else', () => {
+  const PICTURE_SOURCE = '/media/site/:version(v\\d{1,3})/:file([a-z0-9-]{1,60}\\.webp)'
+  const bucket = (project) => `${project}/storage/v1/object/public/site-media/:version/:file`
+  const forwards = config.rewrites.filter((r) => /^https?:/.test(r.destination))
+  assert.deepEqual(forwards, [
+    { source: PICTURE_SOURCE, has: [{ type: 'host', value: SITE_HOST }], destination: bucket(PRODUCTION) },
+    { source: PICTURE_SOURCE, missing: [{ type: 'host', value: SITE_HOST }, { type: 'host', value: APP_HOST }], destination: bucket(STAGING) },
+  ])
+  // The page router never takes these paths, and the forwarding comes after it, so it can never shadow a page.
+  assert.equal(config.rewrites[0].destination, '/index.html')
+  assert.ok(!new RegExp(`^${config.rewrites[0].source}$`).test('/media/site/v1/a-480.webp'))
+  for (const rule of securityRules) assert.deepEqual(cspOf(rule)['img-src'].slice(0, 3), ["'self'", 'data:', 'blob:'])
+  assert.deepEqual(cspOf(securityRules[1])['img-src'], ["'self'", 'data:', 'blob:'])
+})
