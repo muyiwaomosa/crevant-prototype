@@ -425,6 +425,8 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           </div>
         )
       )}
+      {/* From the first visit: the offer to put Splitpost on the home screen, once the feed is in (nothing moves under a finger). */}
+      {feed.data && !holding && <InstallCard />}
       {feed.error !== null && <ErrorNote error={feed.error} />}
       {visible && visible.length === 0 && me.data && me.data.followingCount > 0 && (
         <EmptyState
@@ -456,8 +458,6 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           }
         />
       )}
-      {/* From the third visit: the offer to put Splitpost on the home screen, once the feed is in (nothing moves under a finger). */}
-      {feed.data && !holding && <InstallCard />}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
       <HomeCardsProvider on={v3}>
       <ReactionFoldProvider on={v3}>

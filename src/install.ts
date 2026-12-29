@@ -93,19 +93,17 @@ export const onComputer = (p: InstallPlace) => p === 'mac-safari' || p.startsWit
 export const deviceWord = (p: InstallPlace) => (onComputer(p) ? 'computer' : p === 'ipad' ? 'iPad' : 'phone')
 
 /**
- * When Home offers it: from the third visit (visits half an hour apart), never once Splitpost is on the home screen.
- * "Not now", or closing the guide, puts it off for 30 days; the second time is the last. Kept on this device only.
+ * When Home offers it: from the first visit, until it is on the home screen. "Not now", or closing the guide, puts it off
+ * for 30 days; the second time is the last. Kept on this device only.
  */
 export const INSTALL_KEY = 'splitpost.install'
-const VISITS = 3
-const APART = 30 * 60_000
 const LATER = 30 * 24 * 60 * 60_000
-type Kept = { visits: number; seen: number; put: number; until: number; done?: boolean }
+type Kept = { put: number; until: number; done?: boolean }
 function kept(): Kept | null {
   try {
     const k = JSON.parse(window.localStorage.getItem(INSTALL_KEY) ?? '{}') as Partial<Kept> | null
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
-    return { visits: n(k?.visits), seen: n(k?.seen), put: n(k?.put), until: n(k?.until), done: k?.done === true }
+    return { put: n(k?.put), until: n(k?.until), done: k?.done === true }
   } catch {
     return null
   }
@@ -118,13 +116,10 @@ function keep(k: Kept): boolean {
     return false
   }
 }
-/** Counts this visit to Home and says whether to offer it now. Without storage it never does: "Not now" couldn't be kept. */
-export function countInstallVisit(now = Date.now()): boolean {
+/** Whether Home offers it now. Without storage it never does: "Not now" couldn't be kept. */
+export function shouldOfferInstall(now = Date.now()): boolean {
   const k = kept()
-  if (!k || k.done) return false
-  if (now - k.seen >= APART) k.visits += 1
-  k.seen = now
-  return keep(k) && k.visits >= VISITS && k.put < 2 && now >= k.until
+  return !!k && !k.done && k.put < 2 && now >= k.until && keep(k)
 }
 export function putOffInstall(now = Date.now()): void {
   const k = kept()

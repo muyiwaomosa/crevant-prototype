@@ -932,3 +932,27 @@ describe('which post look shows', () => {
     expect(readFileSync('src/app/v8/reactionThumb.css', 'utf8')).not.toMatch(/--[rq]: [1-9]/)
   })
 })
+
+// Founder decision (Dec 29, 2026): offered from the very first visit, where a new member sees it.
+describe('the offer to put Splitpost on the phone', () => {
+  const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const onAndroid = () =>
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36')
+  it('sits between Your Clique and the first post on the first visit', async () => {
+    onAndroid()
+    renderApp(makeApi())
+    await loaded()
+    const card = await screen.findByTestId('install-card')
+    expect(before(screen.getByTestId('clique-card'), card)).toBe(true)
+    expect(before(card, screen.getByTestId('home-feed'))).toBe(true)
+  })
+  it('comes before "Your feed is quiet" when a new member has no posts yet', async () => {
+    onAndroid()
+    const api = makeApi({ clique: [] })
+    const none = async () => []
+    const me = async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 0, followerCount: 0, cliqueCount: 0, postCount: 0 })
+    renderApp(new Proxy(api, { get: (t, k) => (k === 'homeFeed' || k === 'feed' || k === 'suggested' ? none : k === 'me' ? me : Reflect.get(t, k)) }))
+    const card = await screen.findByTestId('install-card')
+    expect(before(card, await screen.findByText('Your feed is quiet'))).toBe(true)
+  })
+})

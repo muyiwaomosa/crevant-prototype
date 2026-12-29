@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./app/designV2', async (load) => ({ ...(await load<object>()), useDesignV3On: () => true }))
 import { installGuide } from './app/v8/installGuide'
 import { InstallCard, InstallSetting } from './app/v8/installSetting'
-import { INSTALL_KEY, countInstallVisit, installPlace, listenForInstall, putOffInstall } from './install'
+import { INSTALL_KEY, shouldOfferInstall, installPlace, listenForInstall, putOffInstall } from './install'
 
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
@@ -89,41 +89,43 @@ describe('the guide uses each browser’s own words', () => {
 })
 
 describe('when Home offers it', () => {
-  it('from the third visit, half an hour apart; Not now for 30 days, and twice is the last', () => {
-    expect(countInstallVisit(DAY)).toBe(false)
-    expect(countInstallVisit(DAY + 60_000)).toBe(false) // the same visit
-    expect(countInstallVisit(2 * DAY)).toBe(false)
-    expect(countInstallVisit(3 * DAY)).toBe(true)
+  it('from the first visit; Not now for 30 days, and twice is the last', () => {
+    expect(shouldOfferInstall(DAY)).toBe(true)
+    expect(shouldOfferInstall(2 * DAY)).toBe(true) // still there until it is answered
     putOffInstall(3 * DAY)
-    expect(countInstallVisit(20 * DAY)).toBe(false)
-    expect(countInstallVisit(34 * DAY)).toBe(true)
+    expect(shouldOfferInstall(20 * DAY)).toBe(false)
+    expect(shouldOfferInstall(34 * DAY)).toBe(true)
     putOffInstall(34 * DAY)
-    expect(countInstallVisit(400 * DAY)).toBe(false)
+    expect(shouldOfferInstall(400 * DAY)).toBe(false)
+  })
+  it('a "Not now" from before, when visits were counted, still holds', () => {
+    window.localStorage.setItem(INSTALL_KEY, JSON.stringify({ visits: 3, seen: DAY, put: 1, until: 30 * DAY }))
+    expect(shouldOfferInstall(10 * DAY)).toBe(false)
+    expect(shouldOfferInstall(31 * DAY)).toBe(true)
   })
   it('a broken note on the device never breaks Home', () => {
     window.localStorage.setItem(INSTALL_KEY, 'x{')
-    expect(countInstallVisit()).toBe(false)
+    expect(shouldOfferInstall()).toBe(false)
   })
 
-  const ready = () => window.localStorage.setItem(INSTALL_KEY, JSON.stringify({ visits: 3, seen: 0, put: 0, until: 0 }))
   it('the card opens the guide; closing the guide puts the card away', async () => {
     using(SAFARI)
-    ready()
+    window.localStorage.clear()
     render(<InstallCard />)
     const card = await screen.findByTestId('install-card')
     fireEvent.click(within(card).getByTestId('install-card-add'))
     fireEvent.click(within(screen.getByTestId('install-sheet')).getByRole('button', { name: 'Close' }))
     expect(screen.queryByTestId('install-card')).toBeNull()
-    expect(countInstallVisit()).toBe(false)
+    expect(shouldOfferInstall()).toBe(false)
   })
   it('Not now; and never on a computer or once opened from the home screen', async () => {
     using(ANDROID)
-    ready()
+    window.localStorage.clear()
     const { unmount } = render(<InstallCard />)
     fireEvent.click(await screen.findByTestId('install-card-later'))
     expect(screen.queryByTestId('install-card')).toBeNull()
     unmount()
-    ready()
+    window.localStorage.clear()
     using(WINDOWS)
     const again = render(<InstallCard />)
     expect(screen.queryByTestId('install-card')).toBeNull()
@@ -136,7 +138,7 @@ describe('when Home offers it', () => {
   })
   it('where the browser offers to install, one tap asks; never by itself; and it is done for good after', async () => {
     using(ANDROID)
-    ready()
+    window.localStorage.clear()
     listenForInstall()
     render(<><InstallCard /><InstallSetting /></>)
     await screen.findByTestId('install-card')
@@ -150,6 +152,6 @@ describe('when Home offers it', () => {
     expect(screen.queryByTestId('install-sheet')).toBeNull()
     act(() => void window.dispatchEvent(new Event('appinstalled')))
     expect(screen.getByRole('status').textContent).toContain('Splitpost is on your phone')
-    expect(countInstallVisit(Date.now() + 999 * DAY)).toBe(false)
+    expect(shouldOfferInstall(Date.now() + 999 * DAY)).toBe(false)
   })
 })
