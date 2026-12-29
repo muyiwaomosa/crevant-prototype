@@ -1,6 +1,6 @@
 # Phone notifications
 
-Status: **built, switched off, not deployed.** The founder approved the screens on Dec 29, 2026 ("Build notifications"). The database change, the privacy notice wording, the worker's deployment, the schedule and the switch each still need their own approval (docs/RELEASE-GOVERNANCE.md).
+Status: **built, switched off, not deployed.** The founder approved the screens on Dec 29, 2026 ("Build notifications"). The founder approved the privacy notice wording the same day; publishing it, the database change, the worker's deployment, the schedule and the switch each still need their own approval (docs/RELEASE-GOVERNANCE.md).
 
 ## What members get
 
@@ -36,9 +36,9 @@ Kept in `ops`, readable only by these functions: the browser's address and two k
 
 Each numbered step on member Production is a founder approval of its own.
 
-1. **Staging first.** Do steps 2, 4, 5, 6 and 7 there, and try a real iPhone and a real Android phone: turn on, get a reaction, tap it, quiet hours, block in the phone's settings, sign out.
+1. **Staging first.** Staging is behind member Production (checked December 29, 2026: it lacks migrations 20270131600000 to 20270131980000 and the current app), so bring it up to date first. Then do steps 2, 4, 5, 6 and 7 there, and try a real iPhone and a real Android phone: turn on, get a reaction, tap it, quiet hours, block in the phone's settings, sign out.
 2. **The database change.** Apply 20270131990000 with the normal reviewed release (docs/MEMBER-PRODUCTION.md). It creates the switch off.
-3. **The privacy notice 1.7.** Publish the wording and require it, together (docs/policies/PUBLISHING.md; the draft is docs/privacy-notice-1.7-draft.md).
+3. **The privacy notice 1.7.** Publish the wording and require it, together (docs/policies/PUBLISHING.md; the approved wording is docs/privacy-notice-1.7-interim.md).
 4. **The keys.** On your own computer: `node scripts/push-keys.mjs`. Put the three values in the project's Edge Function secrets, and `PUSH_WORKER_KEY` in Vault as `push_worker_key`. Staging and member Production each get their own.
 5. **The worker.** Set `pushNotificationsFunctionApproved` to true in a reviewed PR, then deploy and verify `push-notifications` (docs/FUNCTIONS-DEPLOYMENT.md).
 6. **The schedule.** Run `scripts/db/schedule-push-notifications.sql` with `mode=check`, then `apply`.
