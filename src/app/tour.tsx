@@ -240,6 +240,8 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // publishing and editing
   'createPost', 'createPhotoPost', 'createVideoPost', 'deletePost', 'editPost', 'setPostTopic', 'setPostLabels', 'addComment', 'deleteComment',
   'uploadPhoto', 'requestPhotoCleanup', 'beginVideoUpload', 'uploadVideoFile', 'verifyVideo', 'uploadVideoPoster',
+  // Splitpost v8.3 photos in comments (20270131980000).
+  'uploadCommentPhoto', 'addCommentPhoto',
   // engagement and points
   'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',
   'readingSessionStart', 'readingSessionReport', 'readingSessionEnd', 'loyaltyAward',

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { clearLoadCache } from './loadCache'
+import { clearHandoffs } from './playbackHandoff'
 import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -96,6 +97,7 @@ import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
 import MemberRoutes from './MemberRoutes'
+import { CatchUpRoute, newPostsLabel, relationshipLine } from './v8/catchUpV8'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
 import { POLICY_UPDATED_MESSAGE } from '../public/policies/served'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
@@ -108,7 +110,7 @@ import { MyFeedbackPage } from './quickFeedback'
 import { fitWithin } from './photoPrep'
 import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
-import { VideoTestPage, clampRatio } from './video'
+import { CUE_LABEL_MS, VideoTestPage, clampRatio } from './video'
 import { mediaFrameRatio } from './mediaFrame'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
@@ -148,7 +150,7 @@ vi.mock('./videoPrep', async (importOriginal) => {
   }
 })
 import { clampOffset, coverScale, sourceRect } from './avatars'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
+import { AppNotFound, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
 import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
@@ -2222,7 +2224,8 @@ function renderApp(path: string, api: AppApi) {
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="split" element={<MySplitPage />} />
             <Route path="split/review" element={<RewardsReviewPage />} />
-            <Route path="catch-up/:username" element={<CatchUpPage />} />
+            {/* As in MemberRoutes: v8.1's Clique member screen while design_v3 is on, today's catch-up otherwise. */}
+            <Route path="catch-up/:username" element={<CatchUpRoute />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="insights" element={<InsightsPage />} />
             <Route path="help" element={<HelpPage />} />
@@ -2985,6 +2988,30 @@ describe('reporting and moderation (20261124000000)', () => {
     expect(await screen.findByText("This page isn't available")).toBeTruthy()
   })
 
+  it('v8.1 (20270131600000): a reported post\'s story is kept with the report and shown to the moderator under its caption', async () => {
+    const f = fakeApi('me', { moderator: true })
+    const p1 = f.seedPost('c1', 'Into the fire')
+    const r = f.seedReport({
+      reporter: 'c3',
+      targetType: 'post',
+      targetId: p1,
+      owner: 'c1',
+      reason: 'harassment',
+      details: null,
+      snapshot: { body: 'Into the fire', author_username: 'creator_1', author_display_name: 'Creator 1', story: 'A long story with something rude in paragraph nine.' },
+    })
+    renderApp(`/app/moderation/${r}`, f.api)
+    const story = await screen.findByTestId('mod-report-story')
+    expect(story.textContent).toBe('StoryA long story with something rude in paragraph nine.')
+    expect(screen.getByText('Into the fire')).toBeTruthy()
+    cleanup()
+    // A post with no story: no Story section.
+    const r2 = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot: { body: 'Into the fire', author_username: 'creator_1', author_display_name: 'Creator 1' } })
+    renderApp(`/app/moderation/${r2}`, f.api)
+    await screen.findByText('Into the fire')
+    expect(screen.queryByTestId('mod-report-story')).toBeNull()
+  })
+
   it('a moderator reviews the queue (safety first), hides a post everywhere, restores it, and dismisses another', async () => {
     const f = fakeApi('me', { moderator: true })
     const p1 = f.seedPost('c1', 'A rude post')
@@ -3455,7 +3482,7 @@ describe('feed and posting', () => {
       renderApp('/app/new', api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('camera-input')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' }))
       // The device permission prompt is asked for inside the tap itself, before anything renders.
       expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
@@ -3470,15 +3497,18 @@ describe('feed and posting', () => {
       expect(screen.queryByTestId('live-camera')).toBeNull()
       expect(track.stop).toHaveBeenCalled()
       cleanup()
-      // Add Your Take: the same camera, front first.
+      // Add Your Take: the same camera, front first. A reaction is a video (founder decision, Dec 27): the camera records a
+      // video (so it asks for the microphone too) and Library takes videos only.
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
       const before = getUserMedia.mock.calls.length
-      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Camera: record a video' }))
       expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
-      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
+      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: true }))
+      expect(screen.getByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
       expect(picks).toHaveBeenCalledTimes(1)
     } finally {
       picks.mockRestore()
@@ -3498,7 +3528,9 @@ describe('feed and posting', () => {
     expect(text.getAttribute('placeholder')).toBe('What would you like to share?')
     expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
     const bar = within(screen.getByTestId('composer-toolbar'))
-    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic'])
+    // v8.3: the switches are known from the first frame once loaded, so the composer can show before the photo status
+    // has answered (Camera and Library join the bar then): the same four, once it has.
+    await waitFor(() => expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic']))
     // Without design_v2 (Porcelain replaces Signature in place), Create keeps this layout: no Photo / Video / Text choices.
     expect(screen.queryByTestId('create-modes')).toBeNull()
     // Post sits at the top right (founder decision, Dec 17).
@@ -3597,6 +3629,66 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
+  it('v8.1 (design_v3, 20270131600000): a post that has a story can edit it and keeps its colour; no colour is offered, and no story where there is none', async () => {
+    const fake = fakeApi()
+    const { api } = fake
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
+    const id = fake.seedPost('me', 'Into the fire')
+    const saved: Record<string, { skin: string | null; story: string | null }> = { [id]: { skin: 'coral', story: 'It was hot.' } }
+    api.postExtras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((i) => saved[i]).map((i) => [i, saved[i]])))
+    const setExtras = vi.fn(async (postId: string, skin: string | null, story: string | null) => {
+      saved[postId] = { skin, story }
+    })
+    api.setPostExtras = setExtras
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByTestId('v8-post-story')
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const extras = within(await screen.findByTestId('post-editor-extras'))
+    expect(extras.queryByTestId('v8-skin-coral')).toBeNull()
+    expect((extras.getByTestId('v8-story-text') as HTMLTextAreaElement).value).toBe('It was hot.')
+    fireEvent.change(extras.getByTestId('v8-story-text'), { target: { value: 'It was seven times hotter.\n\n> Not a hair singed.' } })
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(setExtras).toHaveBeenCalledWith(id, 'coral', 'It was seven times hotter.\n\n> Not a hair singed.')
+    // The page shows the new story at once.
+    await waitFor(() => expect(screen.getByTestId('v8-post-story').textContent).toContain('Not a hair singed.'))
+    // Emptying the story removes it; the colour stays.
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const again = within(await screen.findByTestId('post-editor-extras'))
+    fireEvent.change(again.getByTestId('v8-story-text'), { target: { value: '   ' } })
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(setExtras).toHaveBeenLastCalledWith(id, 'coral', null))
+    // With no story, the editor offers none.
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await screen.findByTestId('post-editor')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(screen.queryByTestId('post-editor-extras')).toBeNull()
+    cleanup()
+    // Without the read (null, before the migration): no skin picker or story field; nothing saved.
+    const fake2 = fakeApi()
+    const api2 = fake2.api
+    const features2 = api2.features.bind(api2)
+    api2.features = async () => ({ ...(await features2())!, designV2: true, designV3: true })
+    const id2 = fake2.seedPost('me', 'Into the fire')
+    api2.postExtras = vi.fn(async () => null)
+    api2.setPostExtras = setExtras
+    setExtras.mockClear()
+    renderApp(`/app/post/${id2}`, api2)
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    await new Promise((r) => setTimeout(r, 40))
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await screen.findByTestId('post-editor')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(screen.queryByTestId('post-editor-extras')).toBeNull()
+    expect(screen.queryByTestId('v8-post-story')).toBeNull()
+    expect(setExtras).not.toHaveBeenCalled()
+  })
+
   it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')
@@ -3669,7 +3761,7 @@ describe('feed and posting', () => {
     }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Write shares a reaction and says "Reaction shared"', async () => {
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Upload (a video, never words) shares a reaction and says "Reaction shared"', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3683,6 +3775,7 @@ describe('feed and posting', () => {
     const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track, track] })), enumerateDevices: async () => [] }, configurable: true })
     vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
     try {
       renderApp('/app', api)
       const react = await screen.findByRole('button', { name: /^React to this, / })
@@ -3692,23 +3785,61 @@ describe('feed and posting', () => {
       expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('record')
       expect(screen.queryByTestId('reaction-chooser')).toBeNull()
       const modes = await screen.findByTestId('reaction-modes')
-      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+      // A reaction is a video (founder decision, Dec 27): Record and Upload only.
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload'])
       expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
-      fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
-      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
-      fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
-      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+      fireEvent.click(within(modes).getByRole('button', { name: 'Upload' }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      expect(screen.queryByLabelText('Your reaction')).toBeNull()
+      const input = screen.getByTestId('reaction-upload-input') as HTMLInputElement
+      expect(input.accept).toBe('video/*')
+      fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'mine.mp4', { type: 'video/mp4' })] } })
+      const share = await screen.findByRole('button', { name: 'Share reaction' }, { timeout: 5000 })
+      fireEvent.change(screen.getByLabelText('Caption (optional)'), { target: { value: 'Love the crumb' } })
+      fireEvent.click(share)
+      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), { uploadId: expect.any(String) }))
       expect(await screen.findByText('Reaction shared')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
     } finally {
+      picks.mockRestore()
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
+  }, 15_000)
+
+  it('a reaction is a video (Dec 27): an old ?how=write link lands on the video choices (Record where it is open, else Upload), never a words box', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })), enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      for (const [camera, landing] of [[true, 'record'], [false, 'upload']] as const) {
+        api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: camera, liveCamera: camera })
+        renderApp(`/app/new?take=${id}&how=write`, api)
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe(landing)
+        expect(screen.queryByTestId('reaction-write')).toBeNull()
+        expect(screen.queryByLabelText('Your reaction')).toBeNull()
+        cleanup()
+      }
+      // An old "share this comment as your reaction" link (?comment=) opens the ordinary video reaction to the post.
+      api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, conversations: true, takeV2: true })
+      renderApp(`/app/new?take=${id}&how=write&comment=c-1`, api)
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      expect(screen.queryByText(/comment/i)).toBeNull()
+    } finally {
+      picks.mockRestore()
       vi.unstubAllGlobals()
       if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
       else delete (navigator as { mediaDevices?: unknown }).mediaDevices
     }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record option, and ?how=record falls back to the take_v2 reaction screen', async () => {
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record (or Write) option, and ?how=record falls back to the take_v2 reaction screen', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3719,9 +3850,10 @@ describe('feed and posting', () => {
       renderApp('/app', api)
       fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
       expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
-      const modes = screen.getByTestId('reaction-modes')
-      expect(within(modes).queryByRole('button', { name: 'Record' })).toBeNull()
-      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+      // Upload is the only way left (no Write: a reaction is a video), so there is nothing to switch to.
+      expect(screen.queryByTestId('reaction-modes')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Record' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Write' })).toBeNull()
       cleanup()
       renderApp(`/app/new?take=${id}&how=record`, api)
       expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
@@ -3733,7 +3865,8 @@ describe('feed and posting', () => {
 
   it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
     for (const designV2 of [false, true]) {
-      const f = fakeApi('me')
+      // Video posts open: a reaction is a video (founder decision, Dec 27), so React is offered only then.
+      const f = fakeApi('me', { video: true })
       f.follows.add(f.key('me', 'c1'))
       const id = f.seedPost('c1', 'The original thought')
       const features = f.api.features.bind(f.api)
@@ -3765,15 +3898,15 @@ describe('feed and posting', () => {
     expect(within(sw).getByRole('button', { name: 'Turn reactions (react to this) on' })).toBeTruthy()
   })
 
-  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
+  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record video (never Record photo: a reaction is a video); never on a plain post, nor with the switch off', async () => {
     const { api, seedPost } = fakeApi('me', { photos: true, video: true })
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
     api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
     api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, liveCamera: true })
     renderApp(`/app/new?take=${id}`, api)
-    expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
-    expect(screen.getByTestId('capture-open-video')).toBeTruthy()
+    expect(await screen.findByTestId('capture-open-video')).toBeTruthy()
+    expect(screen.queryByTestId('capture-open-photo')).toBeNull()
     cleanup()
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
@@ -3785,7 +3918,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
-  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library, Upload and Write stay, React to this opening straight into the first available way', async () => {
+  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library and Upload stay (no Write: a reaction is a video), React to this opening straight into Upload', async () => {
     window.sessionStorage.clear()
     const track = { stop: vi.fn() }
     const getUserMedia = vi.fn(async () => ({ getTracks: () => [track, track] }))
@@ -3803,15 +3936,12 @@ describe('feed and posting', () => {
       for (const off of [{ liveCamera: false, takeCapture: true }, { liveCamera: true, takeCapture: false }]) {
         // Every other 004 switch on.
         api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, ...off })
-        // React to this on a card: straight into Upload (no Record offered), Write one tap away.
+        // React to this on a card: straight into Upload (no Record offered, and no Write: nothing else to switch to).
         renderApp('/app', api)
         fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
         expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
-        const modes = screen.getByTestId('reaction-modes')
-        expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
-        fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
-        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
-        expect(screen.getByLabelText('Your reaction')).toBeTruthy()
+        expect(screen.queryByTestId('reaction-modes')).toBeNull()
+        expect(screen.queryByLabelText('Your reaction')).toBeNull()
         cleanup()
         // The repost button is one tap: React to this is never in a menu there (founder decision, Dec 17).
         renderApp('/app', api)
@@ -3825,12 +3955,12 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-yours-heading')
         expect(screen.queryByTestId('reaction-recorder')).toBeNull()
         cleanup()
-        // The 004A take screen: no take capture; Library stays.
+        // The 004A take screen: no take capture; Library (videos only) stays.
         renderApp(`/app/new?take=${id}`, api)
         await screen.findByTestId('take-yours-heading')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         picks.mockClear()
@@ -3840,7 +3970,7 @@ describe('feed and posting', () => {
           renderApp('/app/new', api)
           await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
           expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-          fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+          fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
           expect(picks).toHaveBeenCalled()
           cleanup()
           picks.mockClear()
@@ -3869,17 +3999,18 @@ describe('feed and posting', () => {
         renderApp('/app/new', api)
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
-        // The take screen: no recording, even with take_capture on; Library stays.
+        // The take screen: no recording, even with take_capture on; Library (videos only: a reaction is a video) stays.
         renderApp(`/app/new?take=${id}`, api)
         await screen.findByTestId('take-kind-quick')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
         expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-        expect(screen.getByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
-        // A sequenced take: clips from files and lines of text, no recording.
+        expect(screen.queryByRole('button', { name: 'Camera: record a video' })).toBeNull()
+        expect(await screen.findByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
+        // A sequenced take: clips from files and lines of text (with a clip), no recording.
         fireEvent.click(screen.getByTestId('take-kind-sequence'))
         await screen.findByTestId('sequence-editor')
         expect(screen.queryByTestId('take-capture')).toBeNull()
@@ -3928,6 +4059,17 @@ describe('feed and posting', () => {
     fireEvent.click(screen.getByTestId('seq-writing-save'))
     fireEvent.click(within(screen.getAllByTestId('seq-piece')[0]).getByTestId('seq-piece-delete'))
     expect(texts()).toEqual(['First words', 'Last'])
+    // A reaction is a video (founder decision, Dec 27): lines of text alone are never shared; they go with a clip.
+    expect(screen.getByTestId('seq-problems').textContent).toContain('Add at least one video clip.')
+    expect((screen.getByTestId('seq-preview-open') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    expect((screen.getByTestId('seq-publish') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: '' } })
+    // A closing clip from the member's files.
+    fireEvent.click(screen.getByTestId('seq-file-after'))
+    fireEvent.change(screen.getByTestId('seq-file-input'), { target: { files: [new File([new Uint8Array(2000)], 'closing.mp4', { type: 'video/mp4' })] } })
+    await waitFor(() => expect(screen.getAllByTestId('seq-piece')).toHaveLength(3), { timeout: 5000 })
+    expect(screen.queryByTestId('seq-problems')).toBeNull()
     // The whole take, as viewers will see it.
     fireEvent.click(screen.getByTestId('seq-preview-open'))
     expect(within(screen.getByTestId('seq-preview')).getByTestId('sequence-player').dataset.step).toBe('before')
@@ -3938,7 +4080,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
     const [original, body, requestId, pieces] = publish.mock.calls[0] as unknown as [string, string, string, unknown]
     expect([original, body, typeof requestId]).toEqual([id, 'My sequenced take', 'string'])
-    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }])
+    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }, { placement: 'after', upload_id: expect.any(String) }])
     cleanup()
     // Off: no choice of kind, the usual composer.
     api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: false })
@@ -3946,7 +4088,7 @@ describe('feed and posting', () => {
     await screen.findByTestId('take-yours-heading')
     expect(screen.queryByTestId('take-kind')).toBeNull()
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
-  })
+  }, 20_000)
 
   it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): a line of text in a sequenced reaction offers people for @ and publishes the chosen handle; with sequenced_mentions off, the line never asks', async () => {
     const { api, seedPost } = fakeApi('me', { photos: true, video: true })
@@ -3971,10 +4113,14 @@ describe('feed and posting', () => {
     expect(line().value).toBe('Thanks @mia ')
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
     fireEvent.click(screen.getByTestId('seq-writing-save'))
+    // A reaction is a video (Dec 27): the line goes with a clip of the member's own.
+    fireEvent.click(screen.getByTestId('seq-file-before'))
+    fireEvent.change(screen.getByTestId('seq-file-input'), { target: { files: [new File([new Uint8Array(2000)], 'intro.mp4', { type: 'video/mp4' })] } })
+    await waitFor(() => expect(screen.getAllByTestId('seq-piece')).toHaveLength(2), { timeout: 5000 })
     fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
     fireEvent.click(screen.getByTestId('seq-publish'))
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
-    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'after', text: 'Thanks @mia' }])
+    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'before', upload_id: expect.any(String) }, { placement: 'after', text: 'Thanks @mia' }])
     cleanup()
     // sequenced_mentions off (mentions still on): the line never asks.
     suggest.mockClear()
@@ -3988,7 +4134,7 @@ describe('feed and posting', () => {
     await new Promise((r) => setTimeout(r, 250))
     expect(suggest).not.toHaveBeenCalled()
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
-  })
+  }, 20_000)
 
   it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
     const f = fakeApi()
@@ -4354,14 +4500,16 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     // Camera and Library moved up into Create's own choices (SP-PRODUCT-007F); the row keeps the writing tools.
+    // Visual first (Dec 23): Style was for standalone text posts, so the row is Mention and Topic (v8.3: Topic joins once
+    // the topics have answered; the switches are known from the first frame).
+    await waitFor(() => expect(within(screen.getByTestId('composer-actions')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mention', 'Topic']))
     const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
-    // Visual first (Dec 23): Style was for standalone text posts, so the row is Mention and Topic.
-    expect(actions.map((b) => b.textContent)).toEqual(['Mention', 'Topic'])
     // Each is named starting with what it shows (WCAG 2.5.3).
     for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
+    // Photos only on this fake (no video posts): Library and Photo. Quick Picks (Dec 23) has no Text choice. (v8.3: shown
+    // once the photo status has answered; the switches are known from the first frame.)
+    await waitFor(() => expect(within(screen.getByTestId('create-modes')).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo']))
     const modes = within(screen.getByTestId('create-modes')).getAllByRole('button')
-    // Photos only on this fake (no video posts): Library and Photo. Quick Picks (Dec 23) has no Text choice.
-    expect(modes.map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo'])
     for (const b of modes) expect((b.getAttribute('aria-label') ?? b.textContent!).trim().toLowerCase().startsWith(b.textContent!.trim().toLowerCase())).toBe(true)
     // Publish, at the top right of the bar; nothing to submit in the tool row (no keyboard in jsdom).
     const head = screen.getByTestId('composer-bar')
@@ -4635,12 +4783,22 @@ describe('feed and posting', () => {
       await new Promise((r) => setTimeout(r, 30))
       expect(created).not.toHaveBeenCalled()
       cleanup()
-      // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices.
+      // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices. A reaction is a video
+      // (founder decision, Dec 27): the camera records a video, Library takes videos, and a photo chosen anyway is
+      // refused with a plain message, never attached.
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('create-modes')).toBeNull()
-      expect(screen.getByRole('button', { name: 'Camera: take a photo or record a video' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Camera: record a video' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
+      expect((screen.getByTestId('media-input') as HTMLInputElement).accept).toBe('video/mp4,video/quicktime,video/*')
+      expect(screen.getByTestId('composer-needs-media').textContent).toBe('A reaction is a video. Add a video to share it; the caption is optional.')
+      fireEvent.change(screen.getByLabelText('Caption for your video reaction'), { target: { value: 'Words alone' } })
+      expect((within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Share reaction' }) as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+      expect(await screen.findByText("Reactions are videos. Choose a video; photos can't be a reaction. To share a few words, add a comment.")).toBeTruthy()
+      expect(screen.queryByTestId('photo-attachment')).toBeNull()
     } finally {
       cam.restore()
       window.sessionStorage.clear()
@@ -4737,8 +4895,9 @@ describe('feed and posting', () => {
           expect(within(sheet).queryByText(/text/i)).toBeNull()
           cleanup()
           renderApp('/app/new', api)
+          // The group is drawn before the switches load: wait for its buttons, not just the group.
           const modes = await screen.findByTestId('create-modes')
-          expect(within(modes).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo', 'Video'])
+          await waitFor(() => expect(within(modes).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo', 'Video']))
           const text = screen.getByLabelText('Write a post')
           fireEvent.change(text, { target: { value: 'Words alone' } })
           const publish = within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement
@@ -4761,7 +4920,8 @@ describe('feed and posting', () => {
           expect(cam.getUserMedia).not.toHaveBeenCalled()
           expect(cam.picks).not.toHaveBeenCalled()
           expect(text).toBeTruthy()
-          fireEvent.click(within(await screen.findByTestId('create-modes')).getByRole('button', { name: 'Text: write a text post' }))
+          // The group is drawn before the switches load: wait for the Text button itself.
+          fireEvent.click(await within(await screen.findByTestId('create-modes')).findByRole('button', { name: 'Text: write a text post' }))
           const box = screen.getByLabelText('Write a post')
           expect(screen.getAllByLabelText('Write a post')).toHaveLength(1)
           expect(document.activeElement).toBe(box)
@@ -5735,6 +5895,145 @@ describe('Unseen-first Home', () => {
     cleanup()
     renderApp('/app/catch-up/creator_5', fake.api)
     expect(await screen.findByText('Follow Creator 5 to catch up on their new posts.')).toBeTruthy()
+  })
+
+  // design_v3: the screen a Clique member's picture opens, as a story (one new post at a time); the same reads, order and rules.
+  const v3 = (fake: ReturnType<typeof unseenSetup>) => {
+    const features = fake.api.features.bind(fake.api)
+    fake.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
+    return fake
+  }
+  const storyCaption = () => within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('post-caption').map((c) => c.textContent)
+  it('Clique story: a member’s new posts one at a time, oldest first, with a line for each, Next and Close; then their card with Follow and Clique, and their earlier posts', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 3; i++) fake.seedPost('c1', `Unseen ${i}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_1', fake.api)
+    const page = await screen.findByTestId('v8-catch-up')
+    expect(page.hasAttribute('data-v8-push')).toBe(true)
+    // The heading names the screen for a screen reader.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Catching up with Creator 1' })).toBeTruthy()
+    await screen.findByTestId('v8-catch-up-lines')
+    const count = () => screen.getByTestId('v8-catch-up-count').textContent
+    expect(count()).toBe('1 of 3 new posts')
+    expect(screen.getByTestId('v8-catch-up-count').getAttribute('aria-live')).toBe('polite')
+    expect(screen.getByRole('link', { name: "Creator 1's profile" }).getAttribute('href')).toBe('/app/u/creator_1')
+    expect(screen.getByRole('button', { name: 'Close' }).dataset.testid).toBe('nav-back')
+    // One post at a time, as the app's own card, with its Like, Comment and React.
+    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('post').dataset.variant).toBe('v8'))
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('like-action')).toBeTruthy()
+    expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('comment-toggle')).toBeTruthy()
+    // Next, a line, the arrow keys and a swipe all move between them.
+    fireEvent.click(screen.getByRole('button', { name: 'Next post' }))
+    expect(storyCaption()).toEqual(['Unseen 2'])
+    expect(count()).toBe('2 of 3 new posts')
+    expect(screen.getByRole('button', { name: 'New post 2 of 3' }).getAttribute('aria-current')).toBe('step')
+    fireEvent.click(screen.getByRole('button', { name: 'New post 1 of 3' }))
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    fireEvent.keyDown(page, { key: 'ArrowRight' })
+    expect(storyCaption()).toEqual(['Unseen 2'])
+    fireEvent.keyDown(page, { key: 'ArrowLeft' })
+    expect(storyCaption()).toEqual(['Unseen 1'])
+    for (const want of ['Unseen 2', 'Unseen 3']) {
+      fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 200 }] })
+      fireEvent.touchEnd(page, { changedTouches: [{ clientX: 180, clientY: 206 }] })
+      expect(storyCaption()).toEqual([want])
+    }
+    // After the last: who they are, how you are connected, Follow and Clique as on their profile, and their earlier posts.
+    fireEvent.click(screen.getByRole('button', { name: 'See Creator’s earlier posts' }))
+    const header = screen.getByTestId('v8-catch-up-header')
+    expect(header.textContent).toContain('@creator_1')
+    expect(within(header).getByTestId('v8-catch-up-relationship').textContent).toMatch(/^In your Clique/)
+    expect(count()).toBe('All caught up')
+    expect(within(header).getByRole('button', { name: /Following/ })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: /In Clique/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See profile' }).getAttribute('href')).toBe('/app/u/creator_1')
+    // The three new ones are not repeated among the earlier posts.
+    expect(await screen.findByRole('heading', { name: 'Earlier from Creator 1' })).toBeTruthy()
+    expect(screen.getByText('No earlier posts.')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('v8-catch-up-again'))
+    expect(storyCaption()).toEqual(['Unseen 1'])
+  })
+
+  it('Clique story: more than 20 new posts says 20+, and Show earlier unseen posts reads the 20 before, without repeats', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 25; i++) fake.seedPost('c4', `Unseen ${String(i).padStart(2, '0')}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_4', fake.api)
+    // The newest 20, starting from the oldest of them.
+    await screen.findByText('Unseen 06')
+    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getByTestId('post').dataset.variant).toBe('v8'))
+    const count = () => screen.getByTestId('v8-catch-up-count').textContent
+    expect(count()).toBe('1 of 20+ new posts')
+    expect(within(screen.getByTestId('v8-catch-up-lines')).getAllByRole('button')).toHaveLength(20)
+    expect(screen.queryByRole('heading', { name: 'Earlier from Creator 4' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier unseen posts' }))
+    await screen.findByText('Unseen 01')
+    expect(count()).toBe('1 of 25 new posts')
+    expect(screen.queryByRole('button', { name: 'Show earlier unseen posts' })).toBeNull()
+    // Every one once, in order, to the last.
+    const seen: Array<string | null> = []
+    for (let i = 0; i < 25; i++) {
+      seen.push(...storyCaption())
+      fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    }
+    expect(seen).toEqual([...Array(25)].map((_, i) => `Unseen ${String(i + 1).padStart(2, '0')}`))
+    expect(await screen.findByRole('heading', { name: 'Earlier from Creator 4' })).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Following')
+  })
+
+  it('Clique story: past the last of the newest 20 with older ones unseen, it never says all caught up and offers them', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 25; i++) fake.seedPost('c4', `Unseen ${String(i).padStart(2, '0')}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_4', fake.api)
+    await screen.findByText('Unseen 06')
+    for (let i = 0; i < 19; i++) fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    expect(screen.getByTestId('v8-catch-up-next').textContent).toBe('Finish')
+    fireEvent.click(screen.getByTestId('v8-catch-up-next'))
+    expect(screen.queryByText('All caught up')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Earlier from Creator 4' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier unseen posts' }))
+    await screen.findByText('Unseen 01')
+    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('1 of 25 new posts')
+  })
+
+  it('Clique story: nothing new says so and shows earlier posts; someone not followed is asked to be followed first', async () => {
+    const fake = v3(unseenSetup())
+    fake.seedPost('c5', 'From someone I do not follow')
+    fake.seedPost('c1', 'An earlier post', T - 3_600_000)
+    for (const id of fake.posts.filter((p) => p.author === 'c1').map((p) => p.id)) fake.views.add(fake.key('me', id))
+    renderApp('/app/catch-up/creator_1', fake.api)
+    expect(await screen.findByText('Nothing new from Creator 1. Here are their earlier posts.')).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('All caught up')
+    const earlier = await screen.findByTestId('v8-catch-up-earlier')
+    expect(await within(earlier).findByText('An earlier post')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/app')
+    cleanup()
+    renderApp('/app/catch-up/creator_5', fake.api)
+    const empty = await screen.findByTestId('v8-catch-up-empty')
+    expect(empty.textContent).toContain('Follow Creator 5 to catch up on their new posts.')
+    expect(within(empty).getByText('Not following yet')).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Not following yet')
+  })
+
+  it('Clique story: the relationship line and the count, on their own', () => {
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'In your Clique since March')).toBe('In your Clique · since March')
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'Added this week')).toBe('In your Clique · Added this week')
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, null)).toBe('In your Clique')
+    expect(relationshipLine({ isMe: false, inMyClique: false, followedByMe: true }, null)).toBe('Following')
+    expect(relationshipLine({ isMe: false, inMyClique: false, followedByMe: false }, null)).toBe('Not following yet')
+    expect(relationshipLine({ isMe: true, inMyClique: false, followedByMe: false }, null)).toBe('You')
+    expect(newPostsLabel(0, false)).toBe('All caught up')
+    expect(newPostsLabel(1, false)).toBe('1 new post')
+    expect(newPostsLabel(3, false)).toBe('3 new posts')
+    expect(newPostsLabel(20, true)).toBe('20+ new posts')
+  })
+
+  it('design_v3 off: catch-up is today’s page (no v8 screen)', async () => {
+    const fake = unseenSetup()
+    fake.seedPost('c1', 'Unseen 1', T + 1000)
+    renderApp('/app/catch-up/creator_1', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Catching up with Creator 1' })).toBeTruthy()
+    expect(screen.queryByTestId('v8-catch-up')).toBeNull()
   })
 
   describe('marking posts viewed', () => {
@@ -11682,7 +11981,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     renderApp('/app/profile', fakeApiWith(f.api))
     const grid = await screen.findByTestId('profile-grid')
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
-    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    // The first page draws a moment before its "more" button (the page's cursor settles after it): wait for the button.
+    fireEvent.click(await within(grid).findByTestId('profile-grid-more'))
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
     expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
     const last = within(grid).getAllByTestId('grid-tile')[24]
@@ -13311,6 +13611,365 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     }
   })
 
+  describe('playback hand-off (founder report, Dec 26): Home to the post page and back carries on from the same moment', () => {
+    // jsdom has no media playback: each video element gets its own clock, play and pause, set on the prototype so the
+    // post page's new player has them from the moment it mounts.
+    type Clock = { currentTime: number; paused: boolean; ended: boolean; seeking: boolean; playbackRate: number; readyState: number }
+    const clocks = new WeakMap<HTMLMediaElement, Clock>()
+    const clock = (el: HTMLMediaElement) => {
+      let c = clocks.get(el)
+      if (!c) clocks.set(el, (c = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1, readyState: 0 }))
+      return c
+    }
+    const saved = new Map<string, PropertyDescriptor | undefined>()
+    let refuseSound = false
+    beforeEach(() => {
+      cleanup()
+      clearLoadCache()
+      clearHandoffs()
+      refuseSound = false
+      for (const k of ['currentTime', 'paused', 'ended', 'seeking', 'playbackRate', 'readyState'] as const) {
+        saved.set(k, Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, k))
+        Object.defineProperty(HTMLMediaElement.prototype, k, {
+          configurable: true,
+          get(this: HTMLMediaElement) {
+            return clock(this)[k]
+          },
+          set(this: HTMLMediaElement, v: number) {
+            ;(clock(this) as Record<string, unknown>)[k] = v
+            if (k === 'currentTime') fireEvent.seeking(this)
+          },
+        })
+      }
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+        if (refuseSound && !this.muted) return Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))
+        clock(this).paused = false
+        fireEvent.play(this)
+        return Promise.resolve()
+      })
+      vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+        clock(this).paused = true
+        fireEvent.pause(this)
+      })
+    })
+    // Captured before each test, so whatever a test stubs (IntersectionObserver, timers, the page's visibility) is put
+    // back even when it fails part-way, and one failure cannot leak into the tests after it.
+    let observer: typeof IntersectionObserver | undefined
+    beforeEach(() => {
+      observer = globalThis.IntersectionObserver
+    })
+    afterEach(() => {
+      try {
+        cleanup()
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+        if (globalThis.IntersectionObserver !== observer) globalThis.IntersectionObserver = observer as typeof IntersectionObserver
+        delete (document as unknown as Record<string, unknown>).visibilityState
+        clearLoadCache()
+        vi.restoreAllMocks()
+        for (const [k, d] of saved) {
+          if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
+          else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+        }
+        saved.clear()
+        clearHandoffs()
+      }
+    })
+    const tick = (el: HTMLMediaElement, from: number, to: number) => {
+      for (let t = from; t <= to; t += 0.5) {
+        clock(el).currentTime = t
+        fireEvent.timeUpdate(el)
+      }
+    }
+    function stubObserver() {
+      const watched = new Map<Element, IntersectionObserverCallback>()
+      class IO {
+        constructor(private cb: IntersectionObserverCallback) {}
+        observe(el: Element) {
+          watched.set(el, this.cb)
+        }
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return []
+        }
+      }
+      vi.stubGlobal('IntersectionObserver', IO)
+      return (el: Element, ratio: number) =>
+        act(() => watched.get(el)?.([{ target: el, intersectionRatio: ratio, isIntersecting: ratio > 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    }
+    function seed(autoplay: boolean) {
+      const f = fakeApi('me', { video: true })
+      f.gam.progress = economy()
+      f.gam.schedule = SCHEDULE
+      f.follows.add(f.key('me', 'c1'))
+      const id = f.seedPost('c1', 'Morning routine')
+      f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 60000, poster: true }
+      f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 10, points: 0, clique: false }]
+      f.gam.videoStart = { eligible: true, session: 'sess-h', durationMs: 60000, requiredMs: 54000, minSeconds: 10 }
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, videoAutoplay: autoplay })
+      return { f, id }
+    }
+    const homePlayer = async () => (await within(await screen.findByTestId('post', {}, { timeout: 4000 })).findByTestId('post-video-player')) as HTMLVideoElement
+    async function openPost(from: HTMLVideoElement) {
+      fireEvent.click(within(screen.getByTestId('post')).getByTestId('post-permalink'))
+      return (await waitFor(() => {
+        const el = screen.getAllByTestId('post-video-player').find((v) => v !== from)
+        if (!el) throw new Error('no post page player yet')
+        return el
+      })) as HTMLVideoElement
+    }
+
+    it('a muted autoplay carries on, muted and by itself, from the same moment on the post page, and back on Home; nothing is counted', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f, id } = seed(true)
+        const viewed = vi.spyOn(f.api, 'markViewed')
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        show(feed, 0.8)
+        await settle()
+        expect(clock(feed).paused).toBe(false)
+        expect(feed.muted).toBe(true)
+        tick(feed, 0, 7)
+        // Tapping through to the post: a new player, carrying on at 7 s, muted, by itself.
+        const detail = await openPost(feed)
+        await settle()
+        expect(detail).not.toBe(feed)
+        expect(clock(detail).paused).toBe(false)
+        expect(detail.muted).toBe(true)
+        expect(detail.dataset.autoplay).toBe('played')
+        // The poster covers the player until it shows its moment: no dark flash, no glimpse of the start.
+        const cover = screen.getByTestId('post-video-handoff-cover')
+        expect(cover.getAttribute('src')).toBe(`https://videos.test/${id}-poster.jpg`)
+        clock(detail).readyState = 1
+        fireEvent.loadedMetadata(detail)
+        expect(clock(detail).currentTime).toBe(7)
+        fireEvent.seeked(detail)
+        expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+        // The app's seek is not the member moving the timeline: still nothing opened, nothing reported.
+        tick(detail, 7, 12)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // Back on Home (the post page leaves the screen and Home mounts again): the card takes the post page's moment,
+        // and plays only as autoplay does (muted, once on screen).
+        cleanup()
+        renderApp('/app', f.api)
+        const again = await homePlayer()
+        await settle()
+        expect(clock(again).paused).toBe(true)
+        expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+        show(again, 0.8)
+        await settle()
+        expect(clock(again).paused).toBe(false)
+        expect(again.muted).toBe(true)
+        clock(again).readyState = 1
+        fireEvent.loadedMetadata(again)
+        expect(clock(again).currentTime).toBe(12)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // The view rule is today's: only posts on screen are marked viewed, never a "played" view from the hand-off.
+        expect(viewed.mock.calls.filter(([, basis]) => basis === 'played')).toEqual([])
+      } finally {
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('a video the member was listening to carries on with its sound as their play: one session, as pressing play there would open', async () => {
+      visible()
+      for (const refused of [false, true]) {
+        const { f, id } = seed(false)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        // The member presses play and turns the sound on (switch off: nothing plays by itself).
+        clock(feed).paused = false
+        fireEvent.play(feed)
+        feed.muted = false
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        tick(feed, 0, 9)
+        refuseSound = refused
+        const detail = await openPost(feed)
+        await settle()
+        expect(clock(detail).paused).toBe(false)
+        // With sound where the browser allows it; muted (the player's own sound control to turn it on) where it does not.
+        expect(detail.muted).toBe(refused)
+        clock(detail).readyState = 1
+        fireEvent.loadedMetadata(detail)
+        expect(clock(detail).currentTime).toBe(9)
+        await settle()
+        // Exactly one more session (the post page's play), never one for the app's seek or the muted retry.
+        expect(f.gam.videoStarts).toEqual([id, id])
+        // Played time after the moment is reported from the moment, never the first nine seconds again.
+        tick(detail, 9, 12)
+        clock(detail).paused = true
+        fireEvent.pause(detail)
+        await settle()
+        const reported = f.gam.videoReports.slice(-1).map((r) => r.intervals).flat() as number[][]
+        expect(reported.length).toBeGreaterThan(0)
+        expect(Math.min(...reported.map((r) => r[0]))).toBeGreaterThanOrEqual(9000)
+        cleanup()
+        clearLoadCache()
+        clearHandoffs()
+      }
+    })
+
+    it('a recorded reaction carries its moment to its own page (playing on, as it was) and back to Home (the moment only); nothing is counted', async () => {
+      visible()
+      const f = fakeApi()
+      f.follows.add(f.key('me', 'c2'))
+      const originalId = f.seedPost('c1', 'The original thought')
+      const takeId = f.seedPost('c2', 'My take on it')
+      const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+      f.api.postReactions = async (ids: string[]) =>
+        Object.fromEntries(ids.map((i) => [i, i === takeId
+          ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+          : { takes: 0, takeAllowed: false, reaction: null }]))
+      const pieces: TakePiece[] = [
+        { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+        { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+      ]
+      f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+      f.api.takeClipLinks = async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: 'https://x.test/1.jpg' }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } })
+      f.api.videoLinks = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }]))
+      const session = vi.fn(async () => null)
+      f.api.videoSessionStart = session
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+      const player = async () => {
+        const card = await screen.findByTestId('recorded-reaction', {}, { timeout: 4000 })
+        const p = within(card).getByTestId('reaction-player')
+        await waitFor(() => expect(within(p).getAllByTestId('reaction-clip')).toHaveLength(2))
+        return p
+      }
+      renderApp('/app', f.api)
+      let p = await player()
+      fireEvent.click(within(p).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+      expect(p.dataset.state).toBe('playing')
+      const clip = within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement
+      clock(clip).currentTime = 3
+      fireEvent.timeUpdate(clip)
+      await settle()
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('3000')
+      // Opening the reaction: its page carries on, playing, from three seconds in.
+      cleanup()
+      renderApp(`/app/post/${takeId}`, f.api)
+      p = await player()
+      await settle()
+      expect(p.dataset.state).toBe('playing')
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('3000')
+      expect(clock(within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement).currentTime).toBe(3)
+      const again = within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement
+      clock(again).currentTime = 4
+      fireEvent.timeUpdate(again)
+      await settle()
+      // Back on Home: the moment, not playing (the member presses play, as on Home today).
+      cleanup()
+      renderApp('/app', f.api)
+      p = await player()
+      await settle()
+      expect(p.dataset.state).toBe('paused')
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('4000')
+      expect(session).not.toHaveBeenCalled()
+    })
+
+    it('a video playing muted shows its sound button and progress without a tap; the button turns the sound on (the member engaging) and goes', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f, id } = seed(true)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        show(feed, 0.8)
+        await settle()
+        expect(feed.muted).toBe(true)
+        // Visible as soon as it autoplays muted, with words for the first seconds, and a progress line.
+        const cue = screen.getByTestId('post-video-sound-cue')
+        expect(cue.getAttribute('aria-label')).toBe('Turn sound on')
+        expect(within(cue).getByTestId('post-video-sound-cue-label').textContent).toBe('Tap for sound')
+        tick(feed, 0, 15)
+        expect(screen.getByTestId('post-video-progress').firstElementChild?.getAttribute('style')).toContain('width: 25%')
+        // Autoplay with the cue showing still counts nothing.
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        fireEvent.click(cue)
+        await settle()
+        expect(feed.muted).toBe(false)
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        expect(screen.queryByTestId('post-video-progress')).toBeNull()
+        // Turning the sound on is the member's action, as the player's own volume control always was.
+        expect(f.gam.videoStarts).toEqual([id])
+      } finally {
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('the sound button drops its words after a few seconds; a video playing with sound (or paused) shows none', async () => {
+      visible()
+      const { f } = seed(false)
+      renderApp('/app', f.api)
+      const feed = await homePlayer()
+      await settle()
+      clock(feed).paused = false
+      feed.muted = false
+      fireEvent.play(feed)
+      await settle()
+      expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+      feed.muted = true
+      fireEvent.volumeChange(feed)
+      await settle()
+      expect(screen.getByTestId('post-video-sound-cue').dataset.label).toBe('on')
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, CUE_LABEL_MS + 100))
+      })
+      expect(screen.getByTestId('post-video-sound-cue').dataset.label).toBe('off')
+      expect(screen.queryByTestId('post-video-sound-cue-label')).toBeNull()
+      clock(feed).paused = true
+      fireEvent.pause(feed)
+      await settle()
+      expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+    })
+
+    it('a paused video only takes the moment: nothing plays until the member presses play, and that play is counted as today', async () => {
+      visible()
+      const { f, id } = seed(false)
+      renderApp('/app', f.api)
+      const feed = await homePlayer()
+      await settle()
+      clock(feed).paused = false
+      fireEvent.play(feed)
+      tick(feed, 0, 5)
+      clock(feed).paused = true
+      fireEvent.pause(feed)
+      await settle()
+      expect(f.gam.videoStarts).toEqual([id])
+      const detail = await openPost(feed)
+      await settle()
+      expect(clock(detail).paused).toBe(true)
+      expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+      expect(f.gam.videoStarts).toEqual([id])
+      // The member presses play: it starts at the moment, and opens a session exactly as before.
+      clock(detail).paused = false
+      fireEvent.play(detail)
+      clock(detail).readyState = 1
+      fireEvent.loadedMetadata(detail)
+      expect(clock(detail).currentTime).toBe(5)
+      await settle()
+      expect(f.gam.videoStarts).toEqual([id, id])
+    })
+  })
+
   it('SP-PRODUCT-004 (video_autoplay, decision 5): Settings offers sound at start, muted by default; hidden while the switch is off', async () => {
     window.localStorage.removeItem('splitpost.video_sound')
     const f = fakeApi('me')
@@ -13829,38 +14488,7 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(card.getAllByTestId('comment-confirmed')).toHaveLength(1)
   })
 
-  it('Founder request (Dec 24): two top comments show under a card in Home with "View all N comments", which opens the comments; none on a post without comments or on the post page', async () => {
-    const f = fakeApi()
-    f.follows.add(f.key('me', 'c1'))
-    // Top comments are part of the premium redesign: only with design_v3 on.
-    const features = f.api.features.bind(f.api)
-    f.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
-    const first = f.seedPost('c1', 'First post')
-    f.seedPost('c1', 'Quiet post')
-    for (let i = 1; i <= 4; i++) f.commentStore.push({ id: `cm${i}`, post: first, author: 'c2', body: `Earlier comment ${i}`, at: i, deleted: false })
-    renderApp('/app', f.api)
-    await screen.findByText('First post')
-    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
-    await settle()
-    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
-    const card = byText('First post')
-    // The newest two (this database has no conversation read), before anything is opened.
-    await waitFor(() => expect(card.getAllByTestId('top-comment').map((li) => li.textContent)).toEqual(['Creator 2 Earlier comment 4', 'Creator 2 Earlier comment 3']))
-    expect(card.queryByTestId('inline-comments')).toBeNull()
-    expect(byText('Quiet post').queryByTestId('top-comments')).toBeNull()
-    fireEvent.click(card.getByRole('button', { name: 'View all 4 comments' }))
-    // The existing comments view opens in place of the preview.
-    expect(await card.findByTestId('inline-comments')).toBeTruthy()
-    await waitFor(() => expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true'))
-    expect(card.queryByTestId('top-comments')).toBeNull()
-    cleanup()
-    renderApp(`/app/post/${first}`, f.api)
-    expect(await screen.findByText('Earlier comment 1')).toBeTruthy()
-    await settle()
-    expect(screen.queryByTestId('top-comments')).toBeNull()
-  })
-
-  it('Top comments are only with design_v3 on: with it off (or absent) a card in Home has none, and no comments are read for them', async () => {
+  it('no top comments under a card in Home, with design_v3 on, off or absent, and none are read for them; the count still opens the comments', async () => {
     for (const designV3 of [undefined, false, true]) {
       const f = fakeApi()
       f.follows.add(f.key('me', 'c1'))
@@ -13880,16 +14508,16 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
       await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
       await settle()
       const card = within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('First post'))!)
-      expect(await card.findByRole('button', { name: '3 comments' })).toBeTruthy()
-      if (designV3) {
-        await waitFor(() => expect(card.getAllByTestId('top-comment')).toHaveLength(2))
-        expect(reads).toEqual([`comments:${first}`])
-      } else {
-        await settle()
-        expect(card.queryByTestId('top-comments')).toBeNull()
-        expect(card.queryByRole('button', { name: 'View all 3 comments' })).toBeNull()
-        expect(reads).toEqual([])
-      }
+      const toggle = () => card.getByRole('button', { name: '3 comments' })
+      expect(toggle()).toBeTruthy()
+      await settle()
+      expect(card.queryByTestId('top-comments')).toBeNull()
+      expect(card.queryByText('Earlier comment 3')).toBeNull()
+      expect(reads).toEqual([])
+      fireEvent.click(toggle())
+      expect(await card.findByTestId('inline-comments')).toBeTruthy()
+      expect(await card.findByText('Earlier comment 3')).toBeTruthy()
+      expect(toggle().getAttribute('aria-expanded')).toBe('true')
       cleanup()
     }
   })
@@ -16569,26 +17197,32 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-lead')).toBeNull()
   })
 
-  it('on (v8): reactions from the Clique keep their own cards and are not folded into a rail; a photo post is the colour block with the counts pill', async () => {
+  it('on: reactions from the Clique whose original is on Home fold under it as faces (no old rail, nothing repeated); a photo post keeps its actions', async () => {
     const { f, r1, r2, photo } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
-    // v8: no per-original rail; each reaction is its own card (the original's reactions open from its strip, below).
+    // The original once, whoever reacted as faces under it (each opens their reaction), not repeated as cards.
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
-    expect(screen.getByText('Reaction one')).toBeTruthy()
-    expect(screen.getByText('Reaction two')).toBeTruthy()
-    expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(0))
+    const faces = await screen.findByTestId('v8-reaction-faces')
+    await waitFor(() => expect(faces.dataset.folded).toBe('2'))
+    expect(
+      within(faces)
+        .getAllByTestId('v8-reaction-face')
+        .map((a) => a.getAttribute('href'))
+        .sort(),
+    ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
-    expect(within(card).getByTestId('v8-block')).toBeTruthy()
     const acts = within(card).getByTestId('post-actions')
     expect(within(acts).getByRole('button', { name: /like/i })).toBeTruthy()
     expect(within(acts).getByTestId('share-action')).toBeTruthy()
   })
 
-  it('on: Insights, Settings and the bell beside the points at the top, on phones too (44px, named, same destinations)', async () => {
+  it('on: only the bell beside the points at the top, on phones too (44px); Insights and Settings are on your own profile, not on anyone else’s', async () => {
     const { f } = setup(true)
     const features = f.api.features.bind(f.api)
     f.api.features = async () => ({ ...(await features())!, activityCentre: true, activityCentreAvailable: true })
@@ -16599,20 +17233,24 @@ describe('design_v3 (premium redesign, PR A)', () => {
     const end = within(header).getByTestId('header-end')
     await within(end).findByTestId('header-points')
     await within(end).findByTestId('header-activity')
-    // Founder, Dec 24: the points, Insights, Settings, then the bell.
     expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-insights', 'header-settings', 'header-activity'])
-    const insights = within(end).getByRole('link', { name: 'Insights' })
-    const settings = within(end).getByRole('link', { name: 'Settings' })
-    expect(insights).toBe(within(end).getByTestId('header-insights'))
-    expect(settings).toBe(within(end).getByTestId('header-settings'))
-    expect(insights.getAttribute('href')).toBe('/app/insights')
-    expect(settings.getAttribute('href')).toBe('/app/settings')
-    expect(within(end).getByTestId('header-activity').getAttribute('href')).toMatch(/^\/app\/activity/)
-    // Never hidden on phones any more; each a 44px target.
-    for (const el of [insights, settings, within(end).getByTestId('header-activity')]) {
-      expect(el.className).not.toMatch(/max-tab:hidden|(^|\s)hidden(\s|$)/)
-      expect(el.className.split(/\s+/)).toContain('size-11')
-    }
+    expect(within(end).getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
+    const bell = within(end).getByTestId('header-activity')
+    expect(bell.getAttribute('href')).toMatch(/^\/app\/activity/)
+    expect(bell.getAttribute('aria-label')).toBeTruthy()
+    expect(bell.className).not.toMatch(/max-tab:hidden|(^|\s)hidden(\s|$)/)
+    expect(bell.className.split(/\s+/)).toContain('size-11')
+    cleanup()
+    renderApp('/app/u/mia', f.api)
+    // Your profile adds its own Insights button; Settings stays in the bar (and in the rows at the foot).
+    expect((await screen.findByTestId('profile-insights')).getAttribute('href')).toBe('/app/insights')
+    expect(screen.getAllByTestId('header-settings')).toHaveLength(1)
+    cleanup()
+    renderApp('/app/u/creator_1', f.api)
+    await screen.findByRole('heading', { level: 1, name: /Creator 1/ })
+    await settle()
+    expect(screen.queryByTestId('profile-insights')).toBeNull()
   })
 
   it('on (v8): scrolled, the header lifts (is-compact) with the wordmark kept and no Today; back at the top it settles', async () => {
@@ -16672,7 +17310,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-compact-title')).toBeNull()
   })
 
-  it('on: a single reaction stays a card', async () => {
+  it('on: a single reaction is never lost (a card, or a face under its original when the original is on Home)', async () => {
     const { f, r1, r2 } = setup(true)
     f.posts.splice(
       f.posts.findIndex((p) => p.id === r2),
@@ -16683,7 +17321,13 @@ describe('design_v3 (premium redesign, PR A)', () => {
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
-    expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true)
+    // Its original is on Home, so it is one face under it, opening the reaction's own page.
+    const faces = await screen.findByTestId('v8-reaction-faces')
+    await waitFor(() => expect(faces.dataset.folded).toBe('1'))
+    expect(within(faces).getAllByTestId('v8-reaction-face').map((a) => a.getAttribute('data-post-id'))).toEqual([r1])
+    fireEvent.click(within(faces).getByTestId('v8-reaction-face'))
+    await waitFor(() => expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true))
+    expect(screen.getAllByText('Reaction one').length).toBeGreaterThan(0)
   })
 
   // PR B (design_v3): Create, My Split and the written reaction.

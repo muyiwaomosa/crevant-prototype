@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
@@ -31,11 +31,12 @@ import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
-import { ReactToThis } from './reactionChooser'
+import { ReactToThis, useVideoReactionsOpen } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { V8HomeCard } from './v8/HomeCard'
+import { V8HomeReactionCard } from './v8/HomeReactionCard'
 import { useHomeCards } from './v8/homeShared'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -312,7 +313,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
   // the comments view above. Hidden while that view is open (it shows them all). Only with design_v3 on: with it off
   // the card is exactly as before (no top comments and no comments read for them).
-  const topComments = v3 && linkToPost && !commentsOpen && comments > 0 && (
+  const topComments = v3 && linkToPost && !homeCards && !commentsOpen && comments > 0 && (
     <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} quiet={v3} />
   )
   const commentsView = commentSheet ? (
@@ -457,7 +458,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   )
 
   // React to this where reactions are on, the server allows one here, and the post is not your own (Repost is one tap: Dec 17).
-  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+  // Founder decision (Dec 27): a new reaction is a video, so React is offered only while video posts are open.
+  const videoReactions = useVideoReactionsOpen()
+  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine && videoReactions
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
   const creatorStyle = usePostStyle(post.id, body, styleCandidate)
   const editorial = styleCandidate && creatorStyle !== null
@@ -504,7 +507,60 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
   // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
   if (v3 && !linkToPost && !editorial && !officialWelcome) {
-    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} embed={!identityReaction} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
+
+  // v8.1 (design_v3), Home only: a reaction post is a colour block too (v8/HomeReactionCard.tsx), with the same
+  // reaction view, controls, menus, sheets and tracking as below; inside an original's reactions strip it is opened
+  // inline on the strip's colour.
+  if (identityReaction && homeCards && v3 && linkToPost) {
+    return (
+      <V8HomeReactionCard
+        post={post}
+        reaction={identityReaction}
+        body={body}
+        editing={editing}
+        watch={watch}
+        menu={menus('below')}
+        plainMenu={menus('below')}
+        when={permalink}
+        views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
+        inClique={post.authorInMyClique}
+        like={likeButton}
+        comment={commentControl}
+        repost={<RepostButton post={post} />}
+        save={<SaveButton post={post} />}
+        share={<ShareAction post={post} />}
+        takeAllowed={takeAllowed}
+        reactionsOpen={reactionsOn && videoReactions}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        onDeleted={onDeleted}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+            {layout && <PostTags tags={tags} className="mt-2.5" />}
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+          </>
+        }
+      />
+    )
   }
 
   if (identityReaction) {
@@ -626,16 +682,11 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         post={post}
         body={body}
         watch={watch}
-        tags={tags}
         like={likeButton}
         comment={commentButton}
-        actions={
-          <>
-            <RepostButton post={post} />
-            <SaveButton post={post} />
-            <ShareAction post={post} />
-          </>
-        }
+        repost={<RepostButton post={post} />}
+        save={<SaveButton post={post} />}
+        share={<ShareAction post={post} />}
         menu={menus('below')}
         takeAllowed={takeAllowed}
         identityOn={identityOn}
@@ -657,7 +708,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                 <ErrorNote error={error} />
               </div>
             )}
-            {topComments}
             {commentsOpen && commentsView}
             {deleteSheet}
             {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -1302,6 +1352,7 @@ export function OverflowMenu({
       {open && (
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
+          data-testid="overflow-menu"
           className={clsx(
             'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
@@ -1325,6 +1376,13 @@ export function TextComposer({
   counter = true,
   autoFocus = false,
   variant = 'default',
+  leading,
+  tray,
+  allowEmpty = false,
+  requestKey = '',
+  locked = false,
+  formRef,
+  quietError,
 }: {
   label: string
   placeholder: string
@@ -1338,6 +1396,19 @@ export function TextComposer({
   autoFocus?: boolean
   /** inline: the preview's .composer under a card (14px, radius 14, a 64px box). */
   variant?: 'default' | 'inline'
+  /** Splitpost v8.3 (photos in comments; each optional, nothing changes without them): a control before the text box. */
+  leading?: ReactNode
+  /** Shown above the text box (the photo tray). */
+  tray?: ReactNode
+  /** Sending with no words is allowed (a photo-only comment). */
+  allowEmpty?: boolean
+  /** Part of what the request id is for (the attached photo): a new photo gets a new request id. */
+  requestKey?: string
+  /** Sending is paused (a photo still being prepared). */
+  locked?: boolean
+  formRef?: Ref<HTMLFormElement>
+  /** An error the caller already shows (the photo tray's): no second message under the box. */
+  quietError?: (err: unknown) => boolean
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -1368,19 +1439,21 @@ export function TextComposer({
     })
   }
 
+  const empty = length === 0 && !allowEmpty
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (sending.current || length === 0 || over) return
+    if (sending.current || empty || over || locked) return
     sending.current = true
     setBusy(true)
     setError(null)
-    if (!request.current || request.current.text !== text) request.current = { text, id: newRequestId() }
+    const key = `${requestKey}\u0000${text}`
+    if (!request.current || request.current.text !== key) request.current = { text: key, id: newRequestId() }
     try {
       await onSubmit(text, request.current.id)
       request.current = null
       setText('')
     } catch (err) {
-      setError(err)
+      setError(quietError?.(err) ? null : err)
     } finally {
       sending.current = false
       setBusy(false)
@@ -1388,10 +1461,12 @@ export function TextComposer({
   }
 
   return (
-    <form onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'}>
+    <form ref={formRef} onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'} data-photo={tray ? 'tray' : undefined}>
+      {tray && <div className="sp-composer-tray" data-testid="composer-tray">{tray}</div>}
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
+      {leading}
       <textarea
         ref={box}
         id={id}
@@ -1422,7 +1497,7 @@ export function TextComposer({
             {over ? `That's longer than ${max.toLocaleString('en-US')} characters. Shorten it to send.` : ''}
           </span>
         )}
-        <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
+        <button type="submit" disabled={busy || empty || over || locked} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
           {busy ? 'Sending…' : submitLabel}
         </button>
       </div>

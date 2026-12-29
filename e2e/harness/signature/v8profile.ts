@@ -51,7 +51,20 @@ export function v8ProfileOverrides(o: {
   const noor: Member = { ...o.noor, postCount: 7, followerCount: 1240, followingCount: 310, followedByMe: false, inMyClique: false, isMe: false }
   const all = [...noorPosts, ...noorReactions, ...myPosts, ...myReactions, original]
   const info = (): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: o.priya, original: ORIGINAL } })
+  // v8.2 (&px=1, with the post extras read): two of Noor's posts and one of yours carry a long-form story (Stories tab).
+  const storied = new Set([noorPosts[0].id, noorPosts[3].id, myPosts[1].id])
+  const px = new URLSearchParams(window.location.search).get('px') === '1'
+  const baseExtras = o.base.postExtras
   return {
+    ...(px && baseExtras
+      ? {
+          postExtras: async (ids: string[]) => {
+            const got = ((await baseExtras(ids)) ?? {}) as Record<string, { skin: string | null; story: string | null }>
+            for (const i of ids) if (storied.has(i)) got[i] = { skin: got[i]?.skin ?? null, story: 'A longer story behind this post, in the creator\'s own words.' }
+            return got
+          },
+        }
+      : {}),
     member: async (u: string) => (u === 'noor' ? noor : ((await o.base.member!(u)) as Member | null)),
     memberPostsOfKind: async (mid: string, kind: string, before?: unknown) => {
       if (before) return []

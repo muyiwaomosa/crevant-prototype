@@ -87,7 +87,7 @@ test('every member action is authenticated first; only the drain uses the drain 
   const sampleBlock = h.indexOf("if (action === 'sample')", start)
   assert.ok(sampleBlock > drainBlock && sampleBlock < verify, 'the sample route is keyed, before member authentication')
   assert.match(h.slice(sampleBlock, verify), /^if \(action === 'sample'\) \{\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await sampleUpload\(req, deps\)/)
-  for (const later of ["action === 'photo'", "action === 'links'", "action === 'cleanup'", "action === 'mod-photo'", "action === 'mod-take'", "action === 'mod-drain'", "action === 'check'", 'readBody(req', 'readJson(req']) {
+  for (const later of ["action === 'comment-photo'", "action === 'comment-links'", "action === 'photo'", "action === 'links'", "action === 'cleanup'", "action === 'mod-photo'", "action === 'mod-take'", "action === 'mod-drain'", "action === 'check'", 'readBody(req', 'readJson(req']) {
     assert.ok(h.indexOf(later, start) > verify, `${later} comes after authentication`)
   }
 })
@@ -125,6 +125,24 @@ test('the database is asked as the caller before every privileged step; no id or
   for (const re of [/export const MAX_EDGE = 1600/, /export const FEED_EDGE = 800/, /export const MAX_INPUT_BYTES = 1_500_000/, /export const MAX_FULL_BYTES = 600 \* 1024/, /export const MAX_FEED_BYTES = 200 \* 1024/, /const QUALITIES = \[80, 70\]/, /maxResolutionInMP: 2\.6, maxMemoryUsageInMB: 64, tolerantDecoding: false/]) {
     assert.match(image, re)
   }
+})
+
+test('Splitpost v8.3 photos in comments (20270131980000): comment-photo asks the database first, then runs the photo steps unchanged; comment-links signs only what the database returns', () => {
+  const all = code(read(`${dir}/handler.ts`))
+  const h = all.slice(0, all.indexOf('async function handleVideo('))
+  // comment-photo: the caller's gate, then the very same photo block (it sets action and falls through to it).
+  const cp = h.slice(h.indexOf("if (action === 'comment-photo')"))
+  const block = cp.slice(0, cp.indexOf("if (action === 'photo')"))
+  assert.match(block, /^if \(action === 'comment-photo'\) \{\s*const ready = await asCaller\('app_comment_photo_ready', \{\}\)\s*if \(!ready\.ok\) return refuse\(ready\)\s*action = 'photo'\s*\}\s*$/)
+  assert.ok(!/deps\.|readBody|readJson/.test(block), 'nothing is read or stored before the gate answers')
+  assert.ok(h.indexOf("if (action === 'comment-photo')") < h.indexOf("if (action === 'photo')"), 'the gate comes just before the photo block')
+  // comment-links: mirrors links (ids checked, the caller's read first, the photo pattern, an hour).
+  const cl = h.slice(h.indexOf("if (action === 'comment-links')"))
+  const links = cl.slice(0, cl.indexOf("if (action === 'cleanup')"))
+  const inOrder = (s, parts) => parts.map((x) => s.indexOf(x)).every((i, k, a) => i >= 0 && (k === 0 || i > a[k - 1]))
+  assert.ok(!/makeVariants|deps\.upload|deps\.serviceRpc|body\??\.(path|paths|user|upload)/.test(links), 'comment-links stores nothing, uses no service step and takes no path from the request')
+  assert.ok(inOrder(links, ['ids.length > 100', "asCaller('app_comment_photos', { p_comments: [...new Set(ids)] })", 'PHOTO_PATH.test(x.full_path) && PHOTO_PATH.test(x.feed_path)', 'deps.sign(', 'LINK_SECONDS)']), 'comment-links steps in order')
+  assert.match(h, /code === 'rate_limited' \|\| code === 'photo_limit' \|\| code === 'video_limit' \|\| code === 'comment_photo_limit' \? 429/)
 })
 
 test('SP-PRODUCT-007 poster backfill (20270130600000) needs no change here: the database decides which uploads take a poster', () => {

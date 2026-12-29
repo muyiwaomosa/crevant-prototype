@@ -562,11 +562,13 @@ async function phaseB(browser, vp) {
       // question Create then asks is what you share (sharing-prompt), and Not now must put that off across a reload,
       // as it does the intent question when first run did not ask it.
       await page.goto(`${APP}/app/new`)
+      // design_v3: while a post needs a photo or video, Create starts with that alone (no caption box yet).
       const box = page.getByLabel('Write a post')
-      await box.waitFor()
+      await page.getByTestId('post-composer').waitFor()
+      const writes = (await box.count()) > 0
       const intent = await visible(page.getByTestId('intent-prompt'), 8000)
       const sharingFirst = await visible(page.getByTestId('sharing-prompt'), introAnswered ? 8000 : 1000)
-      await box.fill(`Acceptance draft ${RUN}`)
+      if (writes) await box.fill(`Acceptance draft ${RUN}`)
       // SP-PRODUCT-007 (visual first): text alone waits for a photo or video; the only thing holding Publish is that
       // hint, never a question.
       // v8 (design_v3, bucket profile-create): the same submit says Post at the top right (composer-publish).
@@ -575,13 +577,13 @@ async function phaseB(browser, vp) {
         : page.getByRole('button', { name: 'Publish', exact: true })
       const publish = (await publishButton.isEnabled())
         || (await page.getByTestId('composer-needs-media').count()) === 1
-      await box.fill('')
+      if (writes) await box.fill('')
       // The question this member should be asked, and put off with Not now.
       const askedId = introAnswered ? 'sharing-prompt' : 'intent-prompt'
       const asked = introAnswered ? sharingFirst : intent
       if (asked) await page.getByTestId(askedId).getByRole('button', { name: 'Not now' }).last().click()
       await page.reload()
-      await page.getByLabel('Write a post').waitFor()
+      await page.getByTestId('post-composer').waitFor()
       const intentAgain = await visible(page.getByTestId('intent-prompt'), 4000)
       const askedAgain = askedId === 'intent-prompt' ? intentAgain : await visible(page.getByTestId(askedId), 4000)
       const sharing = await page.getByTestId('sharing-prompt').count()
@@ -624,11 +626,15 @@ async function phaseB(browser, vp) {
         const cpage = await newPage(cctx)
         await signIn(cpage, CREATOR.email)
         await cpage.goto(`${APP}/app/new`)
-        await cpage.getByLabel('Write a post').fill(text)
+        await cpage.getByTestId('post-composer').waitFor()
+        // design_v3: the caption comes with the photo; before it, it is written first.
+        const first = (await cpage.getByLabel('Write a post').count()) > 0
+        if (first) await cpage.getByLabel('Write a post').fill(text)
         // SP-PRODUCT-007 (visual first): the new post needs a photo; where the creator is offered none, the row says so.
         const input = cpage.getByTestId('media-input').first()
         if (!(await input.count()) || !/image\//.test((await input.getAttribute('accept')) ?? '')) return ['skip', 'visual first: the creator is offered no photo on this environment, so no new post can be published']
         await attachPhoto(cpage, 'clique-post.jpg')
+        if (!first) await cpage.getByLabel('Caption', { exact: true }).fill(text)
         // v8: the review layer's Post (composer-publish); before it, Publish.
         const v8Post = (await cpage.locator('[data-testid="review-layer"][data-design="v8"]').count()) > 0
         await (v8Post ? cpage.getByTestId('review-layer').getByTestId('composer-publish') : cpage.getByRole('button', { name: 'Publish', exact: true })).click()

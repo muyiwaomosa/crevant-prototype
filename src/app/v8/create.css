@@ -1,0 +1,361 @@
+/* Create (design_v3): the post as it will look (who, the picture, the caption), then what it is about. Straight edges,
+   and the posts' own 12px margin. Topics: a category is a tile with its icon and colour. */
+:root[data-design-v3] .v8n-post {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:root[data-design-v3] .v8n-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8n-who b {
+  display: block;
+  font: 700 15.5px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8n-who span > span {
+  display: block;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8n-cap {
+  border-bottom: 1px solid var(--v8-line-solid, var(--v8-line));
+}
+:root[data-design-v3] .v8n-cap:focus-within {
+  border-bottom-color: var(--v8-focus);
+}
+:root[data-design-v3] [data-v8-compose] .v8n-cap [data-testid='composer-text'] {
+  min-height: 56px;
+  padding: 8px 2px;
+  color: var(--v8-ink);
+}
+/* The line under the caption shows where the writing goes; the box around it would only repeat that. */
+:root[data-design-v3] [data-v8-compose] .v8n-cap [data-testid='composer-text']:focus-visible {
+  outline: none;
+}
+:root[data-design-v3] .v8n-cap:has([data-testid='composer-text']:focus-visible) {
+  box-shadow: 0 1px 0 var(--v8-focus);
+}
+:root[data-design-v3] [data-v8-compose] .v8n-cap [data-testid='composer-text']::placeholder {
+  color: var(--v8-ink2);
+  opacity: 1;
+}
+:root[data-design-v3] .v8n-tag {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+  font: 700 14px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8n-tag svg {
+  width: 17px;
+  height: 17px;
+}
+/* Mention: people to tap, in a row under the caption. */
+:root[data-design-v3] .v8n-people {
+  padding: 10px 0;
+}
+:root[data-design-v3] .v8n-people p {
+  margin: 0 2px 10px;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8n-people ul {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+:root[data-design-v3] .v8n-people li {
+  flex: none;
+}
+:root[data-design-v3] .v8n-people button {
+  display: flex;
+  width: 78px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--v8-ink);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8n-people b,
+:root[data-design-v3] .v8n-people small {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 13px/16px var(--v8-font-body);
+}
+:root[data-design-v3] .v8n-people small {
+  margin-top: -4px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--v8-ink2);
+}
+
+/* What it is about. */
+:root[data-design-v3] .v8t {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8t-h {
+  margin: 8px 0 0;
+  font: 800 19px/24px var(--v8-font-body);
+  letter-spacing: -0.01em;
+}
+:root[data-design-v3] .v8t .v8c-ask {
+  margin: 0;
+}
+:root[data-design-v3] .v8t-p {
+  margin: 0 0 10px;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8t-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root[data-design-v3] .v8t-tile {
+  position: relative;
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--pt);
+  color: #101a36;
+  text-align: left;
+  font: 700 14.5px/18px var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8t-tile svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--pi);
+}
+:root[data-design-v3] .v8t-tile span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root[data-design-v3] .v8t-tile[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--pi);
+}
+:root[data-design-v3] .v8t-tile .v8t-on {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+}
+:root[data-design-v3][data-theme='dark'] .v8t-tile {
+  background: color-mix(in srgb, var(--pc) 30%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8t-tile svg {
+  color: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8t-tile[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+:root[data-design-v3] .v8t-all,
+:root[data-design-v3] .v8t-now {
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 0;
+  background: var(--v8-surf);
+  color: var(--v8-ink);
+  text-align: left;
+  font: 650 15px/20px var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8t-all svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8t-all svg:last-child {
+  margin-left: auto;
+}
+:root[data-design-v3] .v8t-now {
+  padding: 8px 14px 8px 8px;
+}
+:root[data-design-v3] .v8t-now b {
+  flex: 1;
+  min-width: 0;
+  font: 700 16px/21px var(--v8-font-body);
+}
+:root[data-design-v3] .v8t-change {
+  color: var(--v8-link);
+  font: 700 14px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8t-ic {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  background: var(--pt);
+  color: var(--pi);
+}
+:root[data-design-v3] .v8t-ic svg {
+  width: 22px;
+  height: 22px;
+}
+:root[data-design-v3][data-theme='dark'] .v8t-ic {
+  background: color-mix(in srgb, var(--pc) 40%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3] .v8t-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .v8t-chip,
+:root[data-design-v3] .v8t-more {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+  font: 650 14px/18px var(--v8-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8t-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+:root[data-design-v3] .v8t-chip[aria-pressed='true'] {
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3] .v8t-more {
+  background: none;
+  color: var(--v8-link);
+}
+:root[data-design-v3] .v8t button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:root[data-design-v3] .v8n-tag:focus-visible,
+:root[data-design-v3] .v8n-people button:focus-visible,
+:root[data-design-v3] .v8t button:focus-visible,
+:root[data-design-v3] .v8t-sheet :is(button, input):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+/* The search ring stays inside its field: the sheet clips anything outside it. */
+:root[data-design-v3] .v8t-sheet input:focus-visible {
+  outline-offset: -2px;
+}
+:root[data-design-v3] .v8t-sheet {
+  /* One height, so the sheet doesn't jump as a search narrows. */
+  min-height: 64dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 0 8px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8t-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  background: var(--color-surface-elevated);
+}
+:root[data-design-v3] .v8t-find svg {
+  position: absolute;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--v8-ink2);
+  pointer-events: none;
+}
+:root[data-design-v3] .v8t-find input {
+  width: 100%;
+  height: 50px;
+  padding: 0 14px 0 44px;
+  border: 0;
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+  font: 500 16px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8t-find input::placeholder {
+  color: var(--v8-ink2);
+  opacity: 1;
+}
+:root[data-design-v3] .v8t-found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8t-found button {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--v8-line-solid, var(--v8-line));
+  background: none;
+  color: var(--v8-ink);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8t-tx {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+:root[data-design-v3] .v8t-tx b {
+  font: 700 15.5px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8t-tx span {
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+/* Create on the page's own white, as the posts are: no card around it. */
+:root[data-design-v3] main .shadow-card:has(> [data-v8-compose]) {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Editing under an opened reaction, whose page is dark: the editor brings its own surface. */
+:root[data-design-v3] .cine .post-editor {
+  padding: 12px;
+  background: var(--v8-bg);
+  color: var(--v8-ink);
+}

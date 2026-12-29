@@ -658,7 +658,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   reactions: {
     title: 'Reactions (React to this)',
-    body: "Members can share another member's post with their own reaction added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
+    body: "Members can share another member's post with their own video reaction added (recorded or uploaded; since Dec 27 new reactions are videos only, and earlier written and photo reactions still show), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
   },
   activity_centre: {
     title: 'Activity Centre',
@@ -690,11 +690,11 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   take_v2: {
     title: 'Stronger reaction screen',
-    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens three choices, Record, Upload or Write a reaction (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
+    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens the video choices, Record or Upload a video (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
   },
   take_capture: {
     title: 'Record a reaction with the camera',
-    body: "On the reaction screen members can record a photo or video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a file. Off: files only, as before.",
+    body: "On the reaction screen members can record a video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a video file. Off: files only, as before.",
   },
   creator_styling: {
     title: 'Creator styling for text posts',
@@ -714,7 +714,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   conversations: {
     title: 'Conversations (threaded comments)',
-    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a reaction. Comments are written exactly as before; nothing is earned or paid.",
+    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. Comments are no longer shared as reactions (reactions are videos); comments shared earlier still show on their reactions. Comments are written exactly as before; nothing is earned or paid.",
   },
   repost_mutes: {
     title: 'Mute reposts',
@@ -746,11 +746,19 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   visual_first: {
     title: 'Visual first',
-    body: "A new post needs a photo or video; the caption stays optional. Written reactions, comments and Official posts are unchanged. Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
+    body: "A new post needs a photo or video; the caption stays optional. Comments and Official posts are unchanged (reactions are videos since Dec 27; earlier written reactions still show). Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
   },
   design_v3: {
     title: 'v8 redesign (the whole app)',
     body: "Turns on the full v8 redesign from the founder-approved prototype: every member screen in the new look (Home, Discover and interest pages, posts and reactions, Create, profiles, My Split and Community Champions, Activity, Insights, Settings and the sheets), in both the Light and Dark skins. It turns on the design_v2 visual system too. Only the look changes: no post, point, reward or analytics changes. Off: the app is exactly today's app.",
+  },
+  comment_photos: {
+    title: 'Photos in comments',
+    body: "Members can add one photo to a comment or a reply, with or without words, up to 20 a day; each also counts toward the shared 30 photo uploads a day (and none after 10 photo posts in a day). Photos are re-encoded with no location or camera details kept, follow the photo switch and audience, show only to people who can see the comment, and can be reported; a photo never earns points. Needs Conversations and Photos on. Keep this off until Production requires privacy notice 1.6 (the founder's policy requirement run is confirmed). Off: nobody can add a photo to a comment; photos already in comments still show.",
+  },
+  push_notifications: {
+    title: 'Phone notifications',
+    body: "Members who turn it on get notifications on their phone or computer: reactions, comments and mentions right away; likes and new followers in one summary a day; quiet from 10 pm to 8 am. Each member chooses which, and whether names and words show on the lock screen. They are offered once, after a post goes up, and always in Settings. Only members who accepted the privacy notice that covers them (1.7) are offered or sent anything, nobody's Clique is ever mentioned, and they never carry points. Needs the notifications worker deployed and scheduled (docs/PUSH-NOTIFICATIONS.md). Off: nothing is offered or sent; every choice is kept.",
   },
 }
 

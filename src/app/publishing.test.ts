@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AppApiError, type AppApi } from './api'
+import { AppApiError, messageFor, type AppApi } from './api'
 import {
   POST_FAILED,
   POST_LIVE,
@@ -378,6 +378,64 @@ describe('publishing: the state machine', () => {
     expect(server.calls).toEqual(['create:r1:'])
   })
 
+  it('v8.3: a chosen Thumbnail goes to the video\'s poster slot after the video is ready and before the post is created', async () => {
+    const f = fakeEnv()
+    const p = scriptedPipeline()
+    const server = fakeServer()
+    const covers: string[] = []
+    const deps = { ...server.deps, uploadCover: async (id: string, jpeg: Blob) => void (covers.push(`${id}:${jpeg.size}`), server.calls.push('cover')) }
+    const task = new VideoTask({} as AppApi, file, 'post', f.env, p.pipeline)
+    void task.start().catch(() => undefined)
+    const job = new PublishJob({ text: '', requestId: 'r1', video: task, cover: new Blob([new Uint8Array(7)], { type: 'image/jpeg' }) }, deps, f.env)
+    const run = job.start()
+    await flush()
+    expect(server.calls).toEqual([])
+    p.finish('v9')
+    await run
+    expect(covers).toEqual(['v9:7'])
+    expect(server.calls).toEqual(['cover', 'create:r1:v9'])
+    expect(job.snapshot.phase).toBe('live')
+  })
+  it('v8.3: a refused Thumbnail stops the publish with the reason; Try again sends it again, and the post once', async () => {
+    const f = fakeEnv()
+    const p = scriptedPipeline()
+    const server = fakeServer()
+    let refuse = true
+    let sends = 0
+    const deps = {
+      ...server.deps,
+      uploadCover: async () => {
+        sends++
+        if (refuse) throw new AppApiError('photo_not_usable')
+      },
+    }
+    const task = new VideoTask({} as AppApi, file, 'post', f.env, p.pipeline)
+    void task.start().catch(() => undefined)
+    p.finish('v10')
+    const job = new PublishJob({ text: 'hi', requestId: 'r2', video: task, cover: new Blob(['x']) }, deps, f.env)
+    await job.start()
+    expect(job.snapshot.phase).toBe('failed')
+    expect(publishingCopy(job.snapshot).detail).toBe(messageFor(new AppApiError('photo_not_usable')))
+    expect(server.calls).toEqual([])
+    refuse = false
+    await job.retry()
+    expect(sends).toBe(2)
+    expect(server.calls).toEqual(['create:r2:v10'])
+    expect(job.snapshot.phase).toBe('live')
+  })
+  it('v8.3: without a Thumbnail nothing extra is sent (the automatic poster stays)', async () => {
+    const f = fakeEnv()
+    const p = scriptedPipeline()
+    const server = fakeServer()
+    let sends = 0
+    const task = new VideoTask({} as AppApi, file, 'post', f.env, p.pipeline)
+    void task.start().catch(() => undefined)
+    p.finish('v11')
+    const job = new PublishJob({ text: '', requestId: 'r3', video: task }, { ...server.deps, uploadCover: async () => void sends++ }, f.env)
+    await job.start()
+    expect(sends).toBe(0)
+    expect(server.calls).toEqual(['create:r3:v11'])
+  })
   it('a video chosen in the composer keeps running when the publish takes it over, and Cancel stops it', async () => {
     const f = fakeEnv()
     const p = scriptedPipeline()

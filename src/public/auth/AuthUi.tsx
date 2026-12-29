@@ -4,6 +4,8 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { SplitpostLogo } from '../../logo/SplitpostLogo'
 import { useAuth } from '../../auth/AuthProvider'
+import { authV8On, useInAuthV8Frame } from './authV8'
+import { AuthV8Frame, AuthV8Welcome } from './AuthV8Frame'
 
 /**
  * The approved preview's Join screen (.auth): no card and no site header or
@@ -12,6 +14,29 @@ import { useAuth } from '../../auth/AuthProvider'
  * the lede (14px, muted), then the page's own content.
  */
 export function AuthCard({ title, intro, children, labelledBy = 'auth-title' }: { title: string; intro?: ReactNode; children: ReactNode; labelledBy?: string }) {
+  const inFrame = useInAuthV8Frame()
+  // v8.3 (authV8.ts): a rounded card on the mesh or navy, an Archivo capitals title; the logo is on the brand panel.
+  // Outside the account screens' layout (the setup screens in the members area) the card brings its own frame.
+  if (!inFrame && authV8On())
+    return (
+      <AuthV8Frame compact>
+        <AuthCard title={title} intro={intro} labelledBy={labelledBy}>
+          {children}
+        </AuthCard>
+      </AuthV8Frame>
+    )
+  if (inFrame)
+    return (
+      <section aria-labelledby={labelledBy} data-testid="auth-screen" data-look="v8" className="av8-sheet">
+        <div>
+          <h1 id={labelledBy} className="av8-title">
+            {title}
+          </h1>
+          {intro && <div className="av8-intro">{intro}</div>}
+        </div>
+        <div>{children}</div>
+      </section>
+    )
   return (
     <section aria-labelledby={labelledBy} data-testid="auth-screen" className="mx-auto grid w-full max-w-[440px] content-start gap-[18px] px-[22px] py-6">
       <div className="flex items-center gap-2">
@@ -208,6 +233,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       </div>
     )
   if (status === 'signed-out') {
+    // v8.3 (founder-approved Dec 26): the members area's front door shows Welcome (Create account, Sign in) while the
+    // v8 look shows; any deeper link still goes to Sign in and comes back. Classic: Sign in, as before.
+    if (/^\/app\/?$/.test(location.pathname) && !location.search && authV8On()) return <AuthV8Welcome />
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/sign-in?next=${next}`} replace />
   }

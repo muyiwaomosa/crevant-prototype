@@ -12,6 +12,7 @@ import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import './index.css'
 import { resolveEntry } from './entry'
+import { listenForInstall } from './install'
 import { scrubStoredSignUpName } from './auth/storedSignUp'
 import { setRobotsMeta } from './public/robots'
 
@@ -30,6 +31,8 @@ export function boot(Public: ComponentType, { demoFallback = true }: { demoFallb
   // IR-1: a name kept with a pending sign-up by an earlier version is removed before anything renders.
   scrubStoredSignUpName()
   const entry = resolveEntry(window.location, { demoFallback })
+  // The browser's offer to add Splitpost to the home screen comes early: kept for Settings (install.ts).
+  if (entry.kind === 'member' || entry.kind === 'public') listenForInstall()
   // The demo and the member app address are never indexed. (Public pages set
   // their own robots tag as the visitor moves around.)
   if (entry.kind !== 'public') setRobotsMeta('noindex')

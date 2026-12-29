@@ -9,7 +9,7 @@
  *
  * Two skins, following the app's own theme setting (theme.ts: Settings, Appearance, System, Light or Dark; dark sets
  * data-theme="dark" on the root):
- *   LIGHT (default), "light but loud": white ground, navy ink #101A36, secondary #4A5270, cobalt #2447A6, coral
+ *   LIGHT (default), "light but loud": a softly tinted porcelain ground (v8.1; white before), navy ink #101A36, secondary #4A5270, cobalt #2447A6, coral
  *     #FF6B4A (navy text only), saffron #FFC233, seafoam #A8D9CF, violet #6D5BD0. Post blocks rotate a fixed palette.
  *   DARK, "full colour": ground #123566, surface #1C4680, secondary #C3D2EC, links #FFD166. Each post, Clique tile and
  *     card takes a saturated field sampled from its own picture (v8Colour.ts).
@@ -62,11 +62,11 @@
   --v8-dark-field-6: #2373d9;
 
   /* Radii. */
-  --v8-r-xs: 10px;
-  --v8-r-s: 14px;
-  --v8-r-m: 20px;
-  --v8-r-l: 28px;
-  --v8-r-xl: 34px;
+  --v8-r-xs: 0px;
+  --v8-r-s: 0px;
+  --v8-r-m: 0px;
+  --v8-r-l: 0px;
+  --v8-r-xl: 0px;
   --v8-r-pill: 999px;
   /* Spacing (4px steps). */
   --v8-s1: 4px;
@@ -101,10 +101,11 @@
  * 2. Tokens, light skin ("light but loud").
  */
 :root[data-design-v3] {
+  /* The calmer look (founder approved, Dec 28, 2026): a plain white ground, so the pictures and people are the colour. */
   --v8-bg: #ffffff;
   --v8-ink: #101a36;
   --v8-ink2: #4a5270;
-  --v8-ink3: #5c6480;
+  --v8-ink3: #485070;
   --v8-btn: #f3f4f8;
   --v8-btn-hover: #e9ebf2;
   --v8-btn-on: #e3e7f4;
@@ -113,16 +114,16 @@
   --v8-sunken: #eceef3;
   --v8-line: #e3e5ec;
   --v8-link: #2447a6;
-  --v8-kick: #b1361c;
+  --v8-kick: #982d16;
   --v8-dot: #ff6b4a;
   --v8-dot-text: #101a36;
   --v8-dotring: #ffffff;
   --v8-cnt: #101a36;
   --v8-cntt: #ffffff;
   --v8-focus: #2447a6;
-  --v8-topbg: rgb(255 255 255 / 0.86);
-  --v8-tbbg: rgb(255 255 255 / 0.84);
-  --v8-tbsh: 0 16px 36px -14px rgb(16 26 54 / 0.35), inset 0 0 0 1px rgb(16 26 54 / 0.07);
+  --v8-topbg: rgb(255 255 255 / 0.94);
+  --v8-tbbg: #ffffff;
+  --v8-tbsh: 0 -1px 0 #e3e5ec;
   --v8-tbi: #4a5270;
   --v8-tba: #2447a6;
   --v8-tcring: #ffffff;
@@ -205,8 +206,8 @@
   --v8-cntt: #ffffff;
   --v8-focus: #ffd166;
   --v8-topbg: rgb(18 53 102 / 0.84);
-  --v8-tbbg: rgb(8 16 36 / 0.82);
-  --v8-tbsh: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --v8-tbbg: #0d2850;
+  --v8-tbsh: 0 -1px 0 rgb(255 255 255 / 0.1);
   --v8-tbi: #b3bdd6;
   --v8-tba: #ffffff;
   --v8-tcring: #0b1530;
@@ -321,10 +322,21 @@
   background: var(--v8-bg);
   color: var(--v8-ink);
 }
-/* Room under the content for the taller floating bar (phones only; the rail takes over from 700px). */
+:root[data-design-v3]:not([data-theme='dark']) [data-testid='member-shell'] {
+  background: transparent;
+}
+/* v8.2: the body lets the mesh through too (the root carries the ground). A painted body sits above a negative layer of
+   the root, which hid the wash in v8.1. */
+:root[data-design-v3]:not([data-theme='dark']) {
+  background: var(--v8-bg);
+}
+:root[data-design-v3]:not([data-theme='dark']) body {
+  background: transparent;
+}
+/* Room under the content for the bottom bar (phones only; the rail takes over from 700px). */
 @media (max-width: 699.98px) {
   :root[data-design-v3] [data-testid='member-shell'] main#main {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 124px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 92px);
   }
 }
 
@@ -353,7 +365,7 @@
 }
 :root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
   font: 800 20px/1 var(--v8-font-display);
-  font-stretch: 100%;
+  font-stretch: 116%;
   letter-spacing: -0.02em;
   color: var(--v8-ink);
 }
@@ -443,12 +455,42 @@
   outline: 2px solid var(--v8-focus);
   outline-offset: 0;
 }
-/* The bell's count: coral with navy figures (light), saffron with navy figures (dark), ringed in the ground. */
+/* A phone: the wordmark and the chip give way so all three icons fit. */
+@media (max-width: 429.98px) {
+  :root[data-design-v3] .sp3-header > div {
+    padding: 0 4px 0 12px;
+  }
+  :root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
+    font-size: 17px;
+  }
+  :root[data-design-v3] .sp3-header .sp3-cp {
+    padding: 0 9px;
+    margin-right: 0;
+  }
+  :root[data-design-v3] .sp3-header [data-testid='header-actions'] > a {
+    width: 40px;
+  }
+  :root[data-design-v3] .sp3-header [data-testid='header-actions'] > a::before {
+    inset: 4px 2px;
+  }
+}
+@media (max-width: 374.98px) {
+  :root[data-design-v3] .sp3-header .sp3-cp small {
+    display: none;
+  }
+}
+/* Something new: a coral dot (the count is in the bell's name, and on the Activity page). */
 :root[data-design-v3] .sp3-header [data-testid='activity-badge'] {
-  top: -7px;
-  right: -9px;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  min-width: 0;
+  height: 12px;
+  padding: 0;
+  overflow: hidden;
   background: var(--v8-dot);
-  color: var(--v8-dot-text);
+  color: transparent;
+  font-size: 0;
   border-color: var(--v8-dotring);
 }
 /* Below 375px the badge stands alone (designV3.css); below 360px the chip shows the number only. */
@@ -463,19 +505,19 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 6. The floating glass tab bar: Home, Discover, + Create (the cobalt and seafoam split, only here), My Split, Profile.
+ * 6. The bottom bar, edge to edge: Home, Discover, + Create (the cobalt and seafoam split, only here), My Split, Profile.
  */
 :root[data-design-v3] .sp3-tabbar {
-  left: 14px;
-  right: 14px;
-  bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
-  height: 70px;
-  border-radius: 35px;
-  padding: 0 6px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(68px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  padding: 0 6px env(safe-area-inset-bottom);
   justify-content: space-around;
   background: var(--v8-tbbg);
-  -webkit-backdrop-filter: var(--v8-glass-blur-bar);
-  backdrop-filter: var(--v8-glass-blur-bar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--v8-tbsh);
   transition:
     transform var(--v8-dur-l) var(--v8-spring),
@@ -512,14 +554,14 @@
   outline-offset: 1px;
 }
 :root[data-design-v3] .sp3-tabbar .sp3-create {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   margin: 0 2px;
 }
 :root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) svg.sp3-split {
-  width: 56px;
-  height: 56px;
-  box-shadow: var(--v8-create-shadow);
+  width: 50px;
+  height: 50px;
+  box-shadow: none;
   transition: transform var(--v8-dur-s) var(--v8-spring);
 }
 :root[data-design-v3] .sp3-tabbar .sp3-create:active .sp3-split {
@@ -796,7 +838,7 @@
 :root[data-design-v3] .v8-block {
   position: relative;
   overflow: hidden;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
   background-color: var(--v8-f);
   color: var(--v8-t);
   box-shadow: var(--v8-pcsh);
@@ -848,7 +890,7 @@
 }
 :root[data-design-v3] .v8-block[data-layout='light'] .v8-block-media {
   height: 214px;
-  border-radius: 24px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8-block[data-layout='light'] .v8-block-actions {
   margin-top: 12px;
@@ -1003,7 +1045,7 @@
   margin: 0 auto;
   max-width: 600px;
   padding: 10px 0 calc(28px + env(safe-area-inset-bottom));
-  border-radius: var(--v8-r-xl) var(--v8-r-xl) 0 0;
+  border-radius: 0;
   background: var(--v8-sheet);
   color: var(--v8-ink);
   box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.4);
@@ -1080,35 +1122,42 @@
 
 /* The segmented control (Top reactions, Champions, Insights, Activity, Search; the profile tabs too): a pill track
    with a white "on" segment. Each segment is a 44px target. */
+/* Tabs (the calmer look): plain words over a hairline, the open one underlined in cobalt. */
 :root[data-design-v3] .v8-seg {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 25px;
-  background: var(--v8-seg);
+  gap: 4px;
+  box-shadow: inset 0 -1px 0 var(--v8-line);
 }
 :root[data-design-v3] .v8-seg > button,
 :root[data-design-v3] .v8-seg > a {
+  position: relative;
   flex: 1;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 8px;
   background: none;
-  font: 700 14px/1 var(--v8-font-body);
+  font: 600 15px/1 var(--v8-font-body);
   color: var(--v8-ink2);
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--v8-dur-s) var(--v8-ease),
-    color var(--v8-dur-s) var(--v8-ease);
+  transition: color var(--v8-dur-s) var(--v8-ease);
 }
 :root[data-design-v3] .v8-seg > [aria-selected='true'],
 :root[data-design-v3] .v8-seg > [aria-pressed='true'],
 :root[data-design-v3] .v8-seg > [aria-current='page'] {
-  background: var(--v8-segon);
-  color: var(--v8-segont);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.3);
+  color: var(--v8-ink);
+  font-weight: 700;
+}
+:root[data-design-v3] .v8-seg > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--v8-link);
 }
 :root[data-design-v3] .v8-seg > button:focus-visible,
 :root[data-design-v3] .v8-seg > a:focus-visible {
@@ -1161,24 +1210,6 @@
   color: var(--v8-ink2);
 }
 
-/* The video badge on a picture: play icon and duration on dark glass. */
-:root[data-design-v3] .v8-vid {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--v8-on-media-strong);
-  color: #ffffff;
-  font: 700 12px/1 var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-}
-:root[data-design-v3] .v8-vid svg {
-  width: 11px;
-  height: 11px;
-}
-
 /* ---------------------------------------------------------------------------
  * F30 skeleton and loading states (shared by every v8 screen; added by the Home bucket). A `.v8-skel` is a quiet
  * placeholder shape on the ground: a soft pulse (off with reduced motion, by the rule above). Size and shape it where it is used.
@@ -1186,7 +1217,7 @@
 :root[data-design-v3] .v8-skel {
   display: block;
   background: color-mix(in srgb, var(--v8-ink) 8%, transparent);
-  border-radius: 14px;
+  border-radius: 0;
   animation: v8-skel-pulse var(--v8-dur-xl) ease-in-out infinite alternate;
 }
 :root[data-design-v3][data-theme='dark'] .v8-skel {
@@ -1202,4 +1233,22 @@
   to {
     opacity: 0.55;
   }
+}
+
+/* Straight edges, like the posts: every box, picture, list, sheet and text field has square corners. Round on purpose:
+   people's pictures, buttons and small labels (rounded-full, the v8 pills). The utilities' tokens, then the arbitrary
+   sizes. The attribute goes on leaving the members' area, so the account screens keep their own shapes. */
+:root[data-design-v3] {
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-input: 0px;
+  --radius-picture: 0px;
+}
+:root[data-design-v3] :is([class*='rounded-[1'], [class*='rounded-[2'], [class*='rounded-t-[2']):not(.rounded-full, [data-avatar]) {
+  border-radius: 0;
+}
+:root[data-design-v3] :is(input[type='text'], input[type='search'], input[type='email'], input[type='url'], textarea, select),
+:root[data-design-v3] input:not([type]) {
+  border-radius: 0;
 }

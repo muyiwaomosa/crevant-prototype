@@ -24,6 +24,7 @@ import {
 import { Sheet } from '../components/ui'
 import { ProgressRing } from './splitJourney'
 import { fmt } from './connection'
+import { colourStyle } from './v8/person'
 import type { DayEntry, EarnCard, EarnCardKey, JourneyGoal } from './splitJourneyModel'
 // v8 redesign (design_v3): My Split and Community Champions in the v8 colours. Every selector in it starts with
 // :root[data-design-v3], so with the switch off nothing there matches.
@@ -39,6 +40,10 @@ import './v8/split.css'
  * "How you earn" as a few compact rows (each row's full card in a sheet), one quiet line of the existing disclaimer, then
  * every other section folded into one "More" group, one row each, opening in place with its exact content. Nothing is
  * reworded and every gate is the page's own; with design_v3 off none of this renders.
+ *
+ * Dec 28, 2026 (founder, after trying the calmer look live): the one-figure card and the folded "History and rules" lost
+ * the clarity needed to understand the page, so this structure stays, in the calmer look: one cobalt card, soft tinted
+ * rows, icons in the same tints (v8/person.ts).
  */
 
 const DAY = 24 * 60 * 60 * 1000
@@ -104,9 +109,6 @@ export function SplitRingV3({
   const pill = weekPill(week)
   return (
     <section aria-labelledby="sp3-split-title" className="sp3-split-hero" data-testid="v3-split-hero">
-      {/* v8: two soft colour blobs behind the card's content (decorative). */}
-      <span aria-hidden="true" className="v8s-blob v8s-blob-a" />
-      <span aria-hidden="true" className="v8s-blob v8s-blob-b" />
       <div className="sp3-split-pills">
         <span className="sp3-split-chip" data-testid="v3-split-simulated">
           Simulated
@@ -119,7 +121,7 @@ export function SplitRingV3({
         )}
       </div>
       <div className="sp3-split-ring" data-testid="v3-split-ring" data-pct={pct}>
-        <ProgressRing pct={pct} size={216} stroke={20} testId="v3-split-ring-svg" />
+        <ProgressRing pct={pct} size={208} stroke={16} testId="v3-split-ring-svg" />
         <span className="sp3-split-centre">
           <span className="sp3-split-figure" data-testid="v3-split-balance" aria-hidden="true">
             {balance === null ? '–' : fmt(balance)}
@@ -166,6 +168,9 @@ export function SplitWeekV3({ entries }: { entries: readonly DayEntry[] | null |
   )
 }
 
+/** Each way to earn has its own soft colour, its icon in the same one (person.ts places). */
+const EARN_COLOUR: Record<EarnCardKey, number> = { connect: 1, engage: 3, stay: 2, create: 4, invite: 0 }
+
 const EARN_ICON: Record<EarnCardKey, typeof UserPlus> = { connect: UserPlus, engage: MessageCircleHeart, stay: Handshake, create: PenLine, invite: Megaphone }
 
 /**
@@ -197,7 +202,7 @@ export function HowYouEarnV3({ cards, paused, onRules, disclaimer }: { cards: Ea
               const Icon = EARN_ICON[c.key]
               return (
                 <li key={c.key}>
-                  <button type="button" className="sp3-earn-row" onClick={() => setOpen(c.key)} data-testid="v3-split-earn-row" data-card={c.key} aria-haspopup="dialog">
+                  <button type="button" className="sp3-earn-row" style={colourStyle(EARN_COLOUR[c.key])} onClick={() => setOpen(c.key)} data-testid="v3-split-earn-row" data-card={c.key} aria-haspopup="dialog">
                     <span className="sp3-earn-tile" aria-hidden="true">
                       <Icon className="size-[22px]" />
                     </span>
@@ -219,7 +224,7 @@ export function HowYouEarnV3({ cards, paused, onRules, disclaimer }: { cards: Ea
       {disclaimer}
       <Sheet open={card !== null} onClose={() => setOpen(null)} title={card?.title ?? ''} testId="v3-split-earn-sheet">
         {card && (
-          <div className="sp3-earn-sheet" data-testid="split-earn-card" data-card={card.key}>
+          <div className="sp3-earn-sheet" style={colourStyle(EARN_COLOUR[card.key])} data-testid="split-earn-card" data-card={card.key}>
             {card.value && (
               <p className="sp3-earn-sheet-value" data-testid="split-earn-value">
                 {card.value}
@@ -239,10 +244,8 @@ export function HowYouEarnV3({ cards, paused, onRules, disclaimer }: { cards: Ea
   )
 }
 
-/**
- * v8: each More row's icon tile, by the row's key (the prototype's coloured tiles). The colour is set in v8/split.css
- * from data-key, so both skins read it from one place.
- */
+/** Each More row's icon and its soft colour, by the row's key. */
+const MORE_COLOUR: Record<string, number> = { connection: 2, today: 3, week: 5, connections: 1, levels: 4, alongside: 0, sources: 3, creators: 1, achievements: 2, activity: 4, referrals: 5, 'how-points-work': 3 }
 const MORE_ICON: Record<string, LucideIcon> = {
   connection: Star,
   today: BarChart3,
@@ -296,7 +299,7 @@ function MoreRow({ item, open, onToggle }: { item: MoreItem; open: boolean; onTo
   return (
     <li className="sp3-more-item" hidden={empty} data-testid="v3-split-more-item" data-key={item.key} data-open={open ? 'true' : undefined}>
       <button type="button" className="sp3-more-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle} data-testid="v3-split-more-row" data-key={item.key}>
-        <span className="v8s-tile" aria-hidden="true">
+        <span className="v8s-tile" style={colourStyle(MORE_COLOUR[item.key] ?? 0)} aria-hidden="true">
           <Icon className="size-[19px]" />
         </span>
         <span className="sp3-more-text">

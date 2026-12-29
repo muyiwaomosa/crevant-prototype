@@ -206,11 +206,16 @@ export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
   )
 }
 
-/** Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has. */
-export function PostReactionLines({ post }: { post: Post }) {
+/**
+ * Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has.
+ * v8.3 (founder, Dec 26: "why are 2 reaction videos showing?"): `embed={false}` on the v8 reaction page, whose stage
+ * already shows both people and both videos (and the shared comment), leaves out the take's embed and keeps only the
+ * reactions count.
+ */
+export function PostReactionLines({ post, embed = true }: { post: Post; embed?: boolean }) {
   const info = usePostReaction(post.id)
   // SP-PRODUCT-004 3.3: a take with pieces plays as one video, with the original inside it.
-  const pieces = useTakePieces(post.id, Boolean(info?.reaction))
+  const pieces = useTakePieces(post.id, embed && Boolean(info?.reaction))
   // SP-PRODUCT-004B (take_v2): a reaction recorded on the new screen plays with the original in sync in its corner.
   const takeV2 = useFeaturesState()?.takeV2 === true
   const recorded = takeV2 && pieces !== null && isRecordedReaction(pieces)
@@ -226,7 +231,7 @@ export function PostReactionLines({ post }: { post: Post }) {
   const playerOriginal = r && perm && perm.kind !== 'kept' ? null : (r?.original ?? null)
   return (
     <>
-      {r && (
+      {r && embed && (
         <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state} data-permanence={perm?.kind}>
           {identity && <ReactionIdentityLine post={post} reaction={r} />}
           {/* SP-PRODUCT-003 Package D: a shared comment, quoted above the post it was written on. */}

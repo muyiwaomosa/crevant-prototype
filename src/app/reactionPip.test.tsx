@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import {
   PIP_CONTROLS_RESERVE,
-  PIP_IMMERSIVE_HEIGHT,
+  PIP_IMMERSIVE_SIZE,
   PIP_INSET,
   PLAY_ABOVE_BAR,
   REACTION_MEDIA_FRAME,
@@ -92,6 +92,9 @@ describe('the floating window geometry (pure)', () => {
 })
 
 describe('the floating window in the player (reaction_identity on)', () => {
+  // Splitpost v8.3: the floating window is the picture-in-picture layout (stacked is the default; tested below).
+  beforeEach(() => window.localStorage.setItem('splitpost.reaction_layout', 'pip'))
+  afterEach(() => window.localStorage.clear())
   const timeline = reactionTimeline(
     [
       { placement: 'alongside', atMs: 12_000, durationMs: 5000 },
@@ -235,11 +238,13 @@ describe('the floating window in the player (reaction_identity on)', () => {
 
   it('the window is never taller than the frame less its inset and the controls bar, so it stays inside a short video', () => {
     const { hit } = renderPlayer()
-    expect(PIP_IMMERSIVE_HEIGHT).toBe('h-[min(64%,calc(100%-4.75rem))]')
+    // Splitpost v8.3 (founder, Dec 26): small, 30% of the frame's width (it was 64% of its height and covered half a
+    // landscape original), and still never taller than the frame less its inset and the controls bar.
+    expect(PIP_IMMERSIVE_SIZE).toBe('w-[30%] max-h-[calc(100%-4.75rem)]')
     // 4.75rem = PIP_INSET (12px) + PIP_CONTROLS_RESERVE (64px).
     expect((PIP_INSET + PIP_CONTROLS_RESERVE) / 16).toBe(4.75)
-    expect(hit.className.split(/\s+/)).toContain(PIP_IMMERSIVE_HEIGHT)
-    expect(hit.className).not.toMatch(/(^|\s)h-\[64%\]/)
+    expect(hit.className.split(/\s+/)).toEqual(expect.arrayContaining(PIP_IMMERSIVE_SIZE.split(' ')))
+    expect(hit.className).not.toMatch(/(^|\s)h-\[64%\]|h-\[min\(64%/)
   })
 
   it('Play is centred in the picture above the controls bar, so a short 16:9 frame never puts it into the bar', () => {
@@ -252,6 +257,8 @@ describe('the floating window in the player (reaction_identity on)', () => {
 })
 
 describe('the reaction media frame follows the viewport height (reaction_identity on)', () => {
+  beforeEach(() => window.localStorage.setItem('splitpost.reaction_layout', 'pip'))
+  afterEach(() => window.localStorage.clear())
   it('the frame carries the responsive rule and keeps its shape (its width follows from the height it is given)', () => {
     expect(REACTION_MEDIA_FRAME.split(' ')).toEqual(['reaction-media-frame', 'mx-auto'])
     const s = reactionMediaStyle(16 / 9)
@@ -311,6 +318,8 @@ describe('the reaction media frame follows the viewport height (reaction_identit
 // Founder request (Dec 24): the Floating card's reaction window is filled, shows a picture before Play, and the
 // original's sound can be lowered or muted while the reaction plays.
 describe('the floating window fills its frame and shows a picture before Play', () => {
+  beforeEach(() => window.localStorage.setItem('splitpost.reaction_layout', 'pip'))
+  afterEach(() => window.localStorage.clear())
   const timeline = reactionTimeline([{ placement: 'after', atMs: null, durationMs: 3000 }], 10_000)
   const renderIt = (props: Partial<Parameters<typeof ReactionPlayer>[0]> = {}) =>
     render(
@@ -434,5 +443,110 @@ describe("the original's sound under a recorded reaction", () => {
     cleanup()
     render(<ReactionPlayer clips={['https://x.test/a.mp4']} timeline={timeline} original={{ kind: 'still', node: <span />, aspect: 1 }} creditName="G" reactorName="R" label="r" identity />)
     expect(screen.queryByTestId('reaction-original-sound')).toBeNull()
+  })
+})
+
+describe('Splitpost v8.3: stacked (the default) and picture in picture, never overlapping when stacked', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => window.localStorage.clear())
+  const timeline = reactionTimeline([{ placement: 'alongside', atMs: 2000, durationMs: 5000 }], 20_000)
+  const label = "Olu Ade's reaction to Eden Moss's video"
+  const renderAt = (aspect: number) =>
+    render(
+      <ReactionPlayer
+        clips={['https://x.test/a.mp4']}
+        timeline={timeline}
+        original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: null, durationMs: 20_000, aspect }}
+        creditName="Eden Moss"
+        reactorName="Olu Ade"
+        label={label}
+        identity
+        leadWithReaction
+      />,
+    )
+  const parts = () => {
+    const player = screen.getByRole('region', { name: label })
+    return {
+      player,
+      frame: within(player).getByTestId('reaction-frame'),
+      original: within(player).getByTestId('reaction-original'),
+      own: within(player).getByTestId('reaction-own'),
+      controls: within(player).getByTestId('reaction-controls'),
+    }
+  }
+  const cls = (el: HTMLElement) => el.className.split(/\s+/)
+
+  it.each([
+    ['landscape 16:9', 16 / 9, 'above'],
+    ['portrait 3:4', 3 / 4, 'beside'],
+    ['square', 1, 'beside'],
+  ] as const)('%s: each picture in its own frame (grid cells, nothing absolute over the other), no window, controls under both', (_n, aspect, stack) => {
+    renderAt(aspect)
+    const { player, frame, original, own, controls } = parts()
+    expect(player.dataset.layout).toBe('stacked')
+    expect(frame.dataset.stack).toBe(stack)
+    expect(cls(frame)).toContain('grid')
+    expect(cls(frame)).toContain(stack === 'above' ? 'grid-cols-1' : 'grid-cols-2')
+    // Neither cell is positioned over the other (both relative grid children), and there is no floating window.
+    for (const el of [original, own]) {
+      expect(cls(el)).toContain('relative')
+      expect(cls(el)).not.toContain('absolute')
+      expect(el.dataset.position).toBe('main')
+    }
+    expect(within(player).queryByTestId('reaction-pip-hit')).toBeNull()
+    // The original at its own shape, whole; beside it the reaction takes the same height, under a landscape one 4:3.
+    expect(original.style.aspectRatio).toBe(String(aspect))
+    expect(own.style.aspectRatio).toBe(String(stack === 'above' ? 4 / 3 : aspect))
+    expect((within(player).getByTestId('reaction-original-video') as HTMLVideoElement).dataset.fit).toBe('contain')
+    // The controls never cover either video: outside the frame, on their own bar.
+    expect(frame.contains(controls)).toBe(false)
+    expect(cls(controls)).not.toContain('absolute')
+    // Stacked starts with the original first, even where the reaction leads in picture in picture.
+    expect(player.dataset.primary).toBe('original')
+    expect(within(player).getByTestId('reaction-own-credit').textContent).toBe('Reaction · Olu')
+    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Original · Eden')
+  })
+
+  it('the toggle switches to picture in picture and is remembered on this device; back to stacked clears it', () => {
+    renderAt(16 / 9)
+    const pip = screen.getByRole('button', { name: 'Picture in picture' })
+    expect(pip.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('reaction-layout-stacked').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(pip)
+    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBe('pip')
+    expect(parts().player.dataset.layout).toBe('pip')
+    expect(within(parts().player).getByTestId('reaction-pip-hit').className.split(/\s+/)).toEqual(expect.arrayContaining(PIP_IMMERSIVE_SIZE.split(' ')))
+    cleanup()
+    // A new player (another reaction, a reload) opens in the remembered layout.
+    renderAt(3 / 4)
+    expect(parts().player.dataset.layout).toBe('pip')
+    fireEvent.click(screen.getByTestId('reaction-layout-stacked'))
+    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBeNull()
+    expect(parts().player.dataset.layout).toBe('stacked')
+  })
+
+  it('swap works in both layouts: stacked puts the reaction first; picture in picture makes it the large picture', () => {
+    renderAt(16 / 9)
+    const bar = screen.getByRole('button', { name: "Swap Eden Moss's video and Olu Ade's reaction" })
+    expect(bar.className.split(/\s+/)).toContain('min-h-11')
+    fireEvent.click(bar)
+    expect(parts().player.dataset.primary).toBe('reaction')
+    expect(cls(parts().original)).toContain('order-last')
+    expect(screen.getByTestId('reaction-announce').textContent).toBe("Olu Ade's reaction first")
+    fireEvent.click(bar)
+    expect(parts().player.dataset.primary).toBe('original')
+    fireEvent.click(screen.getByTestId('reaction-layout-pip'))
+    fireEvent.click(screen.getByRole('button', { name: "Show Olu Ade's reaction larger" }))
+    expect(parts().player.dataset.primary).toBe('reaction')
+    expect(parts().own.dataset.position).toBe('main')
+    fireEvent.click(screen.getByRole('button', { name: "Swap Eden Moss's video and Olu Ade's reaction" }))
+    expect(parts().player.dataset.primary).toBe('original')
+  })
+
+  it('with reaction_identity off the player is as before: no layout row, the window as it was', () => {
+    render(<ReactionPlayer clips={['https://x.test/a.mp4']} timeline={timeline} original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: null, durationMs: 20_000 }} creditName="Eden Moss" reactorName="Olu Ade" label={label} />)
+    expect(screen.queryByTestId('reaction-layout-bar')).toBeNull()
+    expect(screen.getByTestId('reaction-pip-hit')).toBeTruthy()
+    expect(screen.getByTestId('reaction-player').dataset.layout).toBeUndefined()
   })
 })

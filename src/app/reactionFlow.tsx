@@ -7,31 +7,31 @@ import { buttonClass } from '../components/ui'
 import { AppApiError, messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
 import { useAppApi } from './AppApiContext'
 import { ConfirmSheet } from './confirm'
-import { OriginalCard, TakeOriginalHero } from './reactions'
+import { OriginalCard } from './reactions'
 import { ReactionModes, firstName, originalNoun, type ReactionHow } from './reactionChooser'
-import { ReactionPlayer, type Corner, type PlayerOriginal004B } from './reactionPlayer'
-import { UPLOAD_ALIGNMENT, WRITE_SHOW_AT } from './reactionQuestions'
+import { ReactionPlayer, immersiveAspect, type Corner, type PlayerOriginal004B } from './reactionPlayer'
+import { UPLOAD_ALIGNMENT } from './reactionQuestions'
 import { RecordReaction, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
 import { clock, encodePieces, pieceInputs, reactionTimeline, spokenTime } from './reactionTimeline'
-import { MAX_TEXT } from './takeSequence'
 import { REACTION_MAX_SECONDS, prepareAndUpload } from './videoPrep'
 import { useVideoLinks } from './video'
 import { useKeyboardInset } from './media'
-import { useDesignV2On } from './designV2'
 import { useMentionField } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn, useReactionPointsNoteShown } from './reactionIcon'
+import { ReactionCoverRow, useReactionCover } from './reactionCover'
 import { PERMANENCE_COPY, PermanenceOfferNotice, usePermanenceOffered } from './reactionPermanence'
 
 /**
- * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview), Upload (the
- * picker, then one alignment control) and Write (a text box, optionally shown at a moment of the original). All end
- * in the same Share reaction and the same confirmation.
+ * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview) and Upload (the
+ * picker, which takes videos only, then one alignment control). Both end in the same Share reaction and the same
+ * confirmation. Founder decision (Dec 27, "limit reactions to video"): there is no Write screen any more; every new
+ * reaction carries at least one video clip of the reactor's own, with an optional caption.
  *
  * Publishing uses the existing calls only: with take_sequencing on, a recorded or uploaded video is stored as a
  * sequenced take (app_create_sequenced_reaction: each clip through the ordinary video pipeline and its checks, the
  * pieces placed against the original, once per request id); without it, one recording or upload is an ordinary video
- * reaction (app_create_reaction), and a written one is always an ordinary reaction unless it is shown at a moment.
+ * reaction (app_create_reaction).
  */
 
 export type FlowOptions = {
@@ -39,13 +39,15 @@ export type FlowOptions = {
   joining: boolean
   policy?: RecorderPolicy
   uploadAlignment?: boolean
-  writeShowAt?: boolean
   /**
    * SP-PRODUCT-005C (reaction_permanence): the server said a reaction published now on this original may keep it
    * (PostReactionInfo.permanenceOffered). Only with the switch on does the publish step offer the choice.
    */
   permanenceOffered?: boolean
 }
+
+/** Said when a photo (or any other file) is chosen for a reaction: a reaction is a video (founder decision, Dec 27). */
+export const REACTION_VIDEO_ONLY = messageFor(new AppApiError('reaction_video_only'))
 
 type Phase = { kind: 'idle' } | { kind: 'uploading'; n: number; of: number; percent: number } | { kind: 'posting' } | { kind: 'failed'; message: string; retry?: boolean }
 
@@ -244,17 +246,15 @@ function ShareButtons({
   )
 }
 /**
- * Write: how far a field keeps clear of the bottom when it is scrolled to (focus, or "Show at" turned on): Share
- * reaction's bar (about 70 px) over the app's floating bar (92 px from the bottom, as Create's toolbar) on phones.
+ * The original as the reaction player shows it (its links are read here), with its own shape, as the reaction's page
+ * gives it (RecordedReaction): the preview is what others will see, so a landscape original is framed as landscape
+ * there too, never as a portrait.
  */
-const CLEAR_OF_SHARE = 'scroll-mb-[calc(env(safe-area-inset-bottom)+172px)] desk:scroll-mb-20'
-
-/** The original as the reaction player shows it (its links are read here). */
 function usePlayerOriginal(original: ReactionOriginal): PlayerOriginal004B {
   const isVideo = original.media?.kind === 'video'
   const links = useVideoLinks(isVideo ? original.id : null)
   return isVideo && original.media?.kind === 'video'
-    ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs }
+    ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs, aspect: immersiveAspect(original.media.width, original.media.height) }
     : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p> }
 }
 
@@ -275,16 +275,15 @@ export function ReactionFlow({
   onCancel: () => void
   onSwitch: (how: ReactionHow) => void
   canUpload: boolean
-  /** Which ways are open (Record, Upload, Write); without it, Record and Write are, and Upload as canUpload says. */
+  /** Which ways are open (Record, Upload); without it, Record is, and Upload as canUpload says. */
   ways?: Record<ReactionHow, boolean>
 }) {
-  const ways = given ?? { record: true, upload: canUpload, write: true }
-  // Record, Upload and Write, the current one marked: at the bottom over the camera, under the heading elsewhere.
+  const ways = given ?? { record: true, upload: canUpload }
+  // Record and Upload, the current one marked: at the bottom over the camera, under the heading elsewhere.
   const modes = (tone: 'media' | 'page') => <ReactionModes current={how} ways={ways} onSwitch={onSwitch} tone={tone} />
   if (how === 'record')
     return <RecordFlow original={original} options={options} onShared={onShared} onCancel={onCancel} onSwitch={onSwitch} canUpload={canUpload} modes={modes('media')} />
-  if (how === 'upload') return <UploadReaction original={original} options={options} onShared={onShared} onCancel={onCancel} modes={modes('page')} />
-  return <WriteReaction original={original} options={options} onShared={onShared} onCancel={onCancel} modes={modes('page')} />
+  return <UploadReaction original={original} options={options} onShared={onShared} onCancel={onCancel} modes={modes('page')} />
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -351,7 +350,6 @@ function RecordFlow({
       }}
       onClose={onCancel}
       onUpload={canUpload ? () => onSwitch('upload') : undefined}
-      onWrite={() => onSwitch('write')}
       modes={modes}
     />
   )
@@ -391,6 +389,7 @@ function RecordPreview({
   const keyboard = useKeyboardInset()
   const [caption, setCaption] = useState('')
   const [confirm, setConfirm] = useState<'retake' | 'discard' | null>(null)
+  const cover = useReactionCover()
   const originalMs = original.media?.kind === 'video' ? original.media.durationMs : null
   const encoded = useMemo(() => encodePieces(clips, originalMs), [clips, originalMs])
   const timeline = useMemo(
@@ -409,6 +408,7 @@ function RecordPreview({
     void pub.run(async () => {
       if (keep !== undefined) await pub.choose(keep)
       const ids = await pub.upload(clips.map((c) => c.file))
+      await cover.send(ids[0])
       if (!joining) return pub.single(caption.trim(), ids[0])
       const pieces = pieceInputs(clips, originalMs, ids)
       if (!pieces) throw new Error('pieces')
@@ -463,6 +463,7 @@ function RecordPreview({
         </>
       )}
       <div className="grid shrink-0 gap-2.5">
+      <ReactionCoverRow clip={clips[0].file} cover={cover} disabled={pub.busy} />
       <Caption value={caption} onChange={setCaption} required={required} rows={1} />
       {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
       <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
@@ -537,7 +538,7 @@ export function UploadReaction({
   onCancel: () => void
   /** How a chosen video's length is read (tests pass their own). */
   measure?: (url: string) => Promise<number>
-  /** Record, Upload and Write, under the heading. */
+  /** Record and Upload, under the heading. */
   modes?: ReactNode
 }) {
   const pub = usePublisher(original)
@@ -547,6 +548,7 @@ export function UploadReaction({
   const identity = useReactionIdentityOn()
   const noteShown = useReactionPointsNoteShown()
   const [chosen, setChosen] = useState<{ file: File; url: string; durationMs: number } | null>(null)
+  const cover = useReactionCover()
   const [problem, setProblem] = useState<string | null>(null)
   const [startAt, setStartAt] = useState(0)
   const [caption, setCaption] = useState('')
@@ -566,7 +568,7 @@ export function UploadReaction({
   useEffect(() => () => void (chosen && URL.revokeObjectURL?.(chosen.url)), [chosen])
   async function pick(file: File | undefined) {
     if (!file) return
-    if (!file.type.startsWith('video/')) return setProblem('Choose a video. Photos and other files can’t be a video reaction.')
+    if (!file.type.startsWith('video/')) return setProblem(REACTION_VIDEO_ONLY)
     const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : `blob:${file.name}`
     const ms = await measure(url)
     if (ms > REACTION_MAX_SECONDS * 1000) {
@@ -588,6 +590,7 @@ export function UploadReaction({
     void pub.run(async () => {
       if (keep !== undefined) await pub.choose(keep)
       const [id] = await pub.upload([chosen.file])
+      await cover.send(id)
       if (!synced) return pub.single(caption.trim(), id)
       return pub.sequence(caption.trim(), [{ placement: 'alongside', at_ms: Math.min(startAt, originalMs!), upload_id: id }])
     }, onShared)
@@ -658,6 +661,7 @@ export function UploadReaction({
               <p className="text-caption text-text-secondary">Play to check they line up. Others will see them exactly like this.</p>
             </div>
           )}
+          <ReactionCoverRow clip={chosen.file} cover={cover} disabled={pub.busy} />
           <Caption value={caption} onChange={setCaption} required={required} />
           <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
           <Progress phase={pub.phase} />
@@ -667,149 +671,6 @@ export function UploadReaction({
           </button>
         </>
       )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Write a reaction.
-
-export function WriteReaction({
-  original,
-  options,
-  onShared,
-  onCancel,
-  modes,
-}: {
-  original: ReactionOriginal
-  options: FlowOptions
-  onShared: (id: string) => void
-  onCancel: () => void
-  /** Record, Upload and Write, under the heading. */
-  modes?: ReactNode
-}) {
-  const pub = usePublisher(original)
-  const textId = useId()
-  const atId = useId()
-  const noteId = useId()
-  const identity = useReactionIdentityOn()
-  const noteShown = useReactionPointsNoteShown()
-  const [text, setText] = useState('')
-  const [showAt, setShowAt] = useState<number | null>(null)
-  // SP-PRODUCT-005 B3: a written reaction's words are its text, so @ offers people as in the composer.
-  const writeMention = useMentionField(text, setText, useFeaturesState()?.mentions === true)
-  const keyboard = useKeyboardInset()
-  const v2 = useDesignV2On()
-  const atRef = useRef<HTMLDivElement>(null)
-  const turnedOn = useRef(false)
-  // Turning "Show at" on brings the whole block, slider included, into view above Share reaction.
-  useEffect(() => {
-    if (showAt === null) {
-      turnedOn.current = false
-      return
-    }
-    if (turnedOn.current) return
-    turnedOn.current = true
-    atRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-  }, [showAt])
-  const name = firstName(original.author.displayName)
-  const originalMs = original.media?.kind === 'video' ? original.media.durationMs : null
-  const timed = (options.writeShowAt ?? WRITE_SHOW_AT) && options.joining && originalMs !== null
-  const length = [...text.trim()].length
-  const left = MAX_TEXT - length
-  const ready = !pub.busy && length > 0 && left >= 0
-  // SP-PRODUCT-005C: the permanence choice, only when offered (its notice sits above the bar, the buttons in it).
-  const offered = usePermanenceOffered(options.permanenceOffered) && !pub.offerGone
-  const offerId = useId()
-  function share(keep?: boolean) {
-    if (!ready) return
-    const body = text.trim()
-    void pub.run(async () => {
-      if (keep !== undefined) await pub.choose(keep)
-      return timed && showAt !== null ? pub.sequence(body, [{ placement: 'alongside', at_ms: Math.min(showAt, originalMs!), text: body }]) : pub.single(body)
-    }, onShared)
-  }
-  return (
-    <div className="mx-auto grid w-full max-w-md gap-3" data-testid="reaction-write">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onCancel} className="grid size-11 place-items-center rounded-full bg-surface-inset text-text-primary" aria-label="Back" data-testid="reaction-write-back">
-          <ArrowLeft className="size-5" aria-hidden="true" />
-        </button>
-        <h1 className="flex items-center gap-2 font-display text-title font-extrabold text-text-primary">
-          {identity && <SplitpostReactionIcon className="size-6" />}
-          Write a reaction
-        </h1>
-      </div>
-      {modes}
-      <TakeOriginalHero original={original} />
-      <p className="text-caption text-text-secondary">Original, credited on your reaction</p>
-      <div className="grid gap-1">
-        <label htmlFor={textId} className="text-subhead font-bold text-text-primary">
-          Your reaction
-        </label>
-        <textarea
-          id={textId}
-          ref={writeMention.ref}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            writeMention.track(e.target)
-          }}
-          onSelect={(e) => writeMention.track(e.currentTarget)}
-          rows={4}
-          className={clsx('w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary', CLEAR_OF_SHARE)}
-          aria-describedby={`${textId}-count`}
-          data-testid="reaction-write-text"
-        />
-        {writeMention.suggestions}
-        <p id={`${textId}-count`} className={clsx('text-right text-caption tabular-nums', left < 0 ? 'font-semibold text-danger' : 'text-text-secondary')} data-testid="reaction-write-count">
-          {length} / {MAX_TEXT}
-        </p>
-        {/* Said only near the limit, not on every key. */}
-        <p className="sr-only" aria-live="polite">
-          {left < 0 ? `${-left} characters over the limit` : left <= 20 ? `${left} characters left` : ''}
-        </p>
-      </div>
-      {timed && (
-        <div ref={atRef} className={clsx('grid gap-1.5 rounded-media bg-surface-inset p-3', CLEAR_OF_SHARE)} data-testid="reaction-write-at">
-          <label className="flex min-h-11 items-center gap-3 text-meta font-semibold text-text-primary">
-            <input type="checkbox" checked={showAt !== null} onChange={(e) => setShowAt(e.target.checked ? 0 : null)} className="size-5 accent-accent" data-testid="reaction-write-at-on" />
-            Show at a moment of {name}&apos;s video (optional)
-          </label>
-          {showAt !== null && (
-            <>
-              <label htmlFor={atId} className="text-meta text-text-primary">
-                Show at {clock(showAt)}
-              </label>
-              <input
-                id={atId}
-                type="range"
-                min={0}
-                max={Math.max(0, Math.floor((originalMs ?? 0) / 1000) * 1000)}
-                step={1000}
-                value={showAt}
-                onChange={(e) => setShowAt(Number(e.currentTarget.value))}
-                aria-valuetext={`At ${spokenTime(showAt)}`}
-                className="h-11 w-full accent-accent"
-                data-testid="reaction-write-at-time"
-              />
-              <p className="text-caption text-text-secondary">Others see your words over {name}&apos;s video at that moment.</p>
-            </>
-          )}
-        </div>
-      )}
-      <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
-      {offered && <PermanenceOfferNotice name={original.author.displayName} id={offerId} />}
-      <Progress phase={pub.phase} />
-      {/* Share reaction stays in reach: above the app's floating bar on phones (as Create's toolbar), at the bottom on
-          wider screens, and just above the on-screen keyboard while typing. Fields scroll clear of it (CLEAR_OF_SHARE). */}
-      <div
-        className={clsx('sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-1 bg-surface-page px-1 pb-2 pt-2 desk:bottom-0 desk:pb-[max(8px,env(safe-area-inset-bottom))]', v2 && 'tab:bottom-0 tab:pb-[max(8px,env(safe-area-inset-bottom))]')}
-        style={keyboard > 0 ? { bottom: keyboard } : undefined}
-        data-testid="reaction-write-bar"
-      >
-        <ShareButtons offered={offered} name={original.author.displayName} ready={ready} onShare={share} describedBy={noteShown ? noteId : undefined} offerId={offerId} notice={false} />
-      </div>
     </div>
   )
 }

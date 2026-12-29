@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { V8Field } from './v8Colour'
 
@@ -187,12 +188,12 @@ export function V8ReactPill({ onClick, to, label = 'React', size = 'regular' }: 
   )
 }
 
-/** Two overlapping rounded squares: the React glyph (the prototype's "react" icon). */
+/** The React glyph: Splitpost's split, in a rounded square. */
 export function ReactGlyph() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <rect x="3" y="3" width="12" height="12" rx="4" />
-      <path d="M9 15v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4v-4a4 4 0 0 0-4-4h-2" />
+      <rect x="4" y="4" width="16" height="16" rx="5" />
+      <path d="M4 14.5c5.5 0 6.5-5 16-5" />
     </svg>
   )
 }
@@ -429,7 +430,10 @@ export function V8Sheet({
     }
   }, [open])
   if (!open) return null
-  return (
+  // Drawn at the end of the page (a portal), never inside the screen that opened it: an ancestor with a transform (a
+  // page's entry animation) or its own stacking would otherwise hold the fixed sheet and its scrim, and React on the
+  // post page opened a sheet out of sight (founder report, Dec 26).
+  const sheet = (
     <>
       <div className="v8-scrim" aria-hidden="true" onClick={onClose} data-testid="v8-scrim" />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="v8-sheet" data-testid={testId ?? 'v8-sheet'}>
@@ -442,4 +446,5 @@ export function V8Sheet({
       </div>
     </>
   )
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body)
 }

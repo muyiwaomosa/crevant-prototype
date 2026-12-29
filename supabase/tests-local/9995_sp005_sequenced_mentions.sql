@@ -40,6 +40,17 @@ begin
   if cond is not true then raise exception 'FAIL: sp005 sequenced mentions: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
+-- v8.3 (20270131970000): reactions are videos. A stored video upload of member m's own, made directly (test only).
+create function pg_temp.vclip(m text) returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, feed_bytes, stored_at,
+                                    duration_ms, codec, declared_bytes)
+  values (v, pg_temp.u(m), 'video', pg_temp.u(m) || '/' || v || '.mp4', pg_temp.u(m) || '/' || v || '-poster.jpg', 'stored', 1280, 720,
+          2000000, 60000, now(), 20000, 'avc1', 2000000);
+  return v;
+end $$;
+grant execute on function pg_temp.vclip(text) to authenticated;
 create function pg_temp.rq(rq text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-9000-0000000997' || rq)::uuid $$;
 grant execute on function pg_temp.rq(text) to authenticated, anon;
 create function pg_temp.post(m text, body text, rq text) returns uuid language plpgsql as $$
@@ -49,14 +60,18 @@ begin
   perform pg_temp.ok(pg_temp.err(r) is null, 'post by ' || m || ': ' || r::text);
   return (r #>> '{}')::uuid;
 end $$;
--- A sequenced reaction by m on the original, with these lines of text (after the original, in order).
+-- A sequenced reaction by m on the original, with these lines of text (after the original, in order), then a clip of
+-- m's own (a reaction is a video since 20270131970000). Dated a day earlier once published, so the takes here stay under
+-- the 5 video posts a day.
 create function pg_temp.take(m text, original uuid, caption text, lines text[], rq text) returns uuid language plpgsql as $$
 declare r jsonb;
 begin
   r := pg_temp.q(m, pg_catalog.format('select to_jsonb(public.app_create_sequenced_reaction(%L::uuid, %L, %L::uuid, %L::jsonb))',
                                       original, caption, pg_temp.rq(rq),
-                                      (select jsonb_agg(jsonb_build_object('placement', 'after', 'text', l) order by i) from unnest(lines) with ordinality x(l, i))));
+                                      (select jsonb_agg(jsonb_build_object('placement', 'after', 'text', l) order by i) from unnest(lines) with ordinality x(l, i))
+                                      || jsonb_build_array(jsonb_build_object('placement', 'after', 'upload_id', pg_temp.vclip(m)))));
   perform pg_temp.ok(pg_temp.err(r) is null, 'sequenced reaction by ' || m || ': ' || r::text);
+  update social.posts set created_at = created_at - interval '1 day' where id = (r #>> '{}')::uuid and created_at > now() - interval '1 day';
   return (r #>> '{}')::uuid;
 end $$;
 create function pg_temp.edit(m text, p uuid, body text) returns void language plpgsql as $$
@@ -104,6 +119,10 @@ create temp table live_before as
          (select count(*) from sim.points_ledger) points, (select count(*) from sim.shadow_ledger) shadow;
 create temp table ids (k text primary key, id uuid);
 grant all on ids to authenticated;
+
+-- Video posts open (a take is a video since 20270131970000).
+update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
+update ops.feature_switches set enabled = true where feature = 'video_posts';
 
 \o
 do $$

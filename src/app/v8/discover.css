@@ -22,29 +22,11 @@
  * Discover's head: the big title, the sub line, the search field.
  */
 :root[data-design-v3] main header.v8d-head.sp3-discover-head {
-  padding: 4px 8px 0;
+  padding: 0 4px;
   margin: 0;
-}
-:root[data-design-v3] main header.v8d-head.sp3-discover-head .v8d-bigt h1.sp3-title {
-  margin: 0;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 38px;
-  line-height: 0.98;
-  font-stretch: var(--v8-title-stretch);
-  font-variation-settings: 'wdth' 115;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8d-bigt-sub {
-  margin: 6px 0 0;
-  font: 500 14.5px/20px var(--v8-font-body);
-  color: var(--v8-ink2);
-  min-height: 20px;
 }
 :root[data-design-v3] main header.v8d-head.sp3-discover-head form {
-  margin-top: 14px;
+  margin-top: 0;
 }
 :root[data-design-v3] main header.v8d-head.is-search form {
   margin-top: 4px;
@@ -54,11 +36,11 @@
   height: 48px;
   width: 100%;
   border: 0;
-  border-radius: 24px;
+  border-radius: 0;
   padding: 0 48px;
-  background: var(--v8-input);
+  background: var(--v8-surf);
   color: var(--v8-ink);
-  font: 600 16px var(--v8-font-body);
+  font: 500 16px var(--v8-font-body);
 }
 :root[data-design-v3] main header.v8d-head input[type='search']::placeholder,
 :root[data-design-v3] .v8d-field-input::placeholder {
@@ -141,9 +123,6 @@
  * Pills: interests (and the search filters, sub-topics): a 22% tint of the pill's colour with its dot; chosen is ink
  * with the ground's colour (white with navy in the dark skin).
  */
-:root[data-design-v3] .v8d-pills-nav {
-  margin: 0 -12px;
-}
 :root[data-design-v3] .v8d-pills {
   display: flex;
   gap: 8px;
@@ -156,8 +135,7 @@
 :root[data-design-v3] .v8d-pills::-webkit-scrollbar {
   display: none;
 }
-:root[data-design-v3] [role='group'].v8d-pills,
-:root[data-design-v3] .v8d-subtopics {
+:root[data-design-v3] [role='group'].v8d-pills {
   margin: 0 -12px;
 }
 :root[data-design-v3] .v8d-pill.v8d-pill {
@@ -176,29 +154,51 @@
   background: var(--v8-btn);
   box-shadow: none;
 }
-:root[data-design-v3] .v8d-pill.v8d-pill[data-dot] {
-  background: color-mix(in srgb, var(--v8d-pc, var(--v8-cobalt)) 22%, var(--v8-bg));
-}
-:root[data-design-v3] .v8d-pill[data-dot]::before {
-  content: '';
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--v8d-pc, var(--v8-cobalt));
-}
 :root[data-design-v3] .v8d-pill.v8d-pill[data-on='true'] {
-  background: var(--v8-ink);
-  color: var(--v8-bg);
-}
-:root[data-design-v3][data-theme='dark'] .v8d-pill.v8d-pill[data-on='true'] {
-  background: #ffffff;
-  color: #101a36;
-}
-:root[data-design-v3] .v8d-pill.v8d-pill[data-on='true']::before {
-  box-shadow: 0 0 0 2px var(--v8-bg);
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
 }
 :root[data-design-v3] .v8d-pill:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+
+/* The topics, in colour: For you solid, each topic on its own colour (navy words, AA), the rest quiet. */
+:root[data-design-v3] .v8d-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 10px 16px 12px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-design-v3] .v8d-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--pc, var(--v8-line)) 55%, #ffffff);
+  color: #101a36;
+  font: 650 14.5px/1 var(--v8-font-body);
+  white-space: nowrap;
+  text-decoration: none;
+}
+:root[data-design-v3][data-theme='dark'] .v8d-chip {
+  background: color-mix(in srgb, var(--pc, var(--v8-line)) 34%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3] .v8d-chip[data-look='all'],
+:root[data-design-v3] .v8d-chip[data-testid='discover-pill-for-you'] {
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8d-chip.v8d-chip.v8d-chip[data-on='true'] {
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3] .v8d-chip:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
@@ -250,13 +250,6 @@
   text-transform: uppercase;
   color: var(--v8-ink2);
 }
-:root[data-design-v3] .v8d-browse-title.v8d-browse-title {
-  margin: 0;
-  padding: 34px 8px 12px;
-  font: 800 22px/28px var(--v8-font-body);
-  letter-spacing: -0.025em;
-  color: var(--v8-ink);
-}
 
 /* ---------------------------------------------------------------------------
  * Buttons: Follow (white on a colour, or a row's primary and secondary) and the page buttons.
@@ -282,10 +275,6 @@
   box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.45);
 }
 :root[data-design-v3] .v8d-follow[data-look='v8-white-sm'] {
-  padding: 0 14px;
-  font-size: 13.5px;
-}
-:root[data-design-v3] .v8d-cc .v8d-follow[data-look='v8-white'] {
   padding: 0 14px;
   font-size: 13.5px;
 }
@@ -330,168 +319,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * The interest hero.
- */
-:root[data-design-v3] .v8d-hero-sec {
-  padding-top: 14px;
-}
-:root[data-design-v3] .v8d-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--v8-r-xl);
-  background: var(--v8-f, var(--v8-cobalt));
-  color: var(--v8-t, #ffffff);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-hero[data-image='loading'] {
-  height: 360px;
-  background: var(--v8-surf);
-  box-shadow: none;
-}
-:root[data-design-v3] .v8d-hero-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-:root[data-design-v3] .v8d-hero-link:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: -6px;
-  border-radius: var(--v8-r-xl);
-}
-:root[data-design-v3] .v8d-hero-media {
-  position: relative;
-  display: block;
-  height: 230px;
-  overflow: hidden;
-  background: var(--v8-fs, #0d1426);
-}
-:root[data-design-v3] .v8d-cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8d-hero-fade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, color-mix(in srgb, var(--v8-f) 70%, transparent) 75%, var(--v8-f));
-}
-:root[data-design-v3] .v8d-hero-text {
-  position: relative;
-  z-index: 2;
-  display: block;
-  margin-top: -64px;
-  padding: 0 18px;
-}
-:root[data-design-v3] .v8d-hero[data-image='none'] .v8d-hero-text {
-  margin-top: 0;
-  padding-top: 64px;
-}
-:root[data-design-v3] .v8d-hero-name {
-  display: block;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 46px;
-  line-height: 0.92;
-  font-stretch: 118%;
-  font-variation-settings: 'wdth' 118;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-hero-line {
-  display: block;
-  margin-top: 8px;
-  font: 500 14px/20px var(--v8-font-body);
-}
-:root[data-design-v3] .v8d-hero-foot {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px 18px;
-}
-:root[data-design-v3] .v8d-hero > .v8d-hero-link:last-child .v8d-hero-text {
-  padding-bottom: 18px;
-}
-:root[data-design-v3] .v8d-kick {
-  position: absolute;
-  left: 14px;
-  top: 14px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 28px);
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: var(--v8-on-media);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #ffffff;
-  font: 700 12px var(--v8-font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-:root[data-design-v3] .v8d-hero[data-image='none'] .v8d-kick {
-  background: var(--v8-pill);
-  color: var(--v8-t);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-:root[data-design-v3] .v8d-stack {
-  display: inline-flex;
-  align-items: center;
-  padding-left: 10px;
-}
-:root[data-design-v3] .v8d-stack > * {
-  margin-left: -10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--v8-f);
-}
-
-/* Light skin: the picture inset at 24px corners in the solid card, the name beneath it. */
-:root[data-design-v3] .v8d-hero[data-layout='light'] {
-  padding: 12px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-media {
-  height: 190px;
-  border-radius: 24px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-fade {
-  display: none;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-text {
-  margin-top: 0;
-  padding: 14px 6px 0;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'][data-image='none'] .v8d-hero-text {
-  padding-top: 56px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-foot {
-  padding: 14px 6px 6px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] > .v8d-hero-link:last-child .v8d-hero-text {
-  padding-bottom: 6px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-kick {
-  left: 24px;
-  top: 24px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'][data-image='none'] .v8d-kick {
-  left: 18px;
-  top: 18px;
-}
-
-/* ---------------------------------------------------------------------------
- * Rails: the creators to follow, the interest page's faces.
+ * Rails: Creators you may like, the interest page's faces.
  */
 :root[data-design-v3] .v8d-rail.v8d-rail {
   gap: 12px;
@@ -499,382 +327,16 @@
   padding: 14px 12px 20px;
   scroll-padding: 0 12px;
 }
-:root[data-design-v3] .v8d-cc {
-  position: relative;
-  flex: none;
-  width: 204px;
-  overflow: hidden;
-  border-radius: 30px;
-  background: var(--v8-f);
-  color: var(--v8-t);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-cc-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-:root[data-design-v3] .v8d-cc-link:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: -5px;
-  border-radius: 30px;
-}
-:root[data-design-v3] .v8d-cc-pic {
-  position: relative;
-  display: block;
-  height: 196px;
-  overflow: hidden;
-  background: var(--v8-fs);
-}
-:root[data-design-v3] .v8d-cc-pic[data-portrait] {
-  display: grid;
-  place-items: center;
-  background: var(--v8-fs, var(--v8-f));
-}
-:root[data-design-v3] .v8d-cc-pic[data-portrait] [data-avatar] {
-  box-shadow: 0 0 0 4px var(--v8-f);
-}
-:root[data-design-v3] .v8d-cc-foot {
-  display: block;
-  padding: 12px 14px 14px;
-}
-:root[data-design-v3] .v8d-cc-name {
-  display: block;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 26px;
-  line-height: 1;
-  font-stretch: 112%;
-  font-variation-settings: 'wdth' 112;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-cc-label {
-  display: block;
-  margin-top: 4px;
-  font: 600 13px/18px var(--v8-font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-cc-works {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  height: 52px;
-  margin: -4px 14px 14px;
-}
-:root[data-design-v3] .v8d-cc-work {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
-:root[data-design-v3] .v8d-cc-follow {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  z-index: 2;
-}
 
 /* ---------------------------------------------------------------------------
- * The colour tiles (two columns, tall and short alternating).
+ * Creators to follow (Interests): one row each, Follow at the end.
  */
-:root[data-design-v3] .v8d-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1px;
-  column-gap: 10px;
-  row-gap: 0;
-  margin: 0;
-  padding: 14px 0 0;
-  list-style: none;
-}
-:root[data-design-v3] .v8d-cell {
-  min-width: 0;
-  min-height: 0;
-}
-:root[data-design-v3] .v8d-skeleton {
-  display: grid;
-  grid-auto-rows: auto;
-  row-gap: 10px;
-}
-:root[data-design-v3] .v8d-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-:root[data-design-v3] .v8d-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 26px;
-  background: var(--v8-f);
-  color: var(--v8-t);
-  text-decoration: none;
-  transition: background-color var(--v8-dur-l) var(--v8-ease), transform var(--v8-dur-s) var(--v8-spring);
-}
-:root[data-design-v3] .v8d-tile:active {
-  transform: scale(0.97);
-}
-:root[data-design-v3] .v8d-tile:focus-visible {
-  outline: 3px solid var(--v8-focus);
-  outline-offset: 2px;
-}
-:root[data-design-v3] .v8d-tile-media {
-  position: relative;
-  display: block;
-  height: 128px;
-  overflow: hidden;
-  background: var(--v8-fs);
-}
-:root[data-design-v3] .v8d-tile[data-tall] .v8d-tile-media {
-  height: 180px;
-}
-:root[data-design-v3] .v8d-tile-media {
-  flex: none;
-}
-:root[data-design-v3] .v8d-tile-foot {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 0;
-  padding: 10px 12px 12px;
-}
-:root[data-design-v3] .v8d-tile-cap {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font: 800 15px/19px var(--v8-font-body);
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-tile[data-kind='text'] .v8d-tile-foot {
-  flex: 1;
-  justify-content: space-between;
-  padding: 16px 14px 14px;
-}
-:root[data-design-v3] .v8d-tile-words {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
-  font-family: var(--v8-font-display);
-  font-weight: 800;
-  font-size: 17px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-tile-by {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  margin-top: 4px;
-  font: 600 12px/16px var(--v8-font-body);
-}
-:root[data-design-v3] .v8d-rank {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  padding: 8px 14px;
-  border-radius: 0 0 20px 0;
-  background: var(--v8-f);
-  color: var(--v8-t);
-  font-family: var(--v8-font-display);
-  font-style: normal;
-  font-weight: 900;
-  font-size: 30px;
-  line-height: 1;
-  font-stretch: 120%;
-  font-variation-settings: 'wdth' 120;
-}
-:root[data-design-v3] .v8d-tile[data-kind='text'] .v8d-rank ~ .v8d-tile-foot,
-:root[data-design-v3] .v8d-tile[data-kind='text'] .v8d-badges ~ .v8d-tile-foot {
-  padding-top: 56px;
-}
-:root[data-design-v3] .v8d-badges {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 3;
-  display: flex;
-  gap: 6px;
-}
-:root[data-design-v3] .v8d-take {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--v8-chipbg);
-}
-:root[data-design-v3] .v8d-vid {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--v8-on-media-strong);
-  color: #ffffff;
-  font: 700 12px var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-}
-:root[data-design-v3] .v8d-skel-tile {
-  display: block;
-  height: 190px;
-  border-radius: 26px;
-  background: var(--v8-surf);
-}
-:root[data-design-v3] .v8d-skel-tile[data-tall] {
-  height: 250px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-design-v3] .v8d-skel-tile,
-  :root[data-design-v3] .v8d-hero[data-image='loading'] {
-    animation: v8d-pulse 1.4s ease-in-out infinite;
-  }
-}
-@keyframes v8d-pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-/* ---------------------------------------------------------------------------
- * An interest you might like; new creators to watch.
- */
-:root[data-design-v3] .v8d-like {
-  margin-top: 14px;
-  padding: 4px;
-  overflow: hidden;
-  border-radius: var(--v8-r-xl);
-  background: var(--v8-f);
-  color: var(--v8-t);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-like-pics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  height: 150px;
-}
-:root[data-design-v3] .v8d-like-pic {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: 30px 30px 22px 22px;
-  background: #0d1426;
-}
-:root[data-design-v3] .v8d-like-lab {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px 14px;
-}
-:root[data-design-v3] .v8d-like[data-photos='0'] .v8d-like-lab {
-  padding: 22px 18px;
-}
-:root[data-design-v3] .v8d-like-name {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: inherit;
-  text-decoration: none;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 32px;
-  line-height: 0.95;
-  font-stretch: 115%;
-  font-variation-settings: 'wdth' 115;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-like-name:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-:root[data-design-v3] .v8d-like-desc {
-  margin: 2px 0 0;
-  font: 600 13px/18px var(--v8-font-body);
-}
-:root[data-design-v3] .v8d-new {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-:root[data-design-v3] .v8d-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 76px;
-  padding: 12px;
-  border-radius: 24px;
-  background: var(--v8-surf);
-  color: var(--v8-ink);
-  text-decoration: none;
-}
-:root[data-design-v3]:not([data-theme='dark']) .v8d-row {
-  background: #ffffff;
-  box-shadow: inset 0 0 0 1.5px var(--v8-line);
-}
-:root[data-design-v3] .v8d-row:focus-visible {
-  outline: 2px solid var(--v8-focus);
-  outline-offset: 2px;
-}
 :root[data-design-v3] .v8d-ring {
   display: inline-flex;
   flex: none;
   margin: 3px;
   border-radius: 50%;
   box-shadow: 0 0 0 3px var(--v8d-ring);
-}
-:root[data-design-v3] .v8d-row-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-:root[data-design-v3] .v8d-row-text > b {
-  font: 800 15px/19px var(--v8-font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-row-text > span {
-  font: 500 13px/18px var(--v8-font-body);
-  color: var(--v8-ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-row-thumbs {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-:root[data-design-v3] .v8d-row-thumb {
-  width: 40px;
-  height: 52px;
-  object-fit: cover;
-  border-radius: 10px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -908,7 +370,7 @@
   padding: 0;
   list-style: none;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
 }
@@ -935,7 +397,7 @@
 :root[data-design-v3] .v8d-list-who:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
-  border-radius: 12px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8d-list-text {
   display: flex;
@@ -975,7 +437,7 @@
 :root[data-design-v3] .v8d-empty-card {
   margin-top: 22px;
   padding: 32px 22px;
-  border-radius: 28px;
+  border-radius: 0;
   border: 1.5px dashed var(--v8-line);
 }
 :root[data-design-v3] .v8d-empty-card .v8d-btn {
@@ -983,8 +445,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * The interest page: the clear back header over the picture (solid once scrolled past it), the full-bleed hero fading
- * into its colour, the sub-topics, the creators' faces, Top and New.
+ * The interest page: the back header, the interest on its soft colour, its topics, the creators' faces, the posts.
  */
 :root[data-design-v3] .v8d-topic {
   display: flex;
@@ -1001,23 +462,11 @@
   height: calc(58px + env(safe-area-inset-top));
   margin: 0 -12px;
   padding: env(safe-area-inset-top) 12px 0;
-  background: var(--v8-topbg);
-  -webkit-backdrop-filter: var(--v8-glass-blur);
-  backdrop-filter: var(--v8-glass-blur);
+  background: var(--v8-bg);
+  transition: box-shadow var(--v8-dur-m) var(--v8-ease);
+}
+:root[data-design-v3] .v8d-bar[data-solid] {
   box-shadow: 0 1px 0 var(--v8-line);
-  transition: background-color var(--v8-dur-m) var(--v8-ease), box-shadow var(--v8-dur-m) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-bar[data-clear] {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-:root[data-design-v3] .v8d-bar[data-clear] .v8d-back.v8d-back {
-  background: rgb(10 14 30 / 0.5);
-  color: #ffffff;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 :root[data-design-v3] .v8d-bar-title {
   flex: 1;
@@ -1030,51 +479,24 @@
   text-overflow: ellipsis;
 }
 :root[data-design-v3] .v8d-thero {
-  position: relative;
-  margin: calc(-58px - env(safe-area-inset-top)) -12px 0;
-  background: var(--v8-f);
-  color: var(--v8-t);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
+  margin: 0;
+  padding: 18px;
+  border-radius: 0;
+  background: var(--pt);
+  color: #101a36;
 }
-:root[data-design-v3] .v8d-thero-media {
-  position: relative;
-  display: block;
-  height: 360px;
-  overflow: hidden;
-  background: #0d1426;
-}
-:root[data-design-v3] .v8d-thero-fade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.35), transparent 30%, transparent 50%, var(--v8-f));
-}
-:root[data-design-v3] .v8d-thero-body {
-  position: relative;
-  margin-top: -120px;
-  padding: 0 20px 22px;
-}
-:root[data-design-v3] .v8d-thero[data-image='none'] .v8d-thero-body {
-  margin-top: 0;
-  padding-top: calc(58px + env(safe-area-inset-top) + 28px);
+:root[data-design-v3][data-theme='dark'] .v8d-thero {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
 }
 :root[data-design-v3] .v8d-thero-kick {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: 800 12px/1 var(--v8-font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 13px/18px var(--v8-font-body);
 }
 :root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name {
-  margin: 10px 0 0;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 56px;
-  line-height: 0.9;
-  font-stretch: 120%;
-  font-variation-settings: 'wdth' 120;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
+  margin: 2px 0 0;
+  font: 800 28px/1.12 var(--v8-font-display);
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
   color: inherit;
 }
@@ -1089,7 +511,7 @@
   text-underline-offset: 3px;
 }
 :root[data-design-v3] .v8d-thero-part:focus-visible {
-  outline: 2px solid var(--v8-t);
+  outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -1103,27 +525,6 @@
   gap: 8px;
   margin-top: 16px;
 }
-:root[data-design-v3] .v8d-subtopics {
-  padding-top: 16px;
-}
-:root[data-design-v3] .v8d-faces.v8d-faces {
-  gap: 10px;
-}
-:root[data-design-v3] .v8d-face {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 88px;
-  color: var(--v8-ink);
-  text-decoration: none;
-}
-:root[data-design-v3] .v8d-face:focus-visible {
-  outline: 2px solid var(--v8-focus);
-  outline-offset: 2px;
-  border-radius: 14px;
-}
 :root[data-design-v3] .v8d-ring-big {
   margin: 6px;
   box-shadow: 0 0 0 3px var(--v8-bg), 0 0 0 6px var(--v8d-ring);
@@ -1136,34 +537,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:root[data-design-v3] .v8d-seg {
-  display: flex;
-  gap: 6px;
-  margin-top: 22px;
-  padding: 4px;
-  border-radius: 24px;
-  background: var(--v8-seg);
-}
-:root[data-design-v3] .v8d-seg-btn {
-  flex: 1;
-  min-height: 44px;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  font: 700 14.5px var(--v8-font-body);
-  color: var(--v8-ink2);
-}
-:root[data-design-v3] .v8d-seg-btn[aria-selected='true'] {
-  background: var(--v8-segon);
-  color: var(--v8-segont);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.3);
-}
-:root[data-design-v3] .v8d-seg-btn:focus-visible {
-  outline: 2px solid var(--v8-focus);
-  outline-offset: 2px;
+:root[data-design-v3] .v8d-tabs {
+  margin: 18px 0 12px;
 }
 
-/* Tablets and desktop keep the shell's header: the interest page's header is an ordinary solid row, the hero a card. */
+/* Tablets and desktop keep the shell's header: the interest page's header is an ordinary row. */
 @media (min-width: 700px) {
   :root[data-design-v3] .v8d-topic {
     margin-top: 0;
@@ -1175,57 +553,242 @@
     padding: 0;
     background: transparent;
     box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  :root[data-design-v3] .v8d-bar[data-clear] .v8d-back.v8d-back {
-    background: var(--v8-btn);
-    color: var(--v8-ink);
   }
   :root[data-design-v3] .v8d-bar-share {
     display: none;
   }
-  :root[data-design-v3] .v8d-thero {
-    margin: 0;
-    overflow: hidden;
-    border-radius: var(--v8-r-xl);
-  }
-  :root[data-design-v3] .v8d-thero[data-image='none'] .v8d-thero-body {
-    padding-top: 32px;
-  }
 }
 
-/* Reduced motion: nothing moves (the foundation sets every --v8-dur-* to 0; the press scale goes too). */
-@media (prefers-reduced-motion: reduce) {
-  :root[data-design-v3] .v8d-tile:active {
-    transform: none;
-  }
+/* A long interest name in Follow shortens with an ellipsis; the button's name stays whole. */
+:root[data-design-v3] .v8d-follow-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* A video with no poster: the branded placeholder fills the picture's box. */
-:root[data-design-v3] .v8d-tile-media > [data-testid='v8-video-neutral'] {
+/* ---------------------------------------------------------------------------
+ * Interests (See all): soft tinted tiles, two across.
+ */
+:root[data-design-v3] .v8d-it {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 0;
+  background: var(--pt);
+  color: #101a36;
+  text-decoration: none;
+}
+:root[data-design-v3][data-theme='dark'] .v8d-it {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3] .v8d-it:focus-visible {
+  outline: 3px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8d-it-name {
+  font: 750 17px/1.25 var(--v8-font-body);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+:root[data-design-v3] .v8d-it-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font: 500 13px/18px var(--v8-font-body);
+}
+:root[data-design-v3] .v8d-it-edit {
+  margin: 4px 4px 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * For you's Filters button (beside the views) and its panel.
+ */
+:root[data-design-v3] .v8d-feed-chips {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+/* In the search field's end (its own place in the row elsewhere). */
+:root[data-design-v3] form > .v8d-filters.v8d-filters {
   position: absolute;
-  inset: 0;
+  right: 2px;
+  top: 2px;
+  background: none;
 }
-
-/* Browse (the real parts the prototype leaves out): Popular and Latest as v8 pills, the grid's tiles at v8 corners. */
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button {
-  min-height: 44px;
-  border: 0;
-  border-radius: 22px;
+:root[data-design-v3] .v8d-filters {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   background: var(--v8-btn);
   color: var(--v8-ink);
-  font: 700 14px var(--v8-font-body);
 }
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button[aria-pressed='true'] {
-  background: var(--v8-ink);
-  color: var(--v8-bg);
+:root[data-design-v3] .v8d-filters:hover {
+  background: var(--v8-btn-hover);
 }
-:root[data-design-v3][data-theme='dark'] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button[aria-pressed='true'] {
+:root[data-design-v3] .v8d-filters:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+
+/* Creators, opened from See all (and Add to Clique): its own screen under the Back bar. */
+:root[data-design-v3] .v8d-section-view {
+  padding-top: 4px;
+}
+
+:root[data-design-v3] .v8d-it-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 8px 0 12px;
+}
+/* ===========================================================================
+ * v8.2 (founder review, Dec 25: "simplify; make it intentional"): the posts stream's Filters; the stream with one
+ * Creators you may like row; the interests (the member's own marked). v8.3 retired the views control (For you |
+ * Interests | Reactions): Discover is the interests, the posts stream its own screen (?tab=posts).
+ */
+:root[data-design-v3] .v8d-filters-on {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--v8-link);
+  box-shadow: 0 0 0 2px var(--v8-bg);
+}
+:root[data-design-v3] .v8d-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 0;
+  background: var(--v8-surf);
+}
+:root[data-design-v3]:not([data-theme='dark']) .v8d-filter-panel {
   background: #ffffff;
-  color: #101a36;
+  box-shadow: inset 0 0 0 1.5px var(--v8-line);
 }
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-grid'] [data-testid='mosaic-tile'],
-:root[data-design-v3] [data-testid^='see-all-'] [data-testid='mosaic-tile'] {
-  border-radius: 22px;
+:root[data-design-v3] .v8d-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .v8d-view {
+  padding-top: 0;
+}
+
+/* For you: the stream, Creators you may like between its first tiles and the rest, then Show more or the end line. */
+:root[data-design-v3] .v8d-fy .v8g + .v8d-cyml,
+:root[data-design-v3] .v8d-cyml + .v8g {
+  margin-top: 20px;
+}
+:root[data-design-v3] .v8d-cyml-rail.v8d-cyml-rail {
+  padding-bottom: 6px;
+}
+:root[data-design-v3] .v8d-cy {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 124px;
+  padding: 12px 8px;
+  border-radius: 0;
+  background: var(--v8-surf);
+}
+:root[data-design-v3]:not([data-theme='dark']) .v8d-cy {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--v8-line);
+}
+:root[data-design-v3] .v8d-cy-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--v8-ink);
+  text-decoration: none;
+  border-radius: 0;
+}
+:root[data-design-v3] .v8d-cy-link:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8d-cy .v8d-ring-big {
+  margin: 6px 6px 4px;
+}
+:root[data-design-v3] .v8d-face-about {
+  max-width: 108px;
+  font: 500 12px/16px var(--v8-font-body);
+  color: var(--v8-ink2);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8d-cy .v8d-follow {
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+:root[data-design-v3] .v8d-end {
+  margin: 0;
+  padding: 22px 16px 6px;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+  text-align: center;
+}
+:root[data-design-v3] .v8d-end-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--v8-link);
+}
+
+/* The member's own interests, marked "Yours". */
+:root[data-design-v3] .v8d-it-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  font: 700 12.5px/1 var(--v8-font-body);
+}
+
+/* Creators to follow: the person (a link) and Follow side by side in the row. */
+
+/* v8.3: Discover's quiet links under the interests (all posts, Top reactions), and the interest page's Top reactions
+   link under its Reactions. Text links in the link colour (AA on the page ground), 44px tall. */
+:root[data-design-v3] .v8d-more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font: 700 15px var(--v8-font-body);
+  color: var(--v8-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+:root[data-design-v3] .v8d-more-link:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+:root[data-design-v3] .v8d-more-link-solo {
+  display: flex;
+  justify-content: center;
+  margin: 14px auto 0;
+  width: fit-content;
 }

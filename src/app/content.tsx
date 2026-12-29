@@ -27,7 +27,12 @@ import { peekFeatures, useFeatures, useFeaturesState } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
 import { fmt, useConnection } from './connection'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { rememberPostExtras, usePostExtras, usePostExtrasAvailable } from './postExtras'
+import { isPostSkinId, type PostSkinChoice } from './postSkins'
+import { usePostReaction } from './reactions'
+import { V8StoryField } from './v8/createV8'
+import { V8TopicField } from './v8/topicField'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
@@ -696,6 +701,20 @@ export function EditPost({
   // SP-PRODUCT-005 B3: @ offers people here too, as when the post was written.
   const mentionsOn = useFeaturesState()?.mentions === true
   const mention = useMentionField(body, setBody, mentionsOn && !busy)
+  // Splitpost v8.1 (design_v3, 20270131600000): a post that has a story can edit it here. Neither a colour nor a story
+  // is offered any more (founder, Dec 29, 2026); a post that has a colour keeps it.
+  const extras = usePostExtras(post.id)
+  const isTake = !!usePostReaction(post.id)?.reaction
+  const extrasReady = usePostExtrasAvailable()
+  const v3 = useDesignV3On()
+  const extrasOn = extrasReady && v3 && !isTake
+  const [postSkin, setPostSkin] = useState<PostSkinChoice>(null)
+  const [story, setStory] = useState('')
+  // The editor can open below the fold (under an opened reaction's two videos): bring it into view.
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open) editorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [open])
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
     if (controlled && meta) start()
@@ -703,6 +722,8 @@ export function EditPost({
   }, [controlled])
   function start() {
     setBody(post.body)
+    setPostSkin(isPostSkinId(extras?.skin) ? extras.skin : null)
+    setStory(extras?.story ?? '')
     setCategory({ topic: meta?.topic ?? '', labels: NO_LABELS })
     setBefore(NO_LABELS)
     setError(null)
@@ -718,7 +739,8 @@ export function EditPost({
   }
   if (!available || !meta || !post.isMine) return null
   const length = [...body.trim()].length
-  const over = length > LIMITS.post
+  const storyOver = [...story.trim()].length > 20_000
+  const over = length > LIMITS.post || storyOver
   if (!open && controlled !== undefined) return null
   if (!open)
     return (
@@ -740,6 +762,12 @@ export function EditPost({
     try {
       const nextTopic = topic || null
       await api.editPost(post.id, body, nextTopic)
+      const nextStory = story.trim() || null
+      const wasSkin = isPostSkinId(extras?.skin) ? extras.skin : null
+      if (extrasOn && api.setPostExtras && (postSkin !== wasSkin || nextStory !== (extras?.story ?? null))) {
+        await api.setPostExtras(post.id, postSkin, nextStory)
+        rememberPostExtras(api, post.id, { skin: postSkin, story: nextStory })
+      }
       if (JSON.stringify(category.labels) !== JSON.stringify(before)) {
         try {
           await api.setPostLabels(post.id, category.labels, threeTopicLimit(api))
@@ -759,7 +787,7 @@ export function EditPost({
     }
   }
   return (
-    <div className="post-editor mt-3 w-full space-y-2" data-testid="post-editor">
+    <div ref={editorRef} className="post-editor mt-3 w-full space-y-2" data-testid="post-editor">
       <label htmlFor={textId} className="sr-only">
         Edit your post
       </label>
@@ -781,7 +809,12 @@ export function EditPost({
           {length}/{LIMITS.post}
         </span>
       </div>
-      {topics && <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />}
+      {topics && (v3 ? <V8TopicField value={category} onChange={setCategory} topics={topics} options={labelOptions} disabled={busy} /> : <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />)}
+      {extrasOn && !!extras?.story && (
+        <div className="space-y-3" data-v8-compose="" data-testid="post-editor-extras">
+          <V8StoryField value={story} onChange={setStory} disabled={busy} />
+        </div>
+      )}
       <p className="text-meta text-ink-600">People will see that this post was edited. Photos can't be changed.</p>
       {error !== null && <ErrorNote error={error} />}
       <div className="flex gap-2">

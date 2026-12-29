@@ -295,6 +295,9 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '1d3a1f9b79067eedb9c815140cf414d17b053c97', 9, '1d3a1f9b79067eedb9c815140cf414d17b053c97.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311', 50180251688],
     // SP-PRODUCT-007 (Dec 23): staging post-media v17 at f441649 (PR #415's merge, the protected staging tip), verify run 51441914459.
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', 'f441649e531807307f91aedfd47e045dab47122c', 17, 'f441649e531807307f91aedfd47e045dab47122c.df86929a687a72caab14b485476e6bc69b41d1abfd2c15c0e565d16a7a038f38', 51441914459],
+    // Splitpost v8.3 photos in comments (Dec 27): member Production post-media v13 at 5779c23 (PR #479's merge), verify run 52189699009
+    // (attempt 2; attempt 1 had 6 gateway timeouts, 504). v13 is the version deploy.mjs observed and posted on the commit. Staging was not deployed.
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13, '5779c2372550e72a69e8de27d6afb8daa7350e7b.c4a41234f4c169cbc6bd07542888916ba2b10ca7e5e67fd5f2d2bd833fb1e48e', 52189699009],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)
@@ -497,6 +500,31 @@ test('classify-posts: deployed to staging only (stand-in provider, no key); neve
     r = t.run(deployArgs('post-media', STAGING, c))
     assert.equal(r.code, 0, r.out)
   } finally { t.cleanup() }
+})
+
+test('push-notifications: staging; member Production only once pushNotificationsFunctionApproved is true on main', () => {
+  for (const approved of [false, true]) {
+    const t = setup()
+    try {
+      if (!existsSync(join(t.repo, 'supabase/functions/push-notifications/index.ts'))) {
+        mkdirSync(join(t.repo, 'supabase/functions/push-notifications'), { recursive: true })
+        writeFileSync(join(t.repo, 'supabase/functions/push-notifications/index.ts'), "import { BUILD_HEADER } from '../_shared/policy.ts'\nDeno.serve(() => new Response(null, { status: 404, headers: { [BUILD_HEADER]: 'x' } }))\n")
+      }
+      const f = join(t.repo, 'config/member-production.json')
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), pushNotificationsFunctionApproved: approved }, null, 2) + '\n')
+      t.g('add', '-A'); t.g('commit', '-q', '--allow-empty', '-m', 'push-notifications'); t.g('push', '-q', 'origin', 'main')
+      const c = t.head()
+      t.state()
+      const r = t.run(deployArgs('push-notifications', MEMBER, c))
+      if (approved) {
+        assert.equal(r.code, 0, r.out); assert.equal(r.deploys.length, 1); assert.equal(r.deploys[0][3], 'push-notifications')
+      } else {
+        assert.equal(r.code, 1); assert.match(r.out, /pushNotificationsFunctionApproved is false on main/); assert.equal(r.deploys.length, 0)
+        const s = t.run(deployArgs('push-notifications', STAGING, c))
+        assert.equal(s.code, 0, s.out)
+      }
+    } finally { t.cleanup() }
+  }
 })
 
 test('unit: the ledger records classify-posts on staging only; rollbacks verified on the staging branch count for staging only', () => {

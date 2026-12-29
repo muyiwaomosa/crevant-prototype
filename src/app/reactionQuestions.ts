@@ -36,8 +36,10 @@ export const LOWERED_VOLUME = 0.2
  */
 export const UPLOAD_ALIGNMENT: boolean = true
 
-/** Question 5. A written reaction to a video may be shown at a moment of it ("Show at 0:40", optional). false: plain text only. */
-export const WRITE_SHOW_AT: boolean = true
+/*
+ * Question 5 (a written reaction shown at a moment of the original) is retired: founder decision (Dec 27), new reactions
+ * are videos only, so there is no written reaction to place.
+ */
 
 /**
  * Question 6. Reactions made with the earlier sequence editor are not converted: they keep playing in the earlier

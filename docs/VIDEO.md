@@ -128,3 +128,20 @@ day; 1 GB per member; project cap 50 GB, configurable.
   uses 50 MiB (`supabase/config.toml`), enough for the tests.
 * Egress alerts at 50% and 80% of the bandwidth allowance are read from the
   Supabase dashboard; the Control Center flags storage against the cap.
+
+## v8.3: why a video under five minutes said "too large", and the fix (Dec 26, 2026)
+
+* What the app made was within the limit: 720p at 2.5 Mbps with 128 kbps sound is about 94 MiB for 5:00, under the
+  110 MiB the bucket, `app_video_upload_begin` and the Edge Function allow. The refusal came from the resumable upload
+  (Storage answered 413, which the app showed as `video_too_large`). Storage applies its own project-wide upload limit on
+  top of the bucket's (Supabase's default is 50 MB). Staging's was raised to 110 MB on Nov 26 (docs/video/DEVICE-TEST.md);
+  nothing records member Production's being raised, and Production's video acceptance used an 11-second clip
+  (docs/ACCEPTANCE-CHECKLIST.md T4). So every video that prepares to more than 50 MB (about 2:40 and longer at 720p) is
+  refused on Production, while short ones work.
+* App fix (no database change, no cost change): `planVideoBitrate` picks the picture's bitrate from the length and the
+  limit (at most 2.5 Mbps at 720p, as before, so no file is larger than before; lower only where needed to fit 90% of the
+  limit less 1 MiB). A result that still overshoots is converted once more at a lower bitrate. A Storage 413 is now its
+  own code (`video_storage_limit`, "code VIDEO-SIZE-LIMIT"), and the video is prepared once more to fit under 50 MB and
+  sent again, so posting works before the dashboard setting is changed (5:00 then gets about 1.1 Mbps).
+* Founder dashboard step (free on Pro): member Production (`brfdqkondnnzsguailcc`), Storage, Settings, "Upload file size
+  limit" (global file size limit): set it to 110 MB, as Staging. After that the second preparation never happens.

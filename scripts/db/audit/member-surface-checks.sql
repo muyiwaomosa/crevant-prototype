@@ -673,6 +673,23 @@ begin
   if to_regprocedure('public.app_champions_set_show(boolean,text)') is not null then
     expected := expected || array['public.app_champions_set_show(boolean,text)', 'public.app_champions_opt_in()'];
   end if;
+  -- Splitpost v8.1 (20270131600000): a post's colour skin and story, saved by its author on their own live original post
+  -- and read for live posts of visible members; tested in 99998, checked in 148.
+  if to_regprocedure('public.app_post_extras(uuid[])') is not null then
+    expected := expected || array['public.app_post_extras(uuid[])', 'public.app_set_post_extras(uuid,text,text)'];
+  end if;
+  -- Splitpost v8.3 (20270131980000): a comment or reply with a photo, the check before its upload, and the photo paths of
+  -- visible comments (members only; adding needs comment_photos); tested in 99999, checked in 157.
+  if to_regprocedure('public.app_comment_photos(uuid[])') is not null then
+    expected := expected || array['public.app_add_comment_photo(uuid,text,uuid,uuid,uuid,text)', 'public.app_comment_photo_ready()',
+                                  'public.app_comment_photos(uuid[])'];
+  end if;
+  -- Phone notifications (20270131990000): the caller's own choices and browsers (members only; everything but removing a browser
+  -- needs push_notifications); tested in 99999_push_notifications, checked in 158.
+  if to_regprocedure('public.app_push_state(text)') is not null then
+    expected := expected || array['public.app_push_state(text)', 'public.app_push_save(boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)',
+                                  'public.app_push_device_add(text,text,text,text)', 'public.app_push_device_remove(text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
@@ -770,6 +787,12 @@ begin
       if position('auth.uid()' in r.prosrc) = 0 or position('public.app_claim_access(p_code' in r.prosrc) = 0
          or position('email_confirmed_at' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then
         bad := bad || (r.proname || ': does not join only through the claim');
+      end if;
+    elsif r.proname = 'app_push_device_remove' then
+      -- 20270131990000: turning notifications off works for any signed-in account, on its own browsers only.
+      if position('where d.member_id = v_uid and (p_endpoint is null or d.endpoint = p_endpoint)' in r.prosrc) = 0 or position('v_uid uuid := auth.uid()' in r.prosrc) = 0
+         or position('not_signed_in' in r.prosrc) = 0 or r.prosrc ~* '\m(insert|update)\M' then
+        bad := bad || (r.proname || ': does not remove only the caller''s own browser');
       end if;
     elsif r.proname = 'app_joining_status' then
       -- R1.6: the caller's own state only, read only.

@@ -85,30 +85,6 @@ export function clock(seconds: number | null | undefined): string | null {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/**
- * The post's first line as its v8 headline, and the rest as its body (H10: real posts have no separate headline). A
- * first line longer than `max` breaks at its last comma, colon, semicolon or dash before `max`, the rest going to the
- * body, so no words are lost to the headline's clamp; with no such break the whole line is the headline.
- */
-export function splitHeadline(body: string, max = 60): { head: string; rest: string } {
-  const text = body.trim()
-  if (!text) return { head: '', rest: '' }
-  const nl = text.indexOf('\n')
-  const first = (nl === -1 ? text : text.slice(0, nl)).trim()
-  const after = nl === -1 ? '' : text.slice(nl + 1).trim()
-  if (first.length <= max) return { head: first, rest: after }
-  const window = first.slice(0, max)
-  const sentence = /^(.{12,}?[.!?])\s/.exec(first)
-  if (sentence && sentence[1].length <= max) return { head: sentence[1], rest: [first.slice(sentence[1].length).trim(), after].filter(Boolean).join('\n') }
-  const cut = Math.max(window.lastIndexOf(', '), window.lastIndexOf(': '), window.lastIndexOf('; '), window.lastIndexOf(' – '), window.lastIndexOf(' — '), window.lastIndexOf(' - '))
-  if (cut >= 12) {
-    const head = first.slice(0, cut).trim()
-    const tail = first.slice(cut + 1).replace(/^[\s–—-]+/, '').trim()
-    return { head, rest: [tail, after].filter(Boolean).join('\n') }
-  }
-  return { head: first, rest: after }
-}
-
 /** The dark the status bar takes over a full-bleed picture (white status text), the prototype's media scrim. */
 export const V8_ON_MEDIA_BAR = '#0d1426'
 

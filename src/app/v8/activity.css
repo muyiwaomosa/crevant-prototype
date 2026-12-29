@@ -1,0 +1,197 @@
+/*
+ * Activity under design_v3, the calmer look (activityV8.tsx). Every selector starts with :root[data-design-v3].
+ */
+:root[data-design-v3] .v8a-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 4px;
+}
+:root[data-design-v3] .v8a-title {
+  margin: 0;
+  font: 800 28px/1.1 var(--v8-font-display) !important;
+  font-stretch: var(--v8-title-stretch) !important;
+  letter-spacing: -0.02em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8a-mark {
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font: 600 14px/1 var(--v8-font-body);
+  color: var(--v8-link);
+}
+:root[data-design-v3] .v8a-tabs {
+  margin: 4px 0 20px;
+}
+:root[data-design-v3] .v8a-tabs > button {
+  flex: 1 1 auto;
+}
+:root[data-design-v3] .v8a-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e4ebfc;
+  font: 700 12px/1 var(--v8-font-body);
+  color: var(--v8-cobalt);
+}
+:root[data-design-v3][data-theme='dark'] .v8a-count {
+  background: #ffffff;
+}
+:root[data-design-v3] .v8a-day,
+:root[data-design-v3] .v8a h2 {
+  margin: 0 0 4px;
+  padding: 0 4px;
+  font: 700 18px/24px var(--v8-font-body);
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8a-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8a-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root[data-design-v3] .v8a-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 6px 4px;
+  border-radius: 0;
+  text-align: left;
+}
+:root[data-design-v3] .v8a-open:hover {
+  background: var(--v8-surf);
+}
+:root[data-design-v3] :is(.v8a-open, .v8a-mark, .v8a-follow):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 0;
+}
+:root[data-design-v3] .v8a-faces {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 50px;
+}
+:root[data-design-v3] .v8a-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  padding: 2px;
+  border: 3px solid var(--pc);
+  border-radius: 999px;
+  background: var(--v8-bg);
+}
+:root[data-design-v3] .v8a-faces[data-many] > .v8a-ring {
+  border-width: 2px;
+}
+:root[data-design-v3] .v8a-faces[data-many] > .v8a-ring + .v8a-ring {
+  inset: auto 0 0 auto;
+}
+:root[data-design-v3] .v8a-text {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-design-v3] .v8a-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
+  font: 500 15px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8a-line b {
+  font-weight: 700;
+}
+:root[data-design-v3] .v8a-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8a-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v8-coral);
+}
+:root[data-design-v3] .v8a-thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  width: 48px;
+  height: 56px;
+  border-radius: 0;
+  background: var(--v8-surf);
+}
+:root[data-design-v3] .v8a-thumb[data-reaction] {
+  overflow: visible;
+  width: 52px;
+  height: 60px;
+  border-radius: 0;
+  background: none;
+}
+:root[data-design-v3] .v8a-follow {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: #e4ebfc;
+  font: 600 14px/1 var(--v8-font-body);
+  color: var(--v8-cobalt);
+}
+:root[data-design-v3] .v8a-follow::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+:root[data-design-v3] .v8a-follow[aria-pressed='true'] {
+  background: var(--v8-surf);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3][data-theme='dark'] .v8a-follow {
+  background: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8a-follow[aria-pressed='true'] {
+  background: var(--v8-surf);
+  color: #ffffff;
+}
+/* The other tabs' lists (conversations, the member's own): no boxes, the same quiet rows. */
+:root[data-design-v3] .v8a :is(.rounded-card, .divide-hairline) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-design-v3] .v8a .divide-hairline > * + * {
+  border-top: 0;
+}
+:root[data-design-v3] .v8a .sp-act-unread {
+  background: none;
+}
+:root[data-design-v3] .v8a [data-testid='activity-conversation-title'] {
+  font: 600 15px/20px var(--v8-font-body);
+  letter-spacing: 0;
+}
+:root[data-design-v3] .v8a [data-testid='my-activity-item'] {
+  padding: 10px 4px;
+}

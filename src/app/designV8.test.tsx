@@ -71,7 +71,7 @@ describe('the v8 token layer', () => {
     expect(selectors.length).toBeGreaterThan(60)
     for (const s of selectors) {
       if (/^(from|to|\d+%)$/.test(s)) continue
-      for (const part of s.split(',').map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
+      for (const part of s.split(/,(?![^()]*\))/).map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
     }
     // Keyframes are named v8-* (no clash with the app's own).
     for (const m of bare.matchAll(/@keyframes ([\w-]+)/g)) expect(m[1]).toMatch(/^v8-/)
@@ -117,7 +117,7 @@ describe('the v8 token layer', () => {
     // Radii, spacing, motion and glass exist.
     for (const t of ['--v8-r-xs', '--v8-r-s', '--v8-r-m', '--v8-r-l', '--v8-r-xl', '--v8-r-pill', '--v8-s1', '--v8-s2', '--v8-s3', '--v8-s4', '--v8-s5', '--v8-s6', '--v8-s8', '--v8-spring', '--v8-ease', '--v8-dur-xs', '--v8-dur-s', '--v8-dur-m', '--v8-dur-l', '--v8-dur-xl', '--v8-glass-blur', '--v8-glass-blur-bar', '--v8-pcsh', '--v8-tbsh'])
       expect(() => token('light', t), t).not.toThrow()
-    expect(token('light', '--v8-r-xl')).toBe('34px')
+    expect(token('light', '--v8-r-xl')).toBe('0px')
   })
 
   it('replaces the design_v3 look: its ground, card, ink, line, link and ring tokens point at v8 in both skins', () => {
@@ -286,7 +286,7 @@ describe('44px targets and focus rings', () => {
     expect(rule(':root[data-design-v3] .sp3-header .sp3-cp')).toMatch(/min-height:\s*44px/)
     expect(rule(":root[data-design-v3] .sp3-header [data-testid='header-actions'] > a")).toMatch(/width:\s*44px;[\s\S]*height:\s*44px/)
     expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-tab')).toMatch(/min-height:\s*56px/)
-    expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-create')).toMatch(/width:\s*60px;[\s\S]*height:\s*60px/)
+    expect(rule(':root[data-design-v3] .sp3-tabbar .sp3-create')).toMatch(/width:\s*56px;[\s\S]*height:\s*56px/)
     expect(rule(':root[data-design-v3] .v8-glass-btn')).toMatch(/width:\s*max\(44px, var\(--v8-size, 36px\)\);[\s\S]*height:\s*max\(44px/)
     expect(rule(':root[data-design-v3] .v8-pill')).toMatch(/min-height:\s*44px/)
     expect(rule(':root[data-design-v3] .v8-chip')).toMatch(/min-height:\s*44px/)

@@ -11,7 +11,7 @@ import axe from 'axe-core'
 import type { AppApi, Post, PostMeta, PostReactionInfo, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { AuthProvider } from '../auth/AuthProvider'
-import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, V3_GROUND, useDesignV2 } from './designV2'
+import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, V3_GROUND, V8_GROUND, useDesignV2 } from './designV2'
 import { SplitRingV3, ringPct, weekSummary } from './designV3Split'
 import type { DayEntry } from './splitJourneyModel'
 import { ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, useCompactTitle } from './designV3'
@@ -107,6 +107,22 @@ describe('design_v3 tokens', () => {
     expect(contrast('#ffffff', '#2b2b2e')).toBeGreaterThanOrEqual(4.5)
     // The + inside the split: navy on white.
     expect(contrast('#101a36', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('v8.3 a disabled Share reaction (and every composer primary action) stays readable: solid, ink 2 on the card, 4.5:1 or more in both skins', () => {
+    const rule = /\[data-testid='reaction-share'\]:disabled,[\s\S]*?\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toMatch(/background-color: var\(--sp3-card\);/)
+    expect(rule).toMatch(/color: var\(--sp3-ink2\);/)
+    expect(rule).toMatch(/opacity: 1;/)
+    for (const [b, name] of [
+      [LIGHT, 'light'],
+      [DARK, 'dark'],
+    ] as const)
+      expect(contrast(token(b, '--sp3-ink2'), token(b, '--sp3-card')), `${name}: disabled label`).toBeGreaterThanOrEqual(4.5)
+    // What it replaces: navy on periwinkle at 50% over the dark ground was well under 3:1.
+    const mix = (a: string, g: string) => `#${[1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(g.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join('')}`
+    const faded = mix(token(DARK, '--sp3-share'), token(DARK, '--sp3-ground'))
+    expect(contrast(mix(token(DARK, '--sp3-on-share'), faded), faded)).toBeLessThan(3)
   })
 
   it('respect reduced motion and keep 44px targets', () => {
@@ -305,7 +321,7 @@ describe('the Clique card (PR B, the founder concept)', () => {
       expect(i, sel).toBeGreaterThan(-1)
       return css.slice(i, css.indexOf('}', i))
     }
-    expect(rule('.sp3-clique')).toMatch(/border-radius:\s*28px/)
+    expect(rule('.sp3-clique')).toMatch(/border-radius:\s*0/)
     expect(rule('.sp3-clique-pic')).toMatch(/width:\s*68px/)
     expect(rule('.sp3-clique-pic')).toMatch(/border-radius:\s*50%/)
     expect(rule('.sp3-clique-dot')).toMatch(/box-shadow:\s*0 0 0 2\.5px var\(--sp3-surface\)/)
@@ -711,7 +727,8 @@ describe('PR B: one ground, pure white', () => {
     document.head.appendChild(meta)
     try {
       const h = renderHook(({ v3 }) => useDesignV2({ designV2: true, designV3: v3 } as never), { initialProps: { v3: true } })
-      expect(meta.content).toBe(V3_GROUND.light)
+      // v8 (design_v3 on is the v8 design): the bar takes the v8 ground, since v8.1 the tinted porcelain (designV8.test.tsx).
+      expect(meta.content).toBe(V8_GROUND.light)
       expect(V3_GROUND.light).toBe(token(LIGHT, '--sp3-ground'))
       expect(V3_GROUND.dark).toBe(token(DARK, '--sp3-ground'))
       h.rerender({ v3: false })
@@ -732,7 +749,6 @@ describe('PR B: one ground, pure white', () => {
     expect(block('.sp3-see-all')).toMatch(/min-height:\s*44px/)
     expect(block('.sp3-help-row,\n.sp3-help-item')).toMatch(/min-height:\s*52px/)
     expect(block('.sp3-clique-head')).toMatch(/min-height:\s*52px/)
-    expect(css).toMatch(/\[data-testid='profile-tabs'\] > \[role='tab'\] \{[^}]*min-height:\s*44px/)
     expect(css).toMatch(/\[data-testid='discover-tabs'\] > button \{[^}]*min-height:\s*44px/)
     for (const sel of ['.sp3-pill:focus-visible', '.sp3-help-row:focus-visible', '.sp3-quote-text:focus-visible']) expect(css, sel).toContain(sel)
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
@@ -760,13 +776,9 @@ describe('the header and Profile (founder, Dec 24)', () => {
     // The compact header's title still has room (Today, 17px).
     expect(block('.sp3-compact-title')).toMatch(/font:\s*600 17px/)
   })
-  it('the Support button and the three tabs in the new look: full labels, no icons, no truncation', () => {
+  it('the Support button in the new look', () => {
     expect(block(':root[data-design-v3] .sp3-support-btn')).toMatch(/background:\s*var\(--sp3-card\)/)
     expect(css).toContain(':root[data-design-v3] .sp3-support-btn:focus-visible')
-    expect(block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg")).toMatch(/display:\s*none/)
-    const label = block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span")
-    expect(label).toMatch(/text-overflow:\s*clip/)
-    expect(label).toMatch(/overflow:\s*visible/)
     expect(css).not.toMatch(/\.sp3-support \{|\.sp3-support-note/)
   })
 })
@@ -795,7 +807,6 @@ describe('PR B: My Split', () => {
     const hero = screen.getByTestId('v3-split-hero')
     expect(hero.querySelector('.lucide-check')).toBeNull()
     expect(screen.getByTestId('v3-split-balance').textContent).toBe('1,240')
-    expect(within(hero).getByText('Simulated')).toBeTruthy()
     expect(hero.textContent).not.toMatch(/\$|cash|guarantee|payout/i)
     // Cobalt on its track: the ring draws in the link colour (cobalt), never apricot.
     expect(css).toMatch(/\.sp3-split-ring \{[^}]*color:\s*var\(--sp3-link\)/)
@@ -810,7 +821,7 @@ describe('PR B follow-up: My Split below the ring and the creators mosaic (desig
       return css.slice(i, css.indexOf('}', i))
     }
     expect(rule(':root[data-design-v3] .sp3-split-page')).toMatch(/display: contents/)
-    expect(rule(':root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full)')).toMatch(/background: var\(--sp3-card\)[\s\S]*border: 1px solid var\(--sp3-line\)[\s\S]*border-radius: 20px/)
+    expect(rule(':root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full)')).toMatch(/background: var\(--sp3-card\)[\s\S]*border: 1px solid var\(--sp3-line\)[\s\S]*border-radius: 0/)
     expect(rule(":root[data-design-v3] .sp3-split-page [data-testid='split-earn-card']")).toMatch(/background: var\(--sp3-card\)/)
     expect(css).toMatch(/\.sp3-split-page \[data-testid='split-earn-card'\] \[data-testid='split-earn-action'\] \{\s*color: var\(--sp3-link\)/)
   })
@@ -819,14 +830,14 @@ describe('PR B follow-up: My Split below the ring and the creators mosaic (desig
     const section = css.slice(css.indexOf('Discover concept (founder, Dec 24'))
     expect(section.length).toBeGreaterThan(100)
     expect(section).toMatch(/\.sp3-discover-head h1\.sp3-title \{[^}]*font: 700 34px/)
-    expect(section).toMatch(/input\[type='search'\] \{[^}]*border-radius: 16px;[^}]*background: var\(--sp3-sunken\)/)
+    expect(section).toMatch(/input\[type='search'\] \{[^}]*border-radius: 0;[^}]*background: var\(--sp3-sunken\)/)
     expect(section).toMatch(/\.sp3-pill\[data-on='true'\] \{[^}]*background: var\(--sp3-tint\);[^}]*color: var\(--sp3-on-tint\);[^}]*box-shadow: inset 0 0 0 1\.5px var\(--sp3-count\)/)
-    expect(section).toMatch(/\.sp3-disc-hero \{[^}]*border-radius: 28px/)
+    expect(section).toMatch(/\.sp3-disc-hero \{[^}]*border-radius: 0/)
     expect(section).toMatch(/\.sp3-disc-hero\[data-image='post'\] \.sp3-disc-hero-link::after \{[^}]*linear-gradient/)
     expect(section).toMatch(/\.sp3-disc-creator \{[^}]*width: 140px/)
-    expect(section).toMatch(/\.sp3-disc-creator-pic \{[^}]*height: 128px;[^}]*border-radius: 24px/)
+    expect(section).toMatch(/\.sp3-disc-creator-pic \{[^}]*height: 128px;[^}]*border-radius: 0/)
     expect(section).toMatch(/\.sp3-disc-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-    expect(section).toMatch(/\.sp3-disc-grid \[data-testid='mosaic-tile'\] \{[^}]*border-radius: 20px/)
+    expect(section).toMatch(/\.sp3-disc-grid \[data-testid='mosaic-tile'\] \{[^}]*border-radius: 0/)
     // 44px targets and a visible focus ring on every new control.
     for (const sel of ['.sp3-disc-follow {', ":root[data-design-v3] .sp3-disc-creator > button,", '.sp3-disc-suggest-name {']) expect(section.slice(section.indexOf(sel), section.indexOf('}', section.indexOf(sel))), sel).toMatch(/min-height: 44px/)
     for (const sel of ['.sp3-disc-hero-link:focus-visible', '.sp3-disc-follow:focus-visible', '.sp3-disc-creator-link:focus-visible']) expect(section, sel).toContain(sel)

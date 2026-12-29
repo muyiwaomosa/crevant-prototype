@@ -34,8 +34,24 @@ begin
   if cond is not true then raise exception 'FAIL: pkgc: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
--- A take as member m on post p with request id rq (text only).
+-- A take as member m on post p with request id rq, with a stored video of m's own (v8.3, 20270131970000: reactions are
+-- videos). pg_temp.written_take: the same with no video, refused since 20270131970000.
+create function pg_temp.clip(m text) returns uuid language plpgsql as $$
+declare r jsonb; v uuid;
+begin
+  r := pg_temp.q(m, 'select to_jsonb(b.upload_id) from public.app_video_upload_begin(2000000, 20000, ''post'') b');
+  perform pg_temp.ok(pg_temp.err(r) is null, 'upload by ' || m || ': ' || r::text);
+  v := (r #>> '{}')::uuid;
+  set local role service_role;
+  perform public.svc_video_upload_stored(v, 2000000, 1280, 720, 20000, 'avc1');
+  reset role;
+  return v;
+end $$;
 create function pg_temp.take(m text, p uuid, body text, rq text) returns jsonb language sql as $$
+  select pg_temp.q(m, pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid, %L::uuid))', p, body,
+                                        ('00000000-0000-4000-9000-0000000000' || rq), pg_temp.clip(m)));
+$$;
+create function pg_temp.written_take(m text, p uuid, body text, rq text) returns jsonb language sql as $$
   select pg_temp.q(m, pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', p, body, ('00000000-0000-4000-9000-0000000000' || rq)));
 $$;
 
@@ -54,6 +70,9 @@ insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['01', '02', '03', '04', '05', '06']) n on conflict do nothing;
 select ops.set_policy_requirements('fan', null, null, null, null, 'pkgc test: none required');
 select ops.set_policy_requirements('founder', null, null, null, null, 'pkgc test: none required');
+-- Video posts open (a take is a video since 20270131970000).
+update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
+update ops.feature_switches set enabled = true where feature = 'video_posts';
 -- R, B and X follow A; N does not.
 insert into social.follows (follower_id, creator_id) select pg_temp.u(n), pg_temp.u('02') from unnest(array['03', '04', '06']) n;
 
@@ -103,7 +122,7 @@ begin
   perform pg_temp.ok(pg_temp.err(pg_temp.take('03', a1, 'Another take', '04')) = 'already_reacted', 'one take per member per original');
   perform pg_temp.ok(pg_temp.err(pg_temp.take('02', a1, 'Own', '05')) = 'cannot_react_own', 'never on one''s own post');
   perform pg_temp.ok(pg_temp.err(pg_temp.take('06', t1, 'Take on a take', '06')) = 'reaction_of_reaction', 'never on a take');
-  perform pg_temp.ok(pg_temp.err(pg_temp.take('06', a1, '', '07')) is not null, 'an empty take is refused (the post rules)');
+  perform pg_temp.ok(pg_temp.err(pg_temp.written_take('06', a1, '', '07')) = 'reaction_video_required', 'a take with no video is refused (20270131970000)');
   perform pg_temp.ok((select count(*) from social.posts where author_id = pg_temp.u('06')) = 0, 'a refused take leaves no post');
   perform pg_temp.ok(pg_temp.err(pg_temp.take('06', gen_random_uuid(), 'x', '08')) = 'not_found', 'an unknown post is not found');
   -- Blocks: A blocks B; B can neither see nor take A's posts.

@@ -1,0 +1,111 @@
+/*
+ * Posts, "the mix" (design_v3; founder, Dec 28, 2026; postLook.ts): who posted above a clean photo, who reacted on it, the
+ * caption and the actions under it. On top of feed.css, which is "the cover" on its own: every rule here needs
+ * data-look='mix', so with the other look on nothing in this file matches.
+ */
+/* Straight edges, and one margin (founder, Dec 28, 2026): who, the photo, the caption and the first icon share a line. */
+:root[data-design-v3] .v8f-post[data-look='mix'] {
+  --v8f-g: 12px;
+}
+:root[data-design-v3] .v8h-fold > .v8f-post[data-look='mix'] .v8f-acts {
+  padding-left: 3px;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-head {
+  position: relative;
+  padding: 4px 0 10px var(--v8f-g);
+  border-radius: 0;
+  background: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-face {
+  box-shadow: none;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-who {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-who > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-who small {
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover {
+  --v8f-edge: 0px;
+  margin: 0 var(--v8f-g);
+}
+/* A reaction post's two pictures: straight as well, in the same margins. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cf {
+  margin: 0 var(--v8f-g);
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8rt[data-size='home'] {
+  --r: 0px;
+  --q: 0px;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8rt[data-size='home'] .v8rt-corner {
+  border-radius: 0;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cf-open {
+  border-radius: 0;
+}
+/* A landscape one at its own shape: with no words on it there is nothing to make room for. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] [data-testid='post-video-sound-cue'] {
+  top: 12px;
+}
+/* The shade is only as tall as the row of faces on it. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] > .v8f-foot {
+  padding-top: 40px;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill']:not([data-kind='video']) > .v8f-foot {
+  padding-bottom: 8px;
+  background: linear-gradient(0deg, rgb(8 12 26 / 0.7), rgb(8 12 26 / 0.6) calc(100% - 44px), rgb(8 12 26 / 0.24) calc(100% - 20px), rgb(8 12 26 / 0));
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot {
+  background: linear-gradient(0deg, rgb(8 12 26 / 0), rgb(8 12 26 / 0.3) 44px, rgb(8 12 26 / 0.64) 70px, rgb(8 12 26 / 0.6) calc(100% - 44px), rgb(8 12 26 / 0.24) calc(100% - 20px), rgb(8 12 26 / 0));
+}
+/* Words alone: still a cover, with who posted above it. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='words'] {
+  min-height: 300px;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='words'] > .v8f-foot {
+  padding: 26px 22px 14px;
+}
+
+/* The caption, under the photo. */
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-card > .v8f-cap {
+  padding: 12px var(--v8f-g) 0;
+  color: var(--v8-ink);
+  font: 450 16px/23px var(--v8-font-body);
+  letter-spacing: 0;
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-card > .v8f-cap .v8f-cap-more {
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cap-full {
+  padding: 12px var(--v8f-g) 0;
+}
+
+/* The post's own page: Back sits in the row of who posted, then stays as the page scrolls. */
+:root[data-design-v3] .v8f-post[data-look='mix'].v8o-post .v8f-head {
+  padding: calc(env(safe-area-inset-top) + 6px) 8px 10px 66px;
+}
+
+/* Clique catch up: its own row says who, so only the menu of this one is shown, beside Close. */
+:root[data-design-v3] .v8s-post .v8f-post[data-look='mix'] .v8f-card {
+  position: relative;
+}
+:root[data-design-v3] .v8s-post .v8f-post[data-look='mix'] .v8f-head {
+  position: absolute;
+  right: 50px;
+  padding: 0;
+}
+
+/* The post page: the first icon and React end where the photo does. */
+@media (max-width: 399.98px) {
+  :root[data-design-v3] .v8o-post.v8f-post[data-look='mix'] .v8f-acts {
+    padding: 8px var(--v8f-g) 6px 6px;
+  }
+}

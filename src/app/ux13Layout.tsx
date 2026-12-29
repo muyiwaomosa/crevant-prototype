@@ -1,4 +1,3 @@
-import { SplitGlyph } from './designV3'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
@@ -86,8 +85,8 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
  * action); Settings opens /app/settings. Saved stays in the Profile.
  */
 export function SignatureHeaderEnd({ quiet = false }: { quiet?: boolean } = {}) {
-  // Premium redesign (design_v3, `quiet`; founder, Dec 24): Insights and Settings back at the top on phones too, as quiet
-  // 44px icons before the bell: Connection Points, Insights, Settings, then the bell (designV3.css keeps it within 320px).
+  // design_v3 (`quiet`): Insights, Settings, then the bell beside Connection Points (founder, Dec 28, 2026: Insights and
+  // Settings back at the top).
   const insights = (
     <NavLink key="insights" to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
       <NavIcons.insights />
@@ -170,11 +169,10 @@ export function HeaderPoints({ quiet = false }: { quiet?: boolean } = {}) {
   ]
     .filter(Boolean)
     .join(' ')
-  // Premium redesign (design_v3, `quiet`): a tiny split glyph, the number and "CP", no bar; the same link and name.
+  // Premium redesign (design_v3, `quiet`): the number and "CP", no bar; the same link and name.
   if (quiet)
     return (
       <Link to="/app/split" aria-label={said} className="sp3-cp" data-testid="header-points" data-tour="score" data-goal={goal?.kind ?? 'pending'} data-paused={paused ? 'true' : undefined} data-design="v3">
-        <SplitGlyph />
         <span data-testid="header-points-balance" data-value={balance}>
           {fmt(shown)}
         </span>
@@ -369,7 +367,7 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
   const tile = 'flex w-[4.75rem] flex-col items-center gap-1.5 rounded-[14px] text-meta font-semibold leading-tight text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
   const frame = 'relative block h-[5.75rem] w-full rounded-[14px] border-[1.5px] border-accent-edge bg-surface-card p-[3px]'
   return (
-    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
+    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-1 pt-5" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
       <ul ref={row} className="no-scrollbar relative flex gap-3 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none]" data-testid="clique-strip">
         {clique.map((c) => {
           const fresh = c.unseenCount > 0

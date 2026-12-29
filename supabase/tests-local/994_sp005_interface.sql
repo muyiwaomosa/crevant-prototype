@@ -32,6 +32,17 @@ begin
   if cond is not true then raise exception 'FAIL: sp005 interface: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
+-- v8.3 (20270131970000): reactions are videos. A stored video upload of member m's own, made directly (test only).
+create function pg_temp.vclip(m text) returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, feed_bytes, stored_at,
+                                    duration_ms, codec, declared_bytes)
+  values (v, pg_temp.u(m), 'video', pg_temp.u(m) || '/' || v || '.mp4', pg_temp.u(m) || '/' || v || '-poster.jpg', 'stored', 1280, 720,
+          2000000, 60000, now(), 20000, 'avc1', 2000000);
+  return v;
+end $$;
+grant execute on function pg_temp.vclip(text) to authenticated;
 create function pg_temp.rq(rq text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-9000-0000000099' || rq)::uuid $$;
 grant execute on function pg_temp.rq(text) to authenticated, anon;
 -- The post ids member m sees in member p's list of kind k.
@@ -56,6 +67,10 @@ insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['01', '02', '03', '04', '05']) n on conflict do nothing;
 select ops.set_policy_requirements('fan', null, null, null, null, 'sp5i test: none required');
 select ops.set_policy_requirements('founder', null, null, null, null, 'sp5i test: none required');
+
+-- Video posts open (a take is a video since 20270131970000).
+update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
+update ops.feature_switches set enabled = true where feature = 'video_posts';
 
 \o
 do $$
@@ -97,7 +112,7 @@ begin
   r := pg_temp.q('03', pg_catalog.format('select to_jsonb(public.app_create_post(%L, %L::uuid))', 'B own', pg_temp.rq('03')));
   b1 := (r #>> '{}')::uuid;
   update social.posts set created_at = now() - interval '1 hour' where id = b1;
-  r := pg_temp.q('03', pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', p1, 'B reacts', pg_temp.rq('04')));
+  r := pg_temp.q('03', pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid, %L::uuid))', p1, 'B reacts', pg_temp.rq('04'), pg_temp.vclip('03')));
   perform pg_temp.ok(pg_temp.err(r) is null, 'B reacts to A: ' || r::text);
   t1 := (r #>> '{}')::uuid;
   perform pg_temp.ok(pg_temp.err(pg_temp.q('04', pg_catalog.format('select to_jsonb(public.app_repost(%L::uuid))', p1))) is null, 'C reposts A');

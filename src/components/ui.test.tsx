@@ -59,7 +59,7 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(container.querySelector('[data-testid="menu"]')!.contains(dialog)).toBe(false)
     const layer = dialog.closest('[data-sheet-layer]')!
     expect(layer.parentElement).toBe(document.body)
-    expect(layer.className).toContain('z-50')
+    expect(layer.className).toContain('z-[65]')
     // The members area's base text, which it used to inherit from the shell.
     expect(layer.className).toContain('text-body')
     expect(layer.className).toContain('leading-[1.5]')

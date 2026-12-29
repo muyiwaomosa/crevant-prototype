@@ -3,11 +3,17 @@
 // with full-width photo cards, a Clique of four (two with something new) and three reactions from the Clique to
 // Marcus's photo (gathered into the reactions rail). &v3=0 shows the same Home with design_v3 off. Sample people and
 // photos only; nothing is sent anywhere.
+import TAXONOMY from '../../../docs/sp-ux-002/v1.3/taxonomy/content-taxonomy.v0.3.json'
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
 import { v8OtherOverrides } from './v8other'
 import { premiumSplitOverrides } from './premiumSplit'
 import { withV8Home } from './v8home'
+import { withV8Discover } from './v8discover'
+import { withV81Post } from './v81post'
+import { withV83ReactView } from './v83reactview'
+import { withV83CommentPhotos } from './v83commentPhotos'
+import { withPush } from './push'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -113,6 +119,25 @@ export function premiumOverrides(o: {
             { id: 'pc3', postId: pid, author: o.noor, body: 'Which stall?', createdAt: o.ago(0.05), isMine: false },
           ]
         : ((await base.comments!(pid)) as never),
+    // The conversation on Priya's post (conversations on, as on Staging): the same three comments in the threaded view, so
+    // a comment can be checked without "Share as your reaction" (founder decision, Dec 27: reactions are videos only).
+    conversation: async (pid: string) =>
+      pid === lead.id
+        ? {
+            postId: pid,
+            enabled: true,
+            isCreator: false,
+            state: 'none' as const,
+            readAt: o.ago(1),
+            unread: 0,
+            pinnedId: null,
+            comments: [
+              { id: 'pc1', parentId: null, rootId: null, author: o.lena, replyTo: null, body: 'Those figs! Save me a few for Sunday.', createdAt: o.ago(0.2), isMine: false, hidden: false },
+              { id: 'pc2', parentId: null, rootId: null, author: o.marcus, replyTo: null, body: 'Wild garlic season is the best season. Pesto incoming?', createdAt: o.ago(0.1), isMine: false, hidden: false },
+              { id: 'pc3', parentId: 'pc1', rootId: 'pc1', author: o.noor, replyTo: o.lena, body: 'Which stall?', createdAt: o.ago(0.05), isMine: false, hidden: false },
+            ],
+          }
+        : null,
     postReactions: async (ids: string[]) => {
       const rest = (await base.postReactions!(ids.filter((i) => !reactionIds.has(i)))) as Record<string, PostReactionInfo>
       return { ...rest, ...Object.fromEntries(ids.filter((i) => reactionIds.has(i)).map((i) => [i, info({ state: 'available', originalCreator: o.marcus, original: ORIGINAL })])) }
@@ -124,9 +149,25 @@ export function premiumOverrides(o: {
     ...v8OtherOverrides({ original, reactions, lead, later, people: [o.priya, o.lena, o.theo, o.noor], base }),
   } as Partial<AppApi>
   // v8 Home (design_v3): the reactions rails and strips (v8home.ts).
-  const v8 = withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya })
+  // Splitpost v8.1 (v81post.ts): post skins and stories (&px=1).
+  const v8 = withV81Post(withV83ReactView(withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya }), { photo, post, lena: o.lena, marcus: o.marcus, ago: o.ago, lead }), { lead, later, original })
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
-  return { ...v8, ...premiumSplitOverrides(v8, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
+  // v8.1 Discover (&disc=long) and the Clique member screen's catch-up read (v8discover.ts).
+  const v81 = withV8Discover(v8, { post, photo, priya: o.priya, marcus: o.marcus, noor: o.noor, lena: o.lena })
+  // v8.3 photos in comments (&cp=1, v83commentPhotos.ts): comment_photos on and photo comments on Priya's market haul.
+  // Phone notifications (&push=1, push.ts).
+  const v83 = withPush(withV83CommentPhotos(v81, { leadId: lead.id, me: o.me, lena: o.lena, marcus: o.marcus, noor: o.noor, ago: o.ago }))
+  // Create: the taxonomy's own categories and topics, and people to mention.
+  const create: Partial<AppApi> = {
+    postLabelOptions: async () => ({
+      subjects: TAXONOMY.interests.map((i) => ({ id: i.id, label: i.label, legacySlug: i.id.replace('int.', ''), sensitivity: i.sensitivity })),
+      topics: TAXONOMY.topics.filter((t) => t.status !== 'deprecated').map((t) => ({ id: t.id, label: t.label, subject: t.interest, sensitivity: t.sensitivity })),
+      purposes: [],
+      suggested: { subjects: ['int.food', 'int.travel'], topics: [], purposes: [] },
+    }),
+    mentionSuggestions: async (text: string) => [o.priya, o.noor, o.hana, o.lena, o.theo, o.marcus].filter((m) => `${m.username} ${m.displayName}`.toLowerCase().includes(text)).map((m) => ({ ...m, connected: true })) as never,
+  }
+  return { ...v83, ...create, ...premiumSplitOverrides(v83, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */

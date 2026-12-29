@@ -551,7 +551,8 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     const header = await screen.findByTestId('profile-header')
     await waitFor(() => expect(screen.getByTestId('profile-header').dataset.designV3).toBe('on'))
     // Never the username twice, never the name twice, anywhere on the page's header.
-    expect(countIn(header, '@grace')).toBe(1)
+    // (Read out once; the bar's own @grace is decoration.)
+    expect(within(header).getAllByText('@grace').filter((e) => !e.closest('[aria-hidden="true"]'))).toHaveLength(1)
     expect(within(header).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Grace Mensah'])
     expect(await within(header).findByTestId('profile-followed-by')).toBeTruthy()
     expect(screen.getByTestId('profile-followed-by').textContent).toBe('Followed by Lena Fischer and Noor Haddad')
@@ -570,8 +571,11 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(row.textContent).not.toMatch(MONEY)
     // Nothing about support is read or written.
     expect(log.filter((k) => /support/i.test(k))).toEqual([])
-    // Posts and Reactions, as the segmented control (v8: with the member's counts).
-    await waitFor(() => expect(tabNames()).toEqual(['Posts · 120', 'Reactions · 8']))
+    // The member's counts as one row, never a Clique's; then the tabs.
+    await waitFor(() => expect(within(header).getByTestId('v8-stat-posts').textContent).toBe('120Posts'))
+    expect(within(header).getByTestId('v8-stat-reactions').textContent).toBe('8Reactions')
+    expect(within(header).queryByTestId('v8-stat-clique')).toBeNull()
+    expect(within(screen.getByTestId('profile-tabs')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Posts', 'Reactions'])
   })
 
   it('Staging (gate open): the Support sheet leads with one-time support and monthly membership, both "Coming later", then the free ways', async () => {
@@ -691,10 +695,10 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     for (const id of ['v3-support-card', 'profile-followed-by', 'v3-help-toggle']) expect(screen.queryByTestId(id), id).toBeNull()
   })
 
-  it('tabs: exactly Posts, Reactions and Saved on your own profile (no Reposts), full labels; visitors Posts and Reactions', async () => {
+  it('tabs: exactly Posts and Saved on your own profile (no Reposts, no Reactions tab: v8.2), full labels', async () => {
     const { api } = makeApi(V3, { memberShares: async () => [post('s1', 'Reposted', GRACE)] })
     renderAt('/app/profile', api)
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Saved']))
     expect(screen.queryByRole('tab', { name: 'Reposts' })).toBeNull()
     expect(screen.queryByTestId('profile-shared')).toBeNull()
     for (const t of within(screen.getByTestId('profile-tabs')).getAllByRole('tab')) expect(t.textContent).toBe(t.querySelector('span')!.textContent)
@@ -702,7 +706,7 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     cleanup()
     clearLoadCache()
     renderAt('/app/profile?tab=reposts', api)
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Saved']))
     expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
   })
 

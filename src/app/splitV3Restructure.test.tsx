@@ -340,11 +340,12 @@ describe('My Split restructure (design_v3): gates and accessibility', () => {
     }
     expect(rule('.sp3-earn-row,\n.sp3-more-row')).toMatch(/min-height: (4[4-9]|[5-9]\d)px/)
     expect(rule('.sp3-more-row')).toMatch(/min-height: (4[4-9]|[5-9]\d)px/)
-    expect(rule('.sp3-earn-rules')).toMatch(/min-height: 44px/)
-    expect(css).toMatch(/\.sp3-earn-row:focus-visible,\n\.sp3-more-row:focus-visible,\n\.sp3-earn-rules:focus-visible \{[^}]*outline: 2px solid/)
+    const look = readFileSync(join(process.cwd(), 'src/app/v8/split.css'), 'utf8')
+    expect(look).toMatch(/\.sp3-earn-rules \{[^}]*min-height: 44px;[^}]*color: var\(--v8-link\)/)
+    expect(look).toMatch(/:is\(\.sp3-earn-list \.sp3-earn-row, \.sp3-earn-rules\):focus-visible \{[^}]*outline: 2px solid/)
+    expect(look).toMatch(/\.sp3-more-row:focus-visible \{[^}]*outline: 2px solid/)
     // Words take the AA tokens (tested for contrast in designV3.test.tsx): ink on the card, ink2 for the lines.
-    expect(rule('.sp3-earn-line,\n.sp3-more-status')).toMatch(/color: var\(--sp3-ink2\)/)
-    expect(rule('.sp3-earn-rules')).toMatch(/color: var\(--sp3-link\)/)
+    expect(rule('.sp3-more-status')).toMatch(/color: var\(--sp3-ink2\)/)
     // The ring's track is quiet (no tick, no apricot).
     expect(css.slice(css.indexOf('My Split restructure'))).not.toMatch(/apricot|#f5a|#e8a/i)
   })

@@ -10,9 +10,11 @@ import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
 import { forgetPostLists } from './loadCache'
 import { rememberPostStyle } from './postStyle'
+import { rememberPostExtras } from './postExtras'
 import { isPlain, type TextStyle } from './textStyle'
 import { rememberPublished } from './recentPosts'
 import { UploadBadge } from './uploadBadge'
+import { notePublished } from '../push'
 
 /**
  * Publishing that doesn't hold the member on the composer (SP-UX-002
@@ -44,7 +46,23 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
   if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
+  if (post.extras) await saveExtras(api, id, post.extras)
   return id
+}
+
+/**
+ * Splitpost v8.1: the post's skin and story are saved once the post exists (app_set_post_extras), like the style. If
+ * that call fails, the post stands as published: Auto, without its story.
+ */
+async function saveExtras(api: AppApi, postId: string, extras: { skin: string | null; story: string | null }) {
+  const story = extras.story?.trim() || null
+  if ((!extras.skin && !story) || !api.setPostExtras) return
+  try {
+    await api.setPostExtras(postId, extras.skin, story)
+    rememberPostExtras(api, postId, { skin: extras.skin, story })
+  } catch {
+    // Auto with no story is always a correct way to show a post.
+  }
 }
 
 /**
@@ -68,6 +86,8 @@ export type PublishDraft = {
   labels: PostLabels
   photo: { blob: Blob; width: number; height: number } | null
   video: VideoTask | null
+  /** v8.3: the video's chosen Thumbnail, kept when the post goes back to the composer. */
+  cover?: Blob | null
 }
 
 type Entry = {
@@ -121,7 +141,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const list = useRef<Entry[]>([])
   const draft = useRef<PublishDraft | null>(null)
   const sync = () => setEntries([...list.current])
-  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), create: (p) => createMemberPost(api, p) }), [api])
+  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg), create: (p) => createMemberPost(api, p) }), [api])
 
   const dismiss = useCallback((job: PublishJob) => {
     const e = list.current.find((x) => x.job === job)
@@ -148,6 +168,8 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
           forgetPostLists()
           // Verified creator progress, read back from the server (as Create always did).
           publishedRef.current()
+          // Phone notifications: the one moment they are offered (v8/pushV8.tsx).
+          notePublished()
         }
         sync()
       })
@@ -175,6 +197,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
         labels: job.input.labels ?? NO_LABELS,
         photo: job.input.photo && e.photoSize ? { blob: job.input.photo.blob, ...e.photoSize } : null,
         video: job.input.video ?? null,
+        cover: job.input.video ? (job.input.cover ?? null) : null,
       }
       dismiss(job)
     },

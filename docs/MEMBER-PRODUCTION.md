@@ -437,6 +437,150 @@ privileged paths can get around them; each is listed with what detects it.
 | **`CONNECTION LIMIT 0`** | Stops new sessions only. A member of the role (or a superuser) can `SET ROLE waitlist_writer` inside an existing session; the owner can raise the limit or set a password. | No one is granted those roles. The member check fails if the limit is not 0; the lock refuses if a session is open. |
 | **Identity marker** | Proves the hash is present, not who put it there; anyone with owner access can read the hash and copy it into another database, or (after disabling the triggers) change it. | A guard against a wrong connection string, not an insider. The member check fails if the marker's triggers are disabled. |
 
+## Applied: 20270131970000 (v8.3, reactions are videos)
+
+**Status: applied on member Production** on December 27, 2026, together with 20270131980000 (photos in comments,
+below), by release [run 52185436939](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52185436939) at
+`5779c23` (plan [run 52183131888](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52183131888) listed
+exactly 20270131970000 and 20270131980000; check
+[run 52187669907](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52187669907) passed with 156
+included). Recorded: `appliedThrough` 20270131980000 (evidence log below).
+
+Founder decisions of December 27, 2026: "limit reactions to video" and "block the written reactions on the server too".
+From the moment it is applied, a new reaction needs a video of the reacting member's own; written reactions, photo
+reactions, a sequence of text pieces only and a comment shared as a reaction without a video are refused with
+`reaction_video_required` (the app shows "Reactions are videos now. Add a comment instead."). Existing reactions are
+not touched and keep displaying. No switch (the block is unconditional), no new RPC, no point, ledger, award or reward
+rule change. Listed as a reviewed independent migration (never held); member check `156_v83_video_only_reactions.sql`;
+behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
+
+* **What it changes.** `app_create_reaction` (20270130500000's definition) refuses unless `p_media` is a video upload
+  of the caller's own, or the call comes from `app_create_sequenced_reaction` carrying a clip (a transaction-local
+  mark); `app_create_sequenced_reaction` (20270128300000's definition) refuses a sequence with no clip;
+  `app_create_comment_reaction` is unchanged and refused through `app_create_reaction`. Insert on `social.reactions`,
+  `social.take_segments` and `social.comment_shares` is revoked from `service_role` (members never had it; no Edge
+  Function uses it).
+* **Order.** Release the app change that stops offering written, photo and shared-comment reactions (branch
+  `v83-videoreact`) first or together; an older app still offers Write, and members then see the message above
+  instead of a published reaction.
+* **Staging is not part of this release** (founder decision, December 27, 2026: Production first, no Staging cycles).
+  The member Production workflows run from `main` and need nothing from Staging.
+* **Member Production (the founder).** Once this is merged to `main`: Actions, **Release
+  database to member Production** (`release-db-members-production.yml`), Run workflow on `main` with
+  `expected_commit` = the full SHA of `main` that contains 20270131970000, `confirm_project_ref` = the member
+  Production project reference, `confirm_phrase` = `APPLY TO MEMBER PRODUCTION`, `backup_confirmed` ticked after
+  confirming a current backup or restore point. The plan must list exactly 20270131970000 (stop if it lists anything
+  else), or, once 20270131980000 (photos in comments, below) is on `main` too and not yet applied, exactly
+  20270131970000 and 20270131980000 in that order; approve the plan, then the apply. Afterwards the member checks report check 156 passed. Record the run in the
+  evidence log and move `appliedThrough` in `config/member-production-schema.json` to 20270131970000 in a reviewed PR.
+  Done: both migrations were planned, applied and checked by the runs above, and `appliedThrough` is 20270131980000.
+* **Rollback.** Forward only on member Production through the workflows. If the founder decides to undo it:
+  `scripts/db/staging-rollback-v83-video-only-reactions.sql` (`mode=check`, then `mode=apply` with
+  `REMOVE V8.3 VIDEO-ONLY REACTIONS 20270131970000`), run by the founder with the postgres login; it restores both
+  functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
+  migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
+
+## Founder step done: Member Privacy Notice 1.6-interim (photos in comments)
+
+**Status: done.** The founder ran steps 1 and 2 below on member Production and confirmed them with the read-only checks
+(step 3). As reported by the founder on December 27, 2026: Member Privacy Notice 1.6-interim is required on member
+Production as of 2026-12-27 23:50:52 UTC; all other policy versions are unchanged; Community Champions privacy
+eligibility is confirmed for 1.5-interim and 1.6-interim. `config/member-production-policies.json` records privacy
+1.6-interim (evidence log below). The text below is kept as it was written for the run.
+
+Member Privacy Notice 1.6-interim was approved by the founder word for word on December 27,
+2026 and is published by the PR that adds this entry (`docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md`; the 1.5
+text in `archive/MEMBER-PRIVACY-NOTICE-1.5-interim.md`, the 1.4 text still in `archive/MEMBER-PRIVACY-NOTICE-1.4-interim.md`).
+Before the run, member Production required privacy 1.4-interim. The 1.4 and 1.5 archives stay in the app
+(`docs/policies/PUBLISHING.md`: an earlier text can stay after it is no longer required).
+
+This replaces the earlier 1.5-interim requirement step, which the founder never confirmed: do not run a separate
+`ops.set_policy_requirements` with privacy 1.5-interim. Members go straight from 1.4-interim to accepting 1.6-interim.
+
+**Order.**
+
+* **First, deploy the app with the 1.6 text.** Merging this PR does that (`main` deploys to `app.splitpost.ca`).
+  Check that `app.splitpost.ca/member-privacy` shows "Version 1.6-interim, effective December 27, 2026" before step 1. Until step 1 runs, the
+  deployed app keeps offering privacy 1.4-interim from its archive, as member Production requires it
+  (`docs/policies/PUBLISHING.md`, R1.9).
+* **The Photos in comments switch (`comment_photos`) stays off until step 1 is done** and confirmed.
+* No migration, switch, function or economic rule changes here; Terms (1.1-interim), Community Standards (1.0-interim)
+  and Rewards Rules (1.5-interim) are unchanged.
+
+**In the SQL Editor of member Production (`splitpost-members-production`), the same way as before, in one sitting,
+minutes after the deploy is verified live** (`docs/RELEASE-GOVERNANCE.md`, rule 6):
+
+0. Read-only, before: the versions required now (expect privacy 1.4-interim).
+
+   ```sql
+   select public.app_required_policies();
+   ```
+
+1. Require Member Privacy Notice 1.6-interim. The arguments are actor, Terms, Privacy, Standards, Rewards, reason
+   (`supabase/migrations/20261229000000_policy_acceptance.sql`); only Privacy changes.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.6-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.6-interim (photos in comments) published December 27, 2026');
+   ```
+
+2. Record the privacy versions that disclose Community Champions. The Champions section is unchanged in 1.6-interim,
+   so both 1.5-interim and 1.6-interim disclose it. The call sets the whole list; a version already listed keeps its
+   first approval.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim'], 'Member Privacy Notice 1.5-interim and 1.6-interim disclose Community Champions (section 5; unchanged in 1.6-interim, photos in comments, published December 27, 2026)');
+   ```
+
+3. Read-only checks to confirm:
+
+   ```sql
+   select public.app_required_policies();
+   -- expect {"terms":"1.1-interim","privacy":"1.6-interim","standards":"1.0-interim","rewards":"1.5-interim"}
+
+   select changed_at, changed_by, reason, before_versions, after_versions
+     from ops.policy_requirement_events order by id desc limit 1;
+   -- expect the step 1 event: privacy from 1.4-interim to 1.6-interim, the other three unchanged
+
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.6-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match;
+   -- expect versions_match true
+
+   select version, approved_at, approved_by from ops.champions_privacy_versions order by version;
+   select changed_at, changed_by, before_versions, after_versions
+     from ops.champions_privacy_version_events order by id desc limit 1;
+   -- expect 1.5-interim and 1.6-interim
+   ```
+
+Then send the results (the event times and the read-only answers). A follow-up PR records the run: the evidence log
+row below, and `config/member-production-policies.json` updated to privacy 1.6-interim with the event time in
+`recorded`. Only after that is `comment_photos` considered.
+
+## Applied: 20270131980000 (v8.3 photos in comments)
+
+20270131980000 is approved for member Production (`supabase/members-independent-migrations.txt`; its check is
+`157_v83_comment_photos.sql`). **It is applied on member Production** (December 27, 2026, with 20270131970000 before
+it, release [run 52185436939](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52185436939); check
+[run 52187669907](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52187669907) passed with 157
+included), and post-media v13 is deployed and verified there at `5779c23` (Verify Edge Functions
+[run 52189699009](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52189699009)). The `comment_photos`
+switch was created off. **Staging is not part of this release** (founder decision, December 27, 2026: Production
+first, no Staging cycles); the member Production workflows and the deploy script run from `main` and need nothing
+from Staging. The founder's steps, in order, are in `docs/design-v3/V83-COMMENT-PHOTOS.md`:
+
+1. Apply the migration on member Production. If 20270131970000 has not been applied there yet, the
+   plan lists exactly `20270131970000` and `20270131980000`, in that order, and both are applied together; if it
+   has (its apply recorded, `appliedThrough` 20270131970000), the plan lists exactly `20270131980000`. Stop if it
+   lists anything else. **Done:** plan run 52183131888 listed exactly the two; release run 52185436939 applied both;
+   check run 52187669907 passed.
+2. Deploy post-media to member Production (`docs/FUNCTIONS-DEPLOYMENT.md`). **Done:** v13 at `5779c23`, verified by
+   run 52189699009 (recorded in `config/function-deployments.json` and `docs/function-evidence-log.md`).
+3. Privacy notice 1.6 is already published in the app. Run the founder step above
+   (`ops.set_policy_requirements` for 1.6-interim on member Production) and wait until its run is recorded.
+   **Done:** required as of 2026-12-27 23:50:52 UTC, as the founder reported; recorded by this PR.
+4. Turn the switch on, only after step 3 is confirmed. Not yet recorded.
+
+Add a row to the evidence log below once each run is done.
+
 ## Evidence log
 
 Record each step here (date, run link, commit, result). No secrets, ids or
@@ -531,3 +675,15 @@ connection strings.
 | 2026-12-20 | **Release of 20270129000000 and 20270129200000** (SP-PRODUCT-005A; backup confirmed by the founder at dispatch) | [run 50672434432](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50672434432) | `d0cd2aa` | Verification passed (members sequence 158 passed, 0 failed; empty database passed); evidence valid; plan: not yet applied exactly 20270129000000 and 20270129200000; apply: pending exactly as planned, those two pushed, every migration recorded, identity marker passed, member checks passed, 0 skipped, 17 held. 20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000, 20270129100000, 20270129300000, 20270129400000, 20270129550000, 20270129580000, 20270129600000, 20270129700000, 20270129800000, 20270130000000, 20270130100000, 20270130200000, 20270130300000 held. Every new switch created off. Plan and apply did not pause for approval (Required reviewers disabled); the founder accepted the result as the intended release outcome |
 | 2026-12-20 | `reaction_identity`, `profile_reactions`, `activity_feed` and `guide_v2` activated one at a time, each with its smoke test; `live_points`, `split_journey`, `reaction_permanence`, `champions_periods`, `community_champions`, `founder_intelligence` and `feedback_recognition` left off | Founder | | Reported: all four smoke tests passed |
 | 2026-12-20 | Record: `appliedThrough` 20270129200000; the 5 released entries of 20270129000000 removed from `config/rpc-ahead-of-production.json` (Group D's 5, the waitlist's 3 and every held SP-PRODUCT-005 entry stay); release closure (`docs/sp-product-005/RELEASE-CLOSURE-005A.md`) | this PR | | |
+| 2026-12-24 | **Release of 20270129800000, 20270130500000, 20270130600000, 20270130700000 and 20270130900000** (SP-PRODUCT-007, PR #418) | [run 51474235758](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/51474235758) | `6b6e589` | Success. Verification evidence valid for this commit and run; pending exactly as planned, those five pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 17 held), 134 and 139 to 142 included. 20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000, 20270129100000, 20270129300000, 20270129400000, 20270129550000, 20270129580000, 20270129600000, 20270129700000, 20270130000000, 20270130100000, 20270130200000, 20270130300000, 20270130400000 held |
+| 2026-12-25 | **Release of 20270131000000, 20270131100000 and 20270131300000** (premium redesign, design_v3 and v8, PR #437; `design_v3` created off) | [run 51806574312](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/51806574312) | `242925f` | Success. Verification evidence valid; pending exactly as planned, those three pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 19 held), 143, 144 and 146 included. Held as before plus 20270131200000 and 20270131400000 |
+| 2026-12-25 | **Release of 20270131600000, 20270131700000 and 20270131800000** (v8.1: post skins and stories, Community Champions prepared with `community_champions` off, Top reactions; PR #458) | [run 51841397146](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/51841397146) | `f1c86a9` | Success. Verification evidence valid; pending exactly as planned, those three pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 19 held), 148, 150 and 151 included; 150: board behind the approved privacy notice (approved: none) and the 18+ confirmation, 0 members shown, daily refresh scheduled 53 5 * * *. Same held list as the run before |
+| 2026-12-25 | Record: `appliedThrough` 20270131800000 (the three runs above; the SP-PRODUCT-007 and v8 records had not been made); the 12 entries of the applied migrations removed from `config/rpc-ahead-of-production.json` (`app_my_videos_without_poster`; `app_member_since`, `app_insights_totals`, `app_activity_new_posts`, `app_posts_takes`; `app_post_extras`, `app_set_post_extras`; `app_champions`, `app_champions_set_show`, `app_champions_opt_in`; `app_reactions_feed`, `app_top_reactions`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-v81-ledger`. With it, Member Privacy Notice 1.5-interim published (not yet required: `config/member-production-policies.json` unchanged until the founder runs `ops.set_policy_requirements`) | this PR | | |
+| 2026-12-27 | Member Privacy Notice 1.6-interim (photos in comments) published, approved by the founder word for word and effective December 27, 2026; the 1.5 text archived in `docs/policies/interim-1.0/archive/MEMBER-PRIVACY-NOTICE-1.5-interim.md`. Not yet required: `config/member-production-policies.json` stays at privacy 1.4-interim until the founder runs the pending step above (`ops.set_policy_requirements`, then `ops.set_champions_privacy_versions` with 1.5-interim and 1.6-interim) | this PR | | |
+| 2026-12-27 | Plan (v8.3: reactions are videos and photos in comments, PRs #477 and #479) | [run 52183131888](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52183131888) | `5779c23` | Passed: identity marker verified; not yet applied and would push exactly 20270131970000 and 20270131980000; member checks passed (2 skipped: 156 and 157, their migrations not yet applied; 19 held) |
+| 2026-12-27 | **Release of 20270131970000 and 20270131980000** (v8.3: reactions are videos; photos in comments with `comment_photos` created off; backup confirmed by the founder at dispatch) | [run 52185436939](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52185436939) | `5779c23` | Success. Verification evidence valid for this commit and run; plan: not yet applied exactly 20270131970000 and 20270131980000; apply: pending exactly as planned, those two pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 19 held), 156 and 157 included. Same held list as the run before (20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000, 20270129100000, 20270129300000, 20270129400000, 20270129550000, 20270129580000, 20270129600000, 20270129700000, 20270130000000, 20270130100000, 20270130200000, 20270130300000, 20270130400000, 20270131200000, 20270131400000). No approvals are recorded on the run: the plan and apply jobs each started within seconds of the job before them. No Staging run (founder decision: Production first) |
+| 2026-12-27 | Check after the apply | [run 52187669907](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52187669907) | `5779c23` | Passed: nothing pending; identity marker verified; member checks passed, 0 skipped, 19 held; 156 and 157 passed |
+| 2026-12-27 | post-media v13 deployed by the founder with check run 52187669907 and verified | [run 52189699009](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52189699009) | `5779c23` | Attempt 2: 456 passed, 0 failed; version 13 as observed and posted by deploy.mjs (commit status 23:40:55 UTC). Attempt 1 failed 450 of 456 on gateway timeouts (504), nothing changed between the attempts (`docs/function-evidence-log.md`). No Staging deploy |
+| 2026-12-27 | Policy requirements (photos in comments): `ops.set_policy_requirements` with Terms 1.1-interim, Privacy 1.6-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.4-interim, the other three unchanged; required as of 2026-12-27 23:50:52 UTC | founder, SQL Editor; read-only confirmation by the founder (`public.app_required_policies()` and `ops.policy_requirement_events`), as reported by the founder | | Required. Existing members accept 1.6-interim on the in-app policy update screen. `config/member-production-policies.json` updated to match |
+| 2026-12-27 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim and 1.6-interim | founder, SQL Editor; read-only confirmation by the founder, as reported by the founder | | Confirmed for both versions. The founder's report gives no event time for this step |
+| 2026-12-27 | Record: `appliedThrough` 20270131980000 (the plan, release and check runs above); the one entry of the applied migrations removed from `config/rpc-ahead-of-production.json` (`app_add_comment_photo`; 20270131970000 had none), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-v83-ledger`; the post-media v13 ledger entry; the policy requirements record (privacy 1.6-interim). `comment_photos` stays off until the founder turns it on | this PR | | |

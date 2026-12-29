@@ -416,6 +416,13 @@ export function ModerationReportPage() {
                 By {snap.author_display_name} (@{snap.author_username})
               </p>
               {snap.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{snap.body}</p>}
+              {/* Splitpost v8.1 (20270131600000): the post's long-form story, kept with the report like its caption. */}
+              {snap.story && (
+                <div className="mt-3" data-testid="mod-report-story">
+                  <p className="text-meta font-semibold text-ink-600">Story</p>
+                  <p className="mt-1 max-h-96 overflow-y-auto whitespace-pre-wrap break-words text-body text-ink-900">{snap.story}</p>
+                </div>
+              )}
               {snap.media_full_path && (snap.media_kind === 'video' ? <ReportVideo reportId={r.id} /> : <ReportPhoto reportId={r.id} />)}
               {/* SP-PRODUCT-004 (20270128400000): a sequenced take's pieces, kept with the report. */}
               {Array.isArray((r.snapshot as Record<string, unknown> | null)?.segments) && <ReportTakePieces reportId={r.id} />}

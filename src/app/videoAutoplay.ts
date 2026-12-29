@@ -89,6 +89,12 @@ export type Autoplay = {
   takeAppVolumeChange: () => boolean
   /** Whether the app has played this video by itself (for tests and the UI). */
   autoplayed: boolean
+  /**
+   * Playback hand-off (playbackHandoff.ts): the app carries on a video it was already playing by itself elsewhere (a
+   * muted autoplay on Home, carried into the post page), with the same sound. Like any autoplay it counts nothing, and
+   * only where autoplay is allowed (switch on, no reduced motion or data saver). Returns false when it did not start.
+   */
+  continueByApp: (muted: boolean) => boolean
 }
 
 export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, enabled: boolean, ready: boolean): Autoplay {
@@ -99,7 +105,7 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
   const [autoplayed, setAutoplayed] = useState(false)
   const on = enabled && ready && autoplayAllowed()
 
-  const start = useCallback((v: HTMLVideoElement) => {
+  const start = useCallback((v: HTMLVideoElement, muted?: boolean) => {
     if (current && current !== v && !current.paused) current.pause()
     current = v
     const attempt = (muted: boolean) => {
@@ -109,7 +115,7 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
       const p = v.play()
       return p && typeof p.then === 'function' ? p : Promise.resolve()
     }
-    attempt(!videoSoundOn())
+    attempt(muted ?? !videoSoundOn())
       .catch(() => (v.muted ? Promise.reject(new Error('blocked')) : attempt(true)))
       .then(
         () => setAutoplayed(true),
@@ -164,5 +170,11 @@ export function useVideoAutoplay(ref: React.RefObject<HTMLVideoElement | null>, 
       return true
     },
     autoplayed,
+    continueByApp: (muted: boolean) => {
+      const v = ref.current
+      if (!on || engagedRef.current || !v) return false
+      start(v, muted)
+      return true
+    },
   }
 }

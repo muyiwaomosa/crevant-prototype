@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { useRobotsMeta } from '../robots'
+import { authV8On } from './authV8'
+import { AuthV8Frame } from './AuthV8Frame'
 
 /**
  * The layout of the account screens (sign in, register, set and reset a
@@ -14,6 +16,19 @@ import { useRobotsMeta } from '../robots'
  */
 export function AuthLayout({ links }: { links?: ReactNode }) {
   useRobotsMeta()
+  const onSignIn = useLocation().pathname.replace(/\/+$/, '') === '/sign-in'
+  // v8.3: the v8 look (authV8.ts says when): the brand panel beside the page from 1024px, stacked above it on phones.
+  if (authV8On())
+    return (
+      <div data-testid="auth-layout" className="pt-[env(safe-area-inset-top)]">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow">
+          Skip to content
+        </a>
+        <AuthV8Frame links={links} promise={onSignIn} asMain>
+          <Outlet />
+        </AuthV8Frame>
+      </div>
+    )
   return (
     <div className="flex min-h-dvh flex-col bg-paper pt-[env(safe-area-inset-top)] text-body leading-[1.5] text-ink-900" data-testid="auth-layout">
       <a

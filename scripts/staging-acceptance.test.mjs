@@ -254,7 +254,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
   // The twelve v1.3 journeys, then the premium Home (design_v3, V3) and SP-PRODUCT-007 P7 (Porcelain Home), each run.
-  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'V8O', 'P7'])
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'V8O', 'BK', 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
   assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
   // Premium redesign PR A (design_v3): V3 checks the new Home where the switch is on and is a skip, with its reason,
@@ -262,6 +262,22 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /journey\('V3', vp, page,/, 'V3 is run')
   // v8 redesign, the other screens (design_v3): V8O, read-only, a skip with its reason while design_v3 is off.
   assert.match(h, /journey\('V8O', vp, page,/, 'V8O is run')
+  // v8.3 Back (founder, Dec 26): BK, read-only, a skip with its reason while design_v3 is off. Home scrolled › a Trending
+  // card › Back, both the post's own Back and the browser's: the same page position (2px), the carousel at the same
+  // card (2px) and that card on screen; Discover › a category › New › a post › Back: the address with ?sort=new, New
+  // chosen, the same position; Back again: Discover at the address it was left. No Trending carousel is a note (not
+  // applicable), never a pass of the Trending part; a category with no posts is a note; Discover with none to open fails.
+  assert.match(h, /journey\('BK', vp, page,/, 'BK is run')
+  assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Back as J1 and J3 check it'\]/)
+  assert.match(h, /const trending = await homeBack\('in-app'\)\n\s*if \(trending\) await homeBack\('system'\)/)
+  assert.match(h, /if \(how === 'in-app'\) await backButton\(page\)\.click\(\)\n\s*else await page\.goBack\(\)/)
+  assert.match(h, /ok: Math\.abs\(r\.y - before\.y\) <= 2 && Math\.abs\(r\.x - before\.x\) <= 2 && r\.cardShown/)
+  assert.match(h, /problems\.push\(`Back \(\$\{how\}\) from a Trending post did not return Home to the same place with the carousel at the same card`\)/)
+  assert.match(h, /await page\.waitForURL\(\/\[\?&\]sort=new\/, \{ timeout: TIMEOUT \}\)/)
+  assert.match(h, /ok: Math\.abs\(r\.y - y0\) <= 2 && r\.sel/)
+  assert.match(h, /problems\.push\('Back from a post did not return to the category’s page on the same tab at the same place'\)/)
+  assert.match(h, /if \(here\(page\) !== discoverAt\) problems\.push/)
+  assert.match(h, /problems\.push\('Discover shows no category to open'\)/)
   assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: the post page, Settings, Insights and Your Clique as before'\]/)
   assert.match(h, /problems\.push\('a post’s own page is not the v8 layout \(picture, headline, counts pill, named Back\)'\)/)
   assert.match(h, /if \(tabs\.join\('\|'\) !== 'Today\|This week\|All-time'\)/)
@@ -273,50 +289,65 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
   assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
-  // v8 Home (Dec 25), inside V3: no Today title, the v8 Clique (portrait tiles opening catch-up, folding into the capsule
-  // on scroll and unfolding from it), colour-block cards with the counts pill, the Reactions and Top reactions rails
-  // (to /app/top-reactions, where shown) and a card's reactions strip opening and closing; the old rail is a failure.
+  // v8 Home (Dec 25), inside V3: no Today title, the v8 Clique (v8.2: large ringed circles opening catch-up, folding into
+  // the capsule on scroll and unfolding from it), colour-block cards with the counts pill, a card's reactions strip
+  // opening and closing; v8.2: no Reactions or Top reactions rail on Home (they move to Discover: either is a failure)
+  // and the Trending carousel checked where shown; the old rail is a failure.
   assert.match(h, /problems\.push\(`Home's heading is not the one "Home" with no Today title/)
-  assert.match(h, /problems\.push\('the Clique pictures are not the tall ringed portrait tiles with a name chip'\)/)
+  assert.match(h, /problems\.push\('the Clique pictures are not the large ringed circles with the name under them'\)/)
   assert.match(h, /problems\.push\('a Clique tile does not open that person’s new posts \(catch-up\)'\)/)
   assert.match(h, /problems\.push\('Your Clique does not fold into the named capsule under the header on scroll'\)/)
-  assert.match(h, /problems\.push\('tapping the Clique capsule does not unfold Your Clique at the top'\)/)
+  // v8.1: the capsule drops Your Clique open in place (no jump) and Escape folds it; a strip row opens its reaction inline.
+  assert.match(h, /problems\.push\('tapping the Clique capsule does not drop Your Clique open in place'\)/)
+  assert.match(h, /problems\.push\('Escape does not fold the dropped-open Clique'\)/)
+  assert.match(h, /problems\.push\('a row of a card’s reactions strip does not open its reaction inline'\)/)
   assert.match(h, /problems\.push\('the scrolled header is not the lifted one with the wordmark \(and no Today\)'\)/)
   assert.match(h, /problems\.push\('a card is not the colour block with the 44px counts pill \(Like and Share\)'\)/)
   assert.match(h, /problems\.push\('a caption is not on the colour \(above the picture in light\)'\)/)
-  assert.match(h, /rails\.rx\.all !== '\/app\/top-reactions'/)
-  assert.match(h, /rails\.top\.all !== '\/app\/top-reactions'/)
+  assert.match(h, /if \(rails\.rx \|\| rails\.top\) problems\.push\('a reactions rail \(Reactions or Top reactions\) still shows on Home'\)/)
+  assert.match(h, /problems\.push\('the Trending carousel is not a titled, named, sideways-snapping list of at least two posts'\)/)
   assert.match(h, /problems\.push\('the old per-original reactions rail still shows'\)/)
   assert.match(h, /problems\.push\('a card’s reactions strip does not name who reacted, open into the list and close'\)/)
   // FA5: a v8 Home card's caption sits on its colour block (inside it); the counts pill still below the picture.
   assert.match(h, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
   // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
-  // Discover blended, your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
+  // Discover simplified (For you | Interests | Reactions), your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
   // (Support beside Follow and Clique, no coming-soon card; founder, Dec 24) and My Split (the ring, no tick); the old
   // capsule is a failure. The header: Insights, Settings and the bell at the top, named, never overlapping.
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
   assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
   for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
-  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(255, 255, 255\)'/)
+  // v8.1: the light ground is the tinted porcelain (#f3f6fc).
+  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(243, 246, 252\)'/)
   assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)
   assert.match(h, /problems\.push\('the coming-soon Support card is still on someone else’s profile'\)/)
-  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not Posts, Reactions and Saved`\)/)
+  // v8.2: under design_v3 Posts, Stories and Saved (no Reactions tab); classic, Posts, Reactions and Saved as before.
+  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not \$\{allowed\.join\(' or '\)\}`\)/)
   assert.match(h, /problems\.push\('a profile tab label is cut off'\)/)
   assert.match(h, /problems\.push\(`the header actions are not Insights, Settings and the bell, named, in that order/)
   assert.match(h, /problems\.push\('header controls overlap'\)/)
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
-  // The founder's Discover concept (Dec 24): one chosen interest pill naming the 28px hero, For you only first, no Picked
-  // for you, the large title; each creator tile shows a picture or the creator's portrait, and the hero is never empty.
-  assert.match(h, /problems\.push\('Discover is not the founder’s concept \(the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept\)'\)/)
-  assert.match(h, /const forYouOk = !d\.pills\.includes\('For you'\) \|\| d\.pills\[0\] === 'For you'/)
-  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.heroName === d\.pressed\[0\] \? d\.heroRadius >= 27\.5 : d\.pressed\[0\] === 'For you' && d\.heroName === null\)/)
-  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| !d\.tabs \|\| !d\.pillTargets/)
-  assert.match(h, /!c\.querySelector\('\[data-testid="discover-creator-picture"\] img'\) && !c\.querySelector\('\[data-testid="discover-creator-portrait"\] \[data-avatar\]'\)/)
-  assert.match(h, /empty: empty \+ heroEmpty/)
+  // v8.3 Discover (founder, Dec 25: "combine all 3 tabs into Interests"): the large title and search, then the interests
+  // (the member's own first and marked, not pushed), no views, For you or any of the old sections, the quiet Browse all
+  // posts link, 44px controls and the two exact subtitles. The posts screen (?tab=posts): a Back bar with Filters, one
+  // stream with each post once, named tiles with colour footers, at most one Creators you may like row. The old Reactions
+  // address opens Top reactions, every card and tile with its reaction thumbnail. Each creator card shows a picture.
+  assert.match(h, /problems\.push\('Discover is not the v8\.3 design \(the large title and search on the ground, then the interests with the member’s own first and marked, no views or For you, the quiet Browse all posts link, 44px controls\)'\)/)
+  assert.match(h, /const old = \['discover-seg', 'discover-tab-posts', 'discover-tab-topics', 'discover-tab-reactions', 'discover-for-you', 'discover-grid', 'discover-creators-row', 'discover-reactions', 'discover-tabs', 'discover-hero', 'discover-pills', 'discover-trending', 'discover-browse-interests', 'discover-more-posts', 'discover-interest', 'discover-new-creators', 'discover-creators-rail'\]/)
+  assert.match(h, /const subs = \['Your interests first\. Choose one for its posts and creators', 'Choose an interest for its posts and creators'\]/)
+  assert.match(h, /d\.titleSize < 33 \|\| d\.upper !== 'uppercase' \|\| !subs\.includes\(d\.sub\) \|\| d\.old\.length \|\| !d\.tiles \|\| !d\.ordered \|\| !d\.marked \|\| d\.pushed \|\| d\.small \|\| d\.links\[0\] !== '\/app\/discover\?tab=posts'/)
+  assert.match(h, /problems\.push\('Discover’s posts screen is not the v8\.3 design \(a Back bar with Filters, one stream with each post once, named tiles with colour footers, at most one Creators you may like row, 44px controls\)'\)/)
+  assert.match(h, /if \(!tiles \|\| tiles\.title !== 'Posts' \|\| !tiles\.pushed \|\| !tiles\.filters \|\| !tiles\.unique \|\| tiles\.rows > 1 \|\| tiles\.footless \|\| tiles\.unlabelled \|\| tiles\.small\)/)
+  assert.match(h, /if \(tiles && \(tiles\.empty \|\| tiles\.broken \|\| tiles\.failed\)\) problems\.push\('Discover shows an empty or broken tile'\)/)
+  assert.match(h, /problems\.push\('Discover’s old Reactions address does not open the Top reactions page'\)/)
+  assert.match(h, /problems\.push\('Top reactions shows neither its ranking, its empty state nor the latest reactions'\)/)
+  assert.match(h, /if \(\(rx\.hero && !rx\.heroThumb\) \|\| rx\.rowThumbs !== rx\.rows \|\| rx\.latestThumbs !== rx\.latest\) problems\.push\('a reaction card or tile has no reaction thumbnail'\)/)
+  for (const shot of ['discover-top', 'discover-scrolled', 'discover-posts', 'discover-reactions']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  assert.match(h, /const empty = cards\.filter\(\(c\) => !c\.querySelector\('\[data-avatar\]'\)\)\.length/)
   assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
   // My Split restructure (founder concept v6): the title, this week, How you earn rows opening their card word for word,
   // the disclaimer verbatim and More, inside V3.
@@ -325,7 +356,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /rs\.disclaimer !== 'Simulated points\. No cash value\.'/)
   // My Split restructure (design_v3): J9 opens the Progressing alongside you row of More, only while design_v3 is on,
   // before it waits for the link to Community Champions; the screens are captured after it.
-  assert.match(h, /if \(\(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
+  // v8.2: with My Split's own Champions view (viewsOn) the board opens from its tab instead of the More row.
+  assert.match(h, /if \(!viewsOn && \(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
   assert.ok(h.indexOf('[data-key="alongside"]') < h.indexOf("await screen(page, vp, 'split')"))
   assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
   // v8 redesign (design_v3, Dec 25): My Split's colour card, saffron ring, Archivo title, colour rows and More tiles inside
@@ -340,19 +372,27 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const v8at = h.indexOf('let v8ok = true')
   assert.ok(v8at > 0 && h.lastIndexOf('await sw.click()', v8at) < h.lastIndexOf("const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })", v8at), 'the v8 Champions check runs before Show me is switched off')
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
-  // v8 Discover (design_v3, Dec 25), inside V3: the subtitle from the reads (two exact lines), the uppercase title, tinted
-  // pills, Trending ranked 1 to 4 with colour footers, 44px controls; search's filter pills (All chosen) full screen on a
-  // phone; the chosen interest's page (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
+  // v8 Discover (design_v3, Dec 25), inside V3: search's filter pills (All chosen) full screen on a phone; an interest's
+  // page opened from Discover's interests (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
   // the v8 grid's tiles while design_v3 is on, the post cards otherwise.
-  assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
-  assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
-  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
-  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
-  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
+  assert.match(h, /const chosen = d\.href/)
+  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Interests filters, All chosen, 44px; full screen on a phone\)'\)/)
+  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Interests'/)
+  // v8.3: Discover itself is the interests (no tabs; Porcelain keeps its Topics tab, chosen as before); Back from an
+  // interest returns to Discover. FA-03 on design_v3 checks the posts screen's sideways row (Creators you may like) and
+  // the keyboard moves it; Porcelain keeps the tab list and its arrow keys, replacing the entry.
+  assert.match(h, /if \(\(await v8\.count\(\)\) === 0\) \{\n\s*if \(\(await tab\.getAttribute\('aria-selected'\)\) !== 'true'\) await tab\.click\(\)/)
+  assert.match(h, /await page\.waitForURL\(signature && !v8Discover \? \/\\\/app\\\/discover\\\?tab=topics\$\/ : \/\\\/app\\\/discover\$\/\)/)
+  assert.match(h, /await page\.getByTestId\('discover-tab-posts'\)\.focus\(\)\n\s*await page\.keyboard\.press\('ArrowRight'\)/)
+  assert.match(h, /moved = chosen && focused && replaced/)
+  assert.match(h, /if \(signatureD && !v8D\) \{/)
+  assert.match(h, /const rows = v8D \? page\.locator\('\[data-testid="discover-panel-posts"\] \[data-testid="discover-row"\], \[data-testid="discover-sheet"\] \[role="group"\]'\) : signatureD \? page\.locator\('\[data-testid="discover-tabs"\], \[data-testid="discover-sheet"\] \[role="group"\]'\) : page\.getByTestId\('discover-row'\)/)
+  assert.match(h, /const row = v8D \? page\.getByTestId\('discover-panel-posts'\)\.getByTestId\('discover-row'\)\.first\(\) : page\.getByTestId\('discover-row'\)\.nth\(1\)/)
+  assert.match(h, /await page\.goto\(appUrl\('\/app\/discover\?tab=posts'\)\)\n\s*const discover = await both\('discover', gridReady\)/)
   assert.match(h, /problems\.push\(`the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\): \$\{chosen\}/)
   assert.match(h, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share \|\| !ip\.back \|\| ip\.tabs\.join\('\|'\) !== 'Top\*\|New' \|\| \(!ip\.tiles && !ip\.empty\) \|\| \(vp === 'mobile' && !ip\.headerHidden\) \|\| ip\.videos\)/)
   assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
-  for (const shot of ['discover-trending', 'discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  for (const shot of ['discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
   assert.match(h, /const posts = await visible\(page\.locator\(v8Topic \? '\[data-testid="v8-interest-grid"\] a\[data-testid="mosaic-tile"\]' : 'article\[data-testid="post"\]'\)\.filter\(\{ hasText: 'Kofi' \}\)\)/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
@@ -865,16 +905,23 @@ test('v8 Profile + Create (design_v3, bucket profile-create): the hosted suites 
   assert.match(ux, /problems\.push\('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles'\)/)
   assert.match(ux, /problems\.push\(`Member since is not a month and year: \$\{own\.since\}`\)/)
   assert.match(ux, /el\.querySelector\('\[data-testid="profile-username"\]'\)\?\.textContent \|\| el\.querySelector\('\[data-testid="profile-identity"\] p'\)\?\.textContent/)
-  // Someone else's: Support in the new look (either class), the cover band, counted tabs, Add to Clique in words.
+  // Someone else's: Support in the new look (either class), the cover band, the number tiles (v8.2: the counts live there,
+  // never a Clique tile), plain tabs (Posts, and Stories where a post has one), Add to Clique in words.
   assert.match(ux, /b\.classList\.contains\('sp3-support-btn'\) \|\| b\.classList\.contains\('v8p-support'\)/)
-  assert.match(ux, /problems\.push\('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs'\)/)
+  assert.match(ux, /problems\.push\('someone else’s v8 profile has no cover band or not the Posts \(and Reactions\) number tiles'\)/)
+  assert.match(ux, /if \(names\[0\] !== 'Posts' \|\| names\.some\(\(t\) => !\['Posts', 'Stories'\]\.includes\(t\)\)\) problems\.push/)
+  // v8.2, your own: the Clique once (its tile, not also the Your Clique button); tabs Posts, Stories and Saved, no counts.
+  assert.match(ux, /problems\.push\('your own v8 profile shows your Clique twice \(the tile and the Your Clique button\)'\)/)
+  assert.match(ux, /const allowed = own\.v8 \? \['Posts\|Saved', 'Posts\|Stories\|Saved'\] : \['Posts\|Reactions\|Saved', 'Posts\|Saved'\]/)
   assert.match(ux, /problems\.push\('someone else’s v8 profile does not say Add to Clique in words'\)/)
   // Create: the colour tiles' names and short lines; the review layer named New post under v8, Review before it.
   assert.match(ux, /problems\.push\('a v8 Create tile is missing its short line'\)/)
   assert.match(ux, /page\.getByRole\('dialog', \{ name: v8Review \? 'New post' : 'Review', exact: true \}\)/)
   const sp005 = read(SP005_HOSTED)
-  assert.match(sp005, /problems\.push\(`v8 visitor tabs are \$\{shownNames\.join\(', '\)\}, not counted Posts and Reactions`\)/)
-  assert.match(sp005, /if \(names\[0\] !== 'Posts' \|\| names\.some\(\(n\) => !\['Posts', 'Reactions'\]\.includes\(n\)\)\) problems\.push/)
+  // v8.2: a v8 visitor's tabs carry no counts and are Posts (and Stories); the classic profile keeps Posts and Reactions.
+  assert.match(sp005, /problems\.push\(`v8 visitor tabs carry counts \(\$\{shownNames\.join\(', '\)\}\); the tiles say them`\)/)
+  assert.match(sp005, /problems\.push\(`v8 visitor tabs are \$\{shownNames\.join\(', '\)\}, not Posts \(and Stories\)`\)/)
+  assert.match(sp005, /else if \(shownNames\[0\] !== 'Posts' \|\| shownNames\.some\(\(n\) => !\['Posts', 'Reactions'\]\.includes\(n\)\)\) problems\.push/)
   const act = read(HOSTED)
   assert.match(act, /page\.getByTestId\('composer-publish'\)\.first\(\)\n\s*: page\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
   assert.match(act, /cpage\.getByTestId\('review-layer'\)\.getByTestId\('composer-publish'\) : cpage\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
@@ -954,8 +1001,8 @@ test('v8 V3 waits for the interest page Follow and the own profile number tiles,
   assert.match(ux, /if \(!own\.caps \|\| !own\.tiles\) problems\.push/)
 })
 
-test('v8 V3 waits for the counts on someone else\'s profile tabs, which load from their own read, and still requires them', () => {
-  const ux = readFileSync(new URL('../e2e/hosted/sp-ux-002-v13.hosted.cjs', import.meta.url), 'utf8')
-  assert.match(ux, /t\.every\(\(x\) => \/ · \/\.test\(x\.textContent \|\| ''\)\)/)
-  assert.match(ux, /if \(!v8other\.cover \|\| !counted\.length \|\| counted\.some\(\(t\) => !\/\^\(Posts\|Reactions\) · /)
+test('v8.2 My Split: the hosted J9 opens Community Champions from My Split’s own Champions view under design_v3, else as before', () => {
+  const ux = read(UX13_HOSTED)
+  assert.match(ux, /const open = viewsOn \? page\.getByTestId\('split-view-tab-champions'\) : \(await journeyOn\.count\(\)\) > 0 \? page\.getByTestId\('split-alongside-link'\) : page\.getByTestId\('split-champions-entry'\)/)
+  assert.match(ux, /await page\.waitForURL\(viewsOn \? \/\\\/app\\\/split\\\?view=champions\$\/ : \/\\\/app\\\/split\\\/champions\$\/\)/)
 })

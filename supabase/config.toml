@@ -466,3 +466,8 @@ verify_jwt = false
 # drain carries the drain key instead.
 [functions.post-media]
 verify_jwt = false
+
+# Phone notifications: only the schedule calls it, with the worker key, which the
+# function checks itself; members never do.
+[functions.push-notifications]
+verify_jwt = false

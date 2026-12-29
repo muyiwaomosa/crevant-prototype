@@ -1,0 +1,313 @@
+/* Putting Splitpost on the home screen (design_v3): the row in Settings, the card on Home, and the guide. */
+:root[data-design-v3] .v8i-row {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--v8-card);
+  box-shadow: var(--v8-cardline);
+  color: var(--v8-ink);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] p.v8i-row {
+  cursor: default;
+}
+/* An app icon is rounded by the phone, so it is here too. */
+:root[data-design-v3] .v8i-row img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 11px;
+}
+:root[data-design-v3] .v8i-row:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8i {
+  padding: 4px 0 10px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8i ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8i li {
+  display: flex;
+  min-height: 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--v8-line-solid, var(--v8-line));
+  font: 500 16px/22px var(--v8-font-body);
+}
+:root[data-design-v3] .v8i-t {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-design-v3] .v8i li b {
+  font-weight: 750;
+}
+:root[data-design-v3] .v8i-n {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font: 800 14px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8i p {
+  margin: 14px 0 0;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8i-t small {
+  display: block;
+  margin-top: 2px;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+/* The browser's own buttons, drawn on a quiet ground; the one to tap is ringed. */
+:root[data-design-v3] .v8i-pic {
+  display: flex;
+  width: 136px;
+  min-height: 72px;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 8px;
+  background: var(--v8-btn);
+}
+:root[data-design-v3] .v8i-pic svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+:root[data-design-v3] .v8i-pic > svg {
+  width: 28px;
+  height: 28px;
+  align-self: center;
+}
+:root[data-design-v3] :is(.v8i-row-pic, .v8i-bar-pic, .v8i-add-pic) {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #101a36;
+  font: 650 11px/13px var(--v8-font-body);
+}
+:root[data-design-v3] .v8i-row-pic {
+  box-shadow: 0 0 0 2.5px #ff6b4a;
+}
+:root[data-design-v3] .v8i-row-pic[data-off] {
+  box-shadow: none;
+  color: #5a6480;
+  text-decoration: line-through;
+}
+:root[data-design-v3] .v8i-bar-pic {
+  border-radius: 15px;
+}
+:root[data-design-v3] .v8i-bar-pic i {
+  width: 58px;
+  height: 7px;
+  border-radius: 4px;
+  background: #cfd5e3;
+}
+:root[data-design-v3] .v8i-bar-pic > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin: -2px;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px #ff6b4a;
+}
+:root[data-design-v3] .v8i-add-pic img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+:root[data-design-v3] .v8i-add-pic span {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #0a5fd0;
+  color: #ffffff;
+  box-shadow: 0 0 0 2.5px #ff6b4a;
+}
+:root[data-design-v3] .v8i-app-pic {
+  width: 44px;
+  height: 44px;
+  align-self: center;
+  border-radius: 10px;
+}
+@media (max-width: 359px) {
+  :root[data-design-v3] .v8i-pic {
+    width: 108px;
+  }
+}
+:root[data-design-v3] .v8i-bar-pic[data-middle] i {
+  width: 26px;
+}
+:root[data-design-v3] .v8i:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: -2px;
+}
+/* The arrow to the browser's own button: the bottom corner or middle of the sheet, or over the page at the top right. */
+:root[data-design-v3] .v8i-point {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  color: var(--v8-ink);
+  font: 700 15px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8i-point[data-at='down'] {
+  justify-content: center;
+}
+/* Over the lines at the left of Safari 27's web address, a little over a quarter of the way across. */
+:root[data-design-v3] .v8i-point[data-at='down-left'] {
+  flex-direction: row-reverse;
+  padding-left: max(0px, calc(28vw - 38px));
+}
+:root[data-design-v3] .v8i-point svg,
+:root[data-design-v3] .v8i-up svg {
+  width: 40px;
+  height: 40px;
+  color: #ff6b4a;
+  stroke-width: 3.5;
+}
+:root[data-design-v3] .v8i-up {
+  position: fixed;
+  top: 6px;
+  right: 10px;
+  z-index: 66;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 16px;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #101a36;
+  font: 700 15px/20px var(--v8-font-body);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-design-v3] .v8i-point svg {
+    animation: v8i-nudge 1.4s ease-in-out 4;
+  }
+  :root[data-design-v3] .v8i-up svg {
+    animation: v8i-nudge 1.4s ease-in-out 4 reverse;
+  }
+}
+@keyframes v8i-nudge {
+  50% {
+    transform: translateY(5px);
+  }
+}
+:root[data-design-v3] .v8i .v8i-said {
+  margin: 0;
+}
+:root[data-design-v3] .v8i .v8i-said:not(:empty) {
+  margin: 8px 0 4px;
+}
+:root[data-design-v3] .v8i-copy {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font: 700 16px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8i-copy svg {
+  width: 20px;
+  height: 20px;
+}
+/* Home: the offer, a soft blue card between Your Clique and the first post. */
+:root[data-design-v3] .v8i-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 4px 0 18px;
+  padding: 16px;
+  background: #e4ebfc;
+  color: #101a36;
+}
+:root[data-design-v3] .v8i-card > img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 13px;
+}
+:root[data-design-v3] .v8i-card h2 {
+  margin: 0;
+  color: inherit;
+  font: 800 17px/22px var(--v8-font-body);
+}
+:root[data-design-v3] .v8i-card div > p {
+  margin: 3px 0 12px;
+  color: #3d4766;
+  font: 500 14px/19px var(--v8-font-body);
+}
+:root[data-design-v3] :is(.v8i-yes, .v8i-no) {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: #2447a6;
+  color: #ffffff;
+  font: 700 15px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8i-no {
+  padding: 0 14px;
+  background: none;
+  color: #2447a6;
+}
+:root[data-design-v3] :is(.v8i-yes, .v8i-no, .v8i-copy):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3][data-theme='dark'] .v8i-card {
+  background: var(--v8-card);
+  color: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8i-card div > p {
+  color: var(--v8-ink2);
+}
+:root[data-design-v3][data-theme='dark'] .v8i-yes {
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3][data-theme='dark'] .v8i-no {
+  color: #ffffff;
+}
+:root[data-design-v3] .v8i-bar-pic[data-left] {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 6px;
+}
+:root[data-design-v3] .v8i-bar-pic[data-left] > span {
+  flex: none;
+}

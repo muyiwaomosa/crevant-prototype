@@ -221,6 +221,20 @@ function and commit.
 
 A passing verification alone authorizes nothing.
 
+### post-media with photos in comments (v8.3, prepared)
+
+The post-media source on `main` gains two routes, `comment-photo` and `comment-links`, for Splitpost v8.3 photos in
+comments (`docs/design-v3/V83-COMMENT-PHOTOS.md`). Deploy it only after 20270131980000 is applied on the same target.
+Without the migration, the new routes refuse, and every other route is unchanged. The order is Staging, then member
+Production. Each deploy is pinned to the `main` commit and verified, then recorded in the ledger as above:
+
+```bash
+node scripts/functions/deploy.mjs deploy --target staging --function post-media --commit <full main sha> --operator <your label> --confirm "DEPLOY post-media TO kpudeppgokpjhvaqrprn"
+node scripts/functions/deploy.mjs deploy --target member-production --function post-media --commit <full main sha> --db-check-run <run id> --operator <your label> --confirm "DEPLOY post-media TO brfdqkondnnzsguailcc"
+```
+
+The rollback target is the current approved post-media entry in `config/function-deployments.json`.
+
 ## Rollback
 
 ```bash

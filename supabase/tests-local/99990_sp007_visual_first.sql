@@ -35,6 +35,27 @@ begin
   if cond is not true then raise exception 'FAIL: visual first: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
+-- v8.3 (20270131970000): reactions are videos. A stored video upload of member m's own, made directly (test only).
+create function pg_temp.vclip(m text) returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, feed_bytes, stored_at,
+                                    duration_ms, codec, declared_bytes)
+  values (v, pg_temp.u(m), 'video', pg_temp.u(m) || '/' || v || '.mp4', pg_temp.u(m) || '/' || v || '-poster.jpg', 'stored', 1280, 720,
+          2000000, 60000, now(), 20000, 'avc1', 2000000);
+  return v;
+end $$;
+grant execute on function pg_temp.vclip(text) to authenticated;
+-- v8.3 (20270131970000): a written take as it was stored before reactions became videos (test only: the reaction
+-- functions refuse it now), written directly, to prove existing written takes keep reading as before.
+create function pg_temp.legacy_take(m text, original uuid, body text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  insert into social.posts (author_id, body, client_request_id) values (pg_temp.u(m), body, gen_random_uuid()) returning id into v;
+  insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+  select v, pg_temp.u(m), s.id, s.author_id from social.posts s where s.id = original;
+  return v;
+end $$;
 -- The ids a listing returns for member m (sql selects rows with an id column).
 create function pg_temp.ids(m text, sql text) returns uuid[] language sql as $$
   select coalesce(array(select (x #>> '{}')::uuid from jsonb_array_elements(pg_temp.q(m, 'select coalesce(jsonb_agg(z.id), ''[]''::jsonb) from (' || sql || ') z')) x), '{}') $$;
@@ -79,14 +100,19 @@ create temp table vf_topic as
 insert into social.member_topics (user_id, topic) select pg_temp.u('06'), slug from vf_topic;
 insert into social.creator_topics (user_id, topic) select pg_temp.u(c), slug from vf_topic, unnest(array['02', '03']) c;
 
+-- Video posts open (a take is a video since 20270131970000).
+update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
+update ops.feature_switches set enabled = true where feature = 'video_posts';
+
 \o
 do $$
 declare
   r jsonb; take_ok uuid; take_txt uuid; before text; a uuid[];
 begin
-  -- R's takes (one on the photo post, one on V's text post) and R's repost of V's text post.
-  take_ok := (pg_temp.q('05', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', pg_temp.u('a3'), 'quince take on the photo', '00000000-0000-4000-9000-0000f1a000d1')) #>> '{}')::uuid;
-  take_txt := (pg_temp.q('05', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', pg_temp.u('a2'), 'medlar take on the words', '00000000-0000-4000-9000-0000f1a000d2')) #>> '{}')::uuid;
+  -- R's written takes (one on the photo post, one on V's text post), as stored before 20270131970000, and R's repost of
+  -- V's text post.
+  take_ok := pg_temp.legacy_take('05', pg_temp.u('a3'), 'quince take on the photo');
+  take_txt := pg_temp.legacy_take('05', pg_temp.u('a2'), 'medlar take on the words');
   perform pg_temp.ok(take_ok is not null and take_txt is not null, 'setup: both takes publish');
   r := pg_temp.q('05', format('select to_jsonb(public.app_repost(%L::uuid))', pg_temp.u('a2')));
   perform pg_temp.ok(pg_temp.err(r) is null, 'setup: the repost of V''s text post: ' || coalesce(pg_temp.err(r), ''));
@@ -111,8 +137,11 @@ begin
   perform pg_temp.ok(pg_temp.stored() = before, 'on: a refused post stores nothing');
   r := pg_temp.q('03', 'select to_jsonb(public.app_create_post(''marmalade words only'', ''00000000-0000-4000-9000-0000f1a000c1''::uuid))');
   perform pg_temp.ok((r #>> '{}')::uuid = pg_temp.u('a2'), 'on: a repeat of a request stored before returns its post: ' || r::text);
-  r := pg_temp.q('04', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', pg_temp.u('a3'), 'a written take still works', '00000000-0000-4000-9000-0000f1a000d3'));
-  perform pg_temp.ok(pg_temp.err(r) is null and exists (select 1 from social.reactions x where x.post_id = (r #>> '{}')::uuid), 'on: a written take publishes: ' || r::text);
+  -- 20270131970000: a take is a video (a written one is refused, whatever visual_first says); a video take publishes.
+  r := pg_temp.q('04', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', pg_temp.u('a3'), 'a written take', '00000000-0000-4000-9000-0000f1a000d4'));
+  perform pg_temp.ok(pg_temp.err(r) = 'reaction_video_required' and pg_temp.stored() = before, 'on: a written take is refused, storing nothing: ' || r::text);
+  r := pg_temp.q('04', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid, %L::uuid))', pg_temp.u('a3'), 'a video take still works', '00000000-0000-4000-9000-0000f1a000d3', pg_temp.vclip('04')));
+  perform pg_temp.ok(pg_temp.err(r) is null and exists (select 1 from social.reactions x where x.post_id = (r #>> '{}')::uuid), 'on: a video take publishes: ' || r::text);
   perform pg_temp.ok(coalesce(current_setting('splitpost.visual_first_take', true), '') = '', 'on: the take''s mark is cleared after the call');
   perform pg_temp.ok(pg_temp.err(pg_temp.q('04', 'select to_jsonb(public.app_create_post(''after a take'', ''00000000-0000-4000-9000-0000f1a000e5''::uuid))')) = 'media_required', 'on: a text post right after a take is still refused');
   -- The new take is the only thing stored since: from here, nothing more may change.

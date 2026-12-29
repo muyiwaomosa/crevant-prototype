@@ -1122,6 +1122,20 @@ async function run(browser, w, theme) {
       const ours = page.locator('[data-testid="home-feed"] article[data-testid="post"]').filter({ hasText: VIDEO_REACTOR.name })
         .locator('[data-testid="reaction-immersive"]').first()
       const created = videoReaction.state === 'created'
+      // v8.1 (design_v3): a reaction whose original is on Home too is not repeated as its own card: it is in the
+      // original's reactions strip, and opens inline from its row (as a member taps it; nothing is played here).
+      if (created && videoReaction.originalId && !(await visible(ours, TIMEOUT / 3))) {
+        const strip = page.locator(`[data-testid="home-feed"] article[data-testid="post"][data-post-id="${videoReaction.originalId}"] [data-testid="v8-reaction-strip"]`).first()
+        if (await visible(strip, TIMEOUT / 3)) {
+          const opener = strip.getByTestId('v8-reaction-strip-toggle')
+          if (await opener.count()) await opener.click()
+          const row = strip.getByTestId('v8-reaction-row').filter({ hasText: VIDEO_REACTOR.name }).first()
+          if (await visible(row, TIMEOUT / 3)) {
+            if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+            notes.push(`the run's video reaction is in its original's reactions strip on Home (v8.1), opened inline from its row`)
+          }
+        }
+      }
       const immersive = created ? ours : page.locator('[data-testid="home-feed"] [data-testid="reaction-immersive"]').first()
       if (!(await visible(immersive, created ? TIMEOUT : TIMEOUT / 4))) {
         if (created) {
@@ -1148,7 +1162,11 @@ async function run(browser, w, theme) {
           floating: head?.getAttribute('data-style') === 'floating',
           // Premium redesign (design_v3 on): the reaction-led header instead, one avatar and one line naming both.
           v3: head?.getAttribute('data-style') === 'v3' && document.documentElement.getAttribute('data-design-v3') === 'on',
-          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && line.getBoundingClientRect().height <= 24.5 && / reacted to /.test(head.getAttribute('aria-label') || ''),
+          // v8.1: on Home's colour blocks the line wraps rather than cutting a name short (at most two lines, whole names).
+          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && / reacted to /.test(head.getAttribute('aria-label') || '') &&
+            (el.closest('[data-v8="home"]')
+              ? line.getBoundingClientRect().height <= 48.5 && [...line.querySelectorAll('.sp3-rxh-name')].every((n) => n.scrollWidth <= n.clientWidth + 1)
+              : line.getBoundingClientRect().height <= 24.5),
           symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
           label: own ? own.textContent : null,
           captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
@@ -1183,7 +1201,25 @@ async function run(browser, w, theme) {
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
       // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
       // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
-      if (sw.reaction_identity && created) {
+      // Splitpost v8.3 (founder, Dec 26): with reaction_identity on the player opens stacked (the member's last choice is
+      // remembered on the device; a fresh browser has none): the original and the reaction each in a frame of their own,
+      // neither covering the other, the controls under both. Picture in picture is measured as before.
+      const layout = await immersive.evaluate((el) => el.querySelector('[data-testid="reaction-player"]')?.getAttribute('data-layout') ?? null)
+      if (sw.reaction_identity && layout === 'stacked') {
+        const st = await immersive.evaluate((el) => {
+          const r = (s) => el.querySelector(s)?.getBoundingClientRect() || null
+          const a = r('[data-testid="reaction-original"]'), b = r('[data-testid="reaction-own"]'), c = r('[data-testid="reaction-controls"]')
+          const over = (x, y) => !!x && !!y && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1
+          const ov = el.querySelector('video[data-testid="reaction-original-video"]')
+          return { overlap: over(a, b), controlsOver: over(c, a) || over(c, b), originalFit: ov ? getComputedStyle(ov).objectFit : null, toggle: !!el.querySelector('[data-testid="reaction-layout-pip"]') }
+        })
+        notes.push(`stacked: the two overlap ${st.overlap}, the controls cover a picture ${st.controlsOver}, the original fitted ${st.originalFit}, the PiP toggle ${st.toggle}`)
+        if (st.overlap) problems.push('stacked: the original and the reaction overlap')
+        if (st.controlsOver) problems.push('stacked: the controls cover a picture')
+        if (st.originalFit !== null && st.originalFit !== 'contain') problems.push(`stacked: the original is fitted with ${st.originalFit}, not contain (it is cropped)`)
+        if (!st.toggle) problems.push('stacked: no Picture in picture toggle')
+      }
+      if (sw.reaction_identity && created && layout !== 'stacked') {
         // Whichever leads: the reaction is the small window by default; with design_v3 on the reaction leads (the main
         // picture) and the original is the small window. The same properties are measured on whichever is where.
         const fit = await immersive.evaluate((el) => {
@@ -1236,15 +1272,20 @@ async function run(browser, w, theme) {
       notes.push(`tabs ${tabs}, Reactions tab ${reactionsTab > 0}`)
       // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
       // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
-      if (sw.design_v2 && tabs) {
-        // v8 (bucket profile-create): a visitor's tabs carry the counts ("Posts · 48"); the names are read without them.
-        const v8Tabs = (await page.getByTestId('profile-tabs').getAttribute('data-design')) === 'v8'
-        const shownNames = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
-        if (v8Tabs && shownNames.some((n) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not counted Posts and Reactions`)
-        const names = v8Tabs ? shownNames.map((n) => n.replace(/ · [\d.,]+[KkMm]?$/, '')) : shownNames
-        const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
-        notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
-        if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
+      // v8.2 (design_v3): the counts are the number tiles only and the tabs hold content: Posts (posts and reactions
+      // together) and Stories where some post has one; with no stories Posts is the only list (a heading, no tabs).
+      const v8Profile = (await page.getByTestId('profile-header').getAttribute('data-design').catch(() => null)) === 'v8'
+      if (sw.design_v2 && (tabs || v8Profile)) {
+        const shownNames = tabs ? (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim()) : ['Posts']
+        if (v8Profile) {
+          if (shownNames.some((n) => /·\s*[\d.,]/.test(n))) problems.push(`v8 visitor tabs carry counts (${shownNames.join(', ')}); the tiles say them`)
+          if (shownNames[0] !== 'Posts' || shownNames.some((n) => !['Posts', 'Stories'].includes(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not Posts (and Stories)`)
+          const tiles = await page.locator('[data-testid="profile-header"] [data-testid="v8-own-stats"] [data-testid^="v8-stat-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+          notes.push(`v8 visitor tiles ${tiles.join(', ')}`)
+          if (!tiles.includes('v8-stat-posts') || tiles.includes('v8-stat-clique')) problems.push(`v8 visitor tiles are ${tiles.join(', ')}, not Posts (and Reactions)`)
+        } else if (shownNames[0] !== 'Posts' || shownNames.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${shownNames.join(', ')}, not Posts and Reactions only`)
+        const scrolls = tabs ? await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth) : 0
+        notes.push(`visitor tabs ${shownNames.join(', ')}; tab row overflow ${scrolls}px`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
         // Premium redesign (design_v3, founder, Dec 24): the same Support button beside Follow and Clique (the words-only

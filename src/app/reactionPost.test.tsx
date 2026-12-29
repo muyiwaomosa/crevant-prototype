@@ -16,9 +16,10 @@ import { AppApiProvider } from './AppApiContext'
 import { PostMetaProvider } from './content'
 import { PostItem } from './components'
 import { ToastProvider } from '../components/ui'
+import { VideoProvider } from './video'
 import { ReactionPlayer, WrittenReactionPlayer, immersiveAspect } from './reactionPlayer'
 import { reactionTimeline } from './reactionTimeline'
-import { UploadReaction, WriteReaction } from './reactionFlow'
+import { UploadReaction } from './reactionFlow'
 import { TakeSequenceEditor } from './takeSequenceEditor'
 import { SPLIT_EXPLANATION, pointsNoteLive, reactionSplitCase, reactionSplitCopy, resetReactionTipForTests } from './reactionIcon'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -43,21 +44,27 @@ afterEach(() => {
 const features = (over: Partial<Features>) =>
   vi.fn(async () => ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, ...over }) as Features)
 
+// Video posts are open unless a test says otherwise (founder decision, Dec 27: React is offered only while they are).
+const VIDEOS_OPEN = { enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }
+
 function show(over: Partial<AppApi>, node: ReactNode) {
   // Anything else the card asks for answers empty, so only what is under test matters.
+  const defaults: Partial<AppApi> = { videoStatus: async () => VIDEOS_OPEN, videoLinks: async () => ({}) }
   const api = new Proxy(over, {
-    get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
+    get: (t, k: string) => (k in t ? t[k as keyof AppApi] : k in defaults ? defaults[k as keyof AppApi] : async () => null),
   }) as AppApi
   return render(
     <MemoryRouter initialEntries={['/app']}>
       <AppApiProvider api={api}>
-        <ToastProvider>
-          <PostMetaProvider>
-            <Routes>
-              <Route path="*" element={node} />
-            </Routes>
-          </PostMetaProvider>
-        </ToastProvider>
+        <VideoProvider>
+          <ToastProvider>
+            <PostMetaProvider>
+              <Routes>
+                <Route path="*" element={node} />
+              </Routes>
+            </PostMetaProvider>
+          </ToastProvider>
+        </VideoProvider>
       </AppApiProvider>
     </MemoryRouter>,
   )
@@ -662,6 +669,10 @@ describe('005B1.3: the reaction action is the same on Home, Discover, Profile an
 })
 
 describe('005B: the immersive players say who is who and keep their controls discoverable (005B2 sync fixes kept)', () => {
+  // Splitpost v8.3: these are the picture-in-picture layout's labels and controls (stacked is the default with
+  // reaction_identity on; reactionPip.test.tsx covers it).
+  beforeEach(() => window.localStorage.setItem('splitpost.reaction_layout', 'pip'))
+  afterEach(() => window.localStorage.clear())
   const timeline = reactionTimeline(
     [
       { placement: 'alongside', atMs: 12_000, durationMs: 5000 },
@@ -919,9 +930,18 @@ describe('005B: before publishing, the points note only while live_points (and r
       createSequencedReaction: vi.fn(async () => 'take-2'),
     }) as unknown as Partial<AppApi>
 
+  // A reaction is a video (founder decision, Dec 27): the publish step is Upload's (or Record's), here a video chosen as a
+  // reaction to a text original (no alignment, the caption optional).
+  function uploadTo(api: Partial<AppApi>) {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    show(api, <UploadReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} measure={async () => 20_000} />)
+    fireEvent.change(screen.getByTestId('reaction-upload-input'), { target: { files: [new File(['v'], 'mine.mp4', { type: 'video/mp4' })] } })
+  }
+
   it('reaction_identity off: no note, Share reaction as before', async () => {
     const api = flowApi({})
-    show(api, <WriteReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    uploadTo(api)
+    await screen.findByRole('button', { name: 'Share reaction' })
     await waitFor(() => expect(api.features).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByTestId('reaction-points-note')).toBeNull()
@@ -930,18 +950,19 @@ describe('005B: before publishing, the points note only while live_points (and r
 
   it('today (live_points off): no note and nothing about earning; Share reaction is not described by a note', async () => {
     const api = flowApi({ reactionIdentity: true })
-    show(api, <WriteReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    uploadTo(api)
+    await screen.findByRole('button', { name: 'Share reaction' })
     await waitFor(() => expect(api.features).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByTestId('reaction-points-note')).toBeNull()
     expect(document.body.textContent ?? '').not.toMatch(/50\s*\/\s*50|creator points|earn/i)
     expect(screen.getByRole('button', { name: 'Share reaction' }).getAttribute('aria-describedby')).toBeNull()
     // The branded mark heads the screen.
-    expect(within(screen.getByRole('heading', { name: 'Write a reaction' })).getByTestId('splitpost-reaction-icon')).toBeTruthy()
+    expect(within(screen.getByRole('heading', { name: 'Upload a reaction' })).getByTestId('splitpost-reaction-icon')).toBeTruthy()
   })
 
   it('live_points on: 50/50 with the original creator, 100% to you if the original or their account is voluntarily deleted', async () => {
-    show(flowApi({ reactionIdentity: true, livePoints: true }), <WriteReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    uploadTo(flowApi({ reactionIdentity: true, livePoints: true }))
     const note = await screen.findByTestId('reaction-points-note')
     expect(note.textContent).toBe(pointsNoteLive('Grace Ade'))
     expect(note.textContent).toBe(
@@ -984,17 +1005,21 @@ describe('B3 audit: @ suggestions in the reaction text boxes', () => {
     await waitFor(() => expect(screen.queryByRole('listbox', { name: 'People to mention' })).toBeNull())
   }
 
-  it('a written reaction: @ offers people and puts the handle in place', async () => {
+  it('a video reaction\'s caption (Upload, to a text original): @ offers people, puts the handle in place, and the reaction carries it', async () => {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
     const api = mentionApi()
-    show(api, <WriteReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
-    await waitFor(() => expect(api.features).toHaveBeenCalled())
-    const box = screen.getByLabelText('Your reaction') as HTMLTextAreaElement
+    show(api, <UploadReaction original={textOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} measure={async () => 20_000} />)
+    fireEvent.change(screen.getByTestId('reaction-upload-input'), { target: { files: [new File(['v'], 'mine.mp4', { type: 'video/mp4' })] } })
+    const box = (await screen.findByLabelText('Caption (optional)')) as HTMLTextAreaElement
     await choose(box, 'So true @mi')
     expect(api.mentionSuggestions).toHaveBeenLastCalledWith('mi')
     expect(box.value).toBe('So true @mia ')
     fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
     await waitFor(() => expect(api.createReaction).toHaveBeenCalled())
-    expect((api.createReaction as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe('So true @mia')
+    const call = (api.createReaction as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(call[1]).toBe('So true @mia')
+    // Always with the reactor's own video.
+    expect(call[3]).toEqual({ uploadId: 'u1' })
   })
 
   it('a reaction caption (Upload): @ offers people', async () => {

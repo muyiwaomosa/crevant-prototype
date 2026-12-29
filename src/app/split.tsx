@@ -4,7 +4,7 @@ import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
 import { AppApiError, messageFor, type Audience, type Features, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { MyFeedbackEntry, RecognitionNote, useFeedbackSwitches, useMyFeedbackRecognition } from './quickFeedback'
 import { useAppApi } from './AppApiContext'
@@ -13,7 +13,7 @@ import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, RE
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
-import { ChampionsEntry } from './champions'
+import { ChampionsEntry, ChampionsStandalone, useChampionsOn } from './champions'
 import { PilotSplitEntry } from './pilotSplit'
 import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
@@ -50,14 +50,89 @@ export function MySplitPage() {
   const features = useFeaturesState()
   const v3 = useDesignV3On()
   const page = features?.splitJourney === true ? <JourneySplitPage features={features} /> : <ClassicSplitPage />
+  // v8.2 (design_v3; founder, Dec 25): Community Champions as a view of My Split of its own, "Your points" | "Champions"
+  // at the top, only while community_champions is on and the board read exists. Off, or without the read: no tabs.
+  const champions = useChampionsOn() === true
   // Premium redesign (design_v3), PR B follow-up: every section below the ring takes the redesign's tokens
-  // (designV3.css, .sp3-split-page: display contents, so nothing moves). Off: exactly today's page.
+  // (designV3.css, .sp3-split-page: display contents, so nothing moves). Off: exactly today's page. The Champions board
+  // sits outside .sp3-split-page (whose restyling is for My Split's own sections).
   return v3 ? (
-    <div className="sp3-split-page" data-testid="split-v3">
-      {page}
-    </div>
+    <SplitViews champions={champions}>
+      <div className="sp3-split-page" data-testid="split-v3">
+        {page}
+      </div>
+    </SplitViews>
   ) : (
     page
+  )
+}
+
+type SplitView = 'points' | 'champions'
+const SPLIT_VIEWS: Array<[SplitView, string]> = [
+  ['points', 'Your points'],
+  ['champions', 'Champions'],
+]
+
+/**
+ * v8.2: My Split's two views as the v8 segmented control (WAI-ARIA tabs: arrow keys move between them). The view lives
+ * in the address (?view=champions), so Back, a reload and a shared link keep it. The points view stays mounted while
+ * hidden, so coming back to it loses nothing, and the tree is the same with or without the views (only the tablist and
+ * the board come and go), so the page never remounts when the switches arrive.
+ */
+function SplitViews({ champions, children }: { champions: boolean; children: ReactNode }) {
+  const [params, setParams] = useSearchParams()
+  const view: SplitView = champions && params.get('view') === 'champions' ? 'champions' : 'points'
+  const choose = (v: SplitView) => {
+    if (v === view) return
+    const next = new URLSearchParams(params)
+    if (v === 'champions') next.set('view', 'champions')
+    else next.delete('view')
+    setParams(next)
+  }
+  return (
+    <>
+      {champions && (
+        <div role="tablist" aria-label="My Split" className="v8-seg sp3-split-views" data-testid="split-views">
+          {SPLIT_VIEWS.map(([id, label], i) => (
+            <button
+              key={id}
+              id={`split-view-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              aria-controls={`split-view-${id}`}
+              tabIndex={view === id ? 0 : -1}
+              onClick={() => choose(id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+                e.preventDefault()
+                const other = SPLIT_VIEWS[(i + 1) % SPLIT_VIEWS.length][0]
+                choose(other)
+                document.getElementById(`split-view-tab-${other}`)?.focus()
+              }}
+              data-testid={`split-view-tab-${id}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        id="split-view-points"
+        role={champions ? 'tabpanel' : undefined}
+        aria-labelledby={champions ? 'split-view-tab-points' : undefined}
+        hidden={view !== 'points'}
+        className="sp3-split-view"
+        data-testid="split-view-points"
+      >
+        {children}
+      </div>
+      {view === 'champions' && (
+        <div id="split-view-champions" role="tabpanel" aria-labelledby="split-view-tab-champions" className="sp3-split-view" data-testid="split-view-champions">
+          <ChampionsStandalone />
+        </div>
+      )}
+    </>
   )
 }
 

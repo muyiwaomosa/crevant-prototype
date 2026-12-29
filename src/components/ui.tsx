@@ -395,6 +395,7 @@ export function Sheet({
   onClose,
   title,
   description,
+  above,
   children,
   footer,
   testId = 'sheet',
@@ -407,6 +408,8 @@ export function Sheet({
   testId?: string
   /** One line under the title, announced as the dialog's description. */
   description?: ReactNode
+  /** One short line over the title (what just happened). */
+  above?: ReactNode
   children: ReactNode
   /** Actions pinned under the content (they stay visible while it scrolls). */
   footer?: ReactNode
@@ -472,7 +475,8 @@ export function Sheet({
       data-sheet-layer=""
       data-side={side || undefined}
       className={clsx(
-        'fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5]',
+        // Above every full-screen layer too (Create's photo step is z-60): a sheet is always opened from what is under it.
+        'fixed inset-0 z-[65] flex items-end justify-center text-body leading-[1.5]',
         side ? 'desk:top-[calc(4rem_+_env(safe-area-inset-top))] desk:items-stretch desk:justify-end' : 'desk:items-center desk:p-6',
       )}
     >
@@ -502,6 +506,7 @@ export function Sheet({
         <span aria-hidden="true" data-testid="sheet-grabber" data-sheet-part="grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-ink-200 desk:hidden" />
         <div className="flex shrink-0 items-start justify-between gap-4 px-[18px] pb-3 pt-2">
           <div className="min-w-0">
+            {above}
             <h2 id={titleId} data-sheet-part="title" className="font-display text-title font-bold leading-tight text-ink-900">
               {title}
             </h2>

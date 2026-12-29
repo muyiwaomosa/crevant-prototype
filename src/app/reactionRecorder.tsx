@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, PenLine, X, Headphones, Link2 } from 'lucide-react'
+import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, X, Headphones, Link2 } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { Post, ReactionOriginal } from './api'
 import { ConfirmSheet } from './confirm'
@@ -63,6 +63,27 @@ const PIP_GAP_PX = 12
 export const REVEAL_MS = 4000
 const TIP_KEY = 'sp.reaction.headphonesTip'
 
+/**
+ * The original's window takes the original's own shape (founder report, Dec 26: a landscape video was cut to a portrait
+ * window, so the reactor never saw the whole video). Held between 9:16 and 16:9; with no usable size (or a text post),
+ * the 3:4 window as before. A landscape original gets a wider window so the whole picture stays readable, a square one
+ * a little wider; a portrait one keeps today's size. The video inside is contained, so nothing is cut even when the
+ * stored size is off.
+ */
+export type PipShape = { ratio: number; kind: 'portrait' | 'square' | 'landscape' }
+export function pipShape(media: ReactionOriginal['media'] | null | undefined): PipShape {
+  const w = media && (media.kind === 'video' || media.kind === 'photo') ? media.width : 0
+  const h = media && (media.kind === 'video' || media.kind === 'photo') ? media.height : 0
+  if (!(w > 0 && h > 0)) return { ratio: 3 / 4, kind: 'portrait' }
+  const ratio = Math.min(16 / 9, Math.max(9 / 16, w / h))
+  return { ratio, kind: ratio >= 1.2 ? 'landscape' : ratio > 0.84 ? 'square' : 'portrait' }
+}
+const PIP_WIDTH: Record<PipShape['kind'], string> = {
+  portrait: 'w-[36%] max-w-[220px]',
+  square: 'w-[44%] max-w-[260px]',
+  landscape: 'w-[62%] max-w-[360px]',
+}
+
 const constraints = (f: Facing): MediaStreamConstraints => ({ video: { facingMode: { ideal: f } }, audio: true })
 function stopAll(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
@@ -112,7 +133,6 @@ export function RecordReaction({
   onDone,
   onClose,
   onUpload,
-  onWrite,
   modes,
   policy = DEFAULT_POLICY,
 }: {
@@ -129,8 +149,7 @@ export function RecordReaction({
   onDone: (clips: RecordedClip[], originalAtMs: number) => void
   onClose: () => void
   onUpload?: () => void
-  onWrite?: () => void
-  /** Record, Upload and Write (founder decision, Dec 16): under the record button until recording starts. */
+  /** Record and Upload (founder decision, Dec 16; no Write since Dec 27): under the record button until recording starts. */
   modes?: ReactNode
   policy?: RecorderPolicy
 }) {
@@ -535,7 +554,6 @@ export function RecordReaction({
         problem={problem}
         onRetry={() => void open(facing)}
         onUpload={onUpload}
-        onWrite={onWrite}
         onClose={onClose}
       />,
       document.body,
@@ -543,12 +561,13 @@ export function RecordReaction({
 
   const front = facing === 'user'
   const pipPost = { id: original.id, media: original.media, author: original.author, body: original.body } as Post
+  const shape = pipShape(original.media)
   const ring = Math.min(1, recordedMs / MAX_TOTAL_CLIP_MS)
   const C = 2 * Math.PI * 42
   const recording = phase === 'recording'
   const paused = phase === 'paused'
   const ready = phase === 'ready'
-  // Nothing recorded yet and not recording: the moment to switch to Upload or Write.
+  // Nothing recorded yet and not recording: the moment to switch to Upload.
   const startable = (ready || phase === 'opening') && clips.length === 0
   const bigLabel = recording ? (joining ? 'Pause recording' : 'Stop recording') : paused ? 'Resume recording' : 'Start recording'
   const bigWord = recording ? (joining ? 'Pause' : 'Stop') : paused ? 'Resume' : 'Record'
@@ -623,7 +642,7 @@ export function RecordReaction({
 
       {/* The original, in its corner, with its own play and pause. */}
       <div
-        className={clsx('absolute z-10 w-[36%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', CORNER_CLASS[corner], corner.startsWith('top') && 'mt-[calc(64px+env(safe-area-inset-top))]')}
+        className={clsx('absolute z-10 touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', PIP_WIDTH[shape.kind], CORNER_CLASS[corner], corner.startsWith('top') && 'mt-[calc(64px+env(safe-area-inset-top))]')}
         style={{
           // In a bottom corner: just above the bottom controls (their gradient's top part holds no control).
           ...(corner.startsWith('bottom') ? { marginBottom: Math.max(0, bottomH - BOTTOM_FADE_PX) + PIP_GAP_PX } : {}),
@@ -637,6 +656,7 @@ export function RecordReaction({
         aria-label={`${name}'s ${isVideo ? 'video' : 'post'}, ${CORNER_NAME[corner]}`}
         data-testid="reaction-pip"
         data-corner={corner}
+        data-shape={shape.kind}
       >
         {isVideo ? (
           <video
@@ -648,11 +668,12 @@ export function RecordReaction({
             onPlay={() => void toggleOriginal(true, true)}
             onPause={() => void toggleOriginal(false, true)}
             onTimeUpdate={(e) => setOrigAt(Math.round(Number(e.currentTarget.currentTime) * 1000) || 0)}
-            className="block aspect-[3/4] w-full object-cover"
+            className="block w-full bg-surface-media object-contain"
+            style={{ aspectRatio: String(shape.ratio) }}
             data-testid="reaction-pip-video"
           />
         ) : original.media?.kind === 'photo' ? (
-          <span className="relative block aspect-[3/4]">
+          <span className="relative block" style={{ aspectRatio: String(shape.ratio) }} data-testid="reaction-pip-photo">
             <PhotoThumb post={pipPost} />
           </span>
         ) : (
@@ -846,21 +867,19 @@ const TAB_NAME: Record<Device, string> = { android: 'Android (Chrome)', iphone: 
 
 /**
  * The camera can't be used: a light screen (never a black box) with a way forward. Refused access gives the steps for
- * the member's own device, the other phone a tab away; Try again asks again without leaving; Upload and Write keep
- * the reaction going.
+ * the member's own device, the other phone a tab away; Try again asks again without leaving; Upload keeps the reaction
+ * going (a reaction is a video: there is no Write instead since Dec 27).
  */
 export function CameraHelp({
   problem,
   onRetry,
   onUpload,
-  onWrite,
   onClose,
   device: given,
 }: {
   problem: CameraProblem
   onRetry: () => void
   onUpload?: () => void
-  onWrite?: () => void
   onClose: () => void
   device?: Device
 }) {
@@ -929,11 +948,6 @@ export function CameraHelp({
           {onUpload && (
             <button type="button" onClick={onUpload} className={clsx(buttonClass('secondary', 'lg'), 'min-h-[52px] w-full')} data-testid="camera-help-upload">
               <Upload className="size-4" aria-hidden="true" /> Upload instead
-            </button>
-          )}
-          {onWrite && (
-            <button type="button" onClick={onWrite} className={clsx(buttonClass('secondary', 'lg'), 'min-h-[52px] w-full')} data-testid="camera-help-write">
-              <PenLine className="size-4" aria-hidden="true" /> Write instead
             </button>
           )}
         </div>

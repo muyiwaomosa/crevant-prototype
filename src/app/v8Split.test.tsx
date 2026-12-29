@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-// v8 redesign (design_v3), My Split and Community Champions: the balance as a colour card (blobs, "Simulated", the
-// "+N this week" pill, the ring, the milestone's own status), How you earn as loud colour rows (one colour per card, the
-// sheet's figure the same), More's rows with coloured icon tiles, and Champions with the top three on a podium and the
-// rest as rows, the v8 segmented control and the big title. Points text word for word as today (founder decision 1,
-// Dec 25), other members' points rounded, the same markup in both skins (the skin is CSS only), and with design_v3 off
-// both pages exactly as before.
+// My Split and Community Champions under design_v3, the calmer look (founder approved, Dec 28, 2026): one cobalt card with
+// a ring, a tinted row for each way to earn, More, and Champions as chips, a tinted podium, the member's own place and one quiet list. Other
+// members' points rounded, the same markup in both skins (the skin is CSS only), and with design_v3 off both pages
+// exactly as before.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +16,7 @@ import { ConnectionProvider } from './connection'
 import { resetRevisedEngineForTests } from './revisedEngine'
 import { clearSessionCaches } from './sessionCaches'
 import { MySplitPage } from './split'
+import { PERSON_COLOURS } from './v8/person'
 import { contrastRatio, mixHex } from './v8Colour'
 import { progress } from '../test/splitJourneySample'
 
@@ -116,9 +115,9 @@ function splitApi(features: Partial<Features> = {}): AppApi {
   return new Proxy(base, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : k === 'then' ? undefined : async () => null) }) as AppApi
 }
 
-function renderSplit(api: AppApi) {
+function renderSplit(api: AppApi, at = '/app/split') {
   return render(
-    <MemoryRouter initialEntries={['/app/split']}>
+    <MemoryRouter initialEntries={[at]}>
       <AppApiProvider api={api}>
         <ConnectionProvider>
           <Routes>
@@ -133,52 +132,29 @@ function renderSplit(api: AppApi) {
 
 describe('v8 My Split (design_v3)', () => {
   for (const s of SKINS) {
-    it(`${s}: the balance card: two decorative blobs, Simulated then the week pill, the ring, the milestone’s own status, no claims`, async () => {
+    it(`${s}: the card (Simulated, this week, the balance in the ring, what comes next), then every way to earn in its own tint`, async () => {
       skin(s)
       renderSplit(splitApi())
       const hero = await screen.findByTestId('v3-split-hero')
       await waitFor(() => expect(within(hero).getByTestId('v3-split-week-pill').textContent).toBe('+8 this week'))
-      const blobs = hero.querySelectorAll('.v8s-blob')
-      expect(blobs).toHaveLength(2)
-      for (const b of blobs) expect(b.getAttribute('aria-hidden')).toBe('true')
-      // The label first, then the pill (with its decorative icon), then the ring.
-      const pills = hero.querySelector('.sp3-split-pills')!
-      expect(pills.firstElementChild?.getAttribute('data-testid')).toBe('v3-split-simulated')
-      expect(within(hero).getByTestId('v3-split-week-pill').querySelector('svg[aria-hidden="true"]')).toBeTruthy()
-      expect(pills.compareDocumentPosition(within(hero).getByTestId('v3-split-ring')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(within(hero).getByTestId('v3-split-simulated').textContent).toBe('Simulated')
+      expect(within(hero).getByTestId('v3-split-ring').textContent).toBe('1,200Connection Points')
       // The status is the More row's own line, word for word.
       expect(within(hero).getByTestId('v3-split-hero-status').textContent).toBe('120.5 of 500 to qualify')
       const row = screen.getAllByTestId('v3-split-more-row').find((b) => b.dataset.key === 'connection')!
       expect(row.textContent).toContain('120.5 of 500 to qualify')
       expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-      expect(hero.querySelector('.lucide-check')).toBeNull()
-    })
-
-    it(`${s}: How you earn: one colour per card (data-card on the row and on its sheet), today’s words and values`, async () => {
-      skin(s)
-      renderSplit(splitApi())
-      const rows = await screen.findAllByTestId('v3-split-earn-row')
+      const rows = screen.getAllByTestId('v3-split-earn-row')
       expect(rows.map((r) => r.dataset.card)).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
       expect(rows.map((r) => r.querySelector('.sp3-earn-row-title')!.textContent)).toEqual(['Connect', 'Engage · +1 CP', 'Stay connected · up to 3.75x', 'Create', 'Invite · +10 CP'])
+      expect(new Set(rows.map((r) => r.style.getPropertyValue('--pt'))).size).toBe(5)
       fireEvent.click(rows[1])
-      const sheet = await screen.findByTestId('v3-split-earn-sheet')
-      const card = within(sheet).getByTestId('split-earn-card')
+      const card = within(await screen.findByTestId('v3-split-earn-sheet')).getByTestId('split-earn-card')
       expect(card.dataset.card).toBe('engage')
+      expect(card.style.getPropertyValue('--pt')).toBe(rows[1].style.getPropertyValue('--pt'))
       expect(within(card).getByTestId('split-earn-value').textContent).toBe('+1 CP')
       expect(within(card).getByTestId('split-earn-detail').textContent).toBe(rows[1].querySelector('.sp3-earn-line')!.textContent)
       expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
-    })
-
-    it(`${s}: More: every row has a decorative coloured icon tile, by its key`, async () => {
-      skin(s)
-      renderSplit(splitApi())
-      await screen.findAllByTestId('v3-split-more-row')
-      await settle()
-      for (const r of screen.getAllByTestId('v3-split-more-row')) {
-        const tile = r.querySelector('.v8s-tile')!
-        expect(tile.getAttribute('aria-hidden')).toBe('true')
-        expect(tile.querySelector('svg')).toBeTruthy()
-      }
     })
   }
 
@@ -196,7 +172,7 @@ describe('v8 My Split (design_v3)', () => {
     await screen.findByTestId('split-journey')
     await settle()
     expect(screen.queryByTestId('v3-split-hero')).toBeNull()
-    expect(document.querySelector('.v8s-blob, .v8s-tile, .v8s-card-status')).toBeNull()
+    expect(document.querySelector('.v8s-tile, .v8s-card-status')).toBeNull()
   })
 })
 
@@ -247,7 +223,7 @@ function renderChamps(api: AppApi) {
 describe('v8 Community Champions (design_v3)', () => {
   for (const s of SKINS)
     for (const periods of [true, false])
-      it(`${s}, ${periods ? 'with' : 'without'} periods: the big title, the v8 tabs, the top three on a podium, the rest as rows, points rounded`, async () => {
+      it(`${s}, ${periods ? 'with' : 'without'} periods: the title, the period chips, the top three on a podium, their own place, then the rest, points rounded`, async () => {
         skin(s)
         renderChamps(champsApi({ periods }))
         const list = await screen.findByTestId('champions-list')
@@ -257,10 +233,16 @@ describe('v8 Community Champions (design_v3)', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Community Champions' }).classList.contains('v8-title')).toBe(true)
         expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
         const tabs = screen.getByRole('tablist', { name: 'Ranking period' })
-        expect(tabs.classList.contains('v8-seg')).toBe(true)
-        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(periods ? ['Weekly', 'Monthly', 'All-time', 'My Clique'] : ['Weekly', 'Monthly', 'All-time'])
-        expect(within(tabs).getByRole('tab', { name: 'Weekly' }).getAttribute('aria-selected')).toBe('true')
-        // One list, in place order (what a screen reader hears), the first three standing on the podium.
+        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(periods ? ['This week', 'This month', 'All time', 'My Clique'] : ['This week', 'This month', 'All time'])
+        expect(within(tabs).getByRole('tab', { name: 'This week' }).getAttribute('aria-selected')).toBe('true')
+        // In place order (what a screen reader hears): the podium, the member's own place, the rest counting on from four.
+        const lists = within(list).getAllByRole('list')
+        expect(lists).toHaveLength(2)
+        expect((lists[1] as HTMLOListElement).start).toBe(4)
+        const me = within(list).getByTestId('champions-me')
+        expect(lists[0].compareDocumentPosition(me) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(me.compareDocumentPosition(lists[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(me.textContent).toContain('#5')
         const items = within(list).getAllByRole('listitem')
         expect(items.map((li) => li.dataset.place ?? null)).toEqual(['1', '2', '3', null, null])
         expect(items.slice(0, 3).every((li) => li.classList.contains('v8c-pod'))).toBe(true)
@@ -277,8 +259,8 @@ describe('v8 Community Champions (design_v3)', () => {
         // The lede and the choice to appear, word for word.
         expect(page.textContent).toContain('Ranked by verified Connection Points earned this week. Recognition only, no prizes.')
         expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })).toBeTruthy()
-        fireEvent.click(within(tabs).getByRole('tab', { name: 'All-time' }))
-        await waitFor(() => expect(within(tabs).getByRole('tab', { name: 'All-time' }).getAttribute('aria-selected')).toBe('true'))
+        fireEvent.click(within(tabs).getByRole('tab', { name: 'All time' }))
+        await waitFor(() => expect(within(tabs).getByRole('tab', { name: 'All time' }).getAttribute('aria-selected')).toBe('true'))
         await waitFor(() => expect(page.textContent).toContain('since launch'))
       })
 
@@ -313,6 +295,160 @@ describe('v8 Community Champions (design_v3)', () => {
 })
 
 // ---------------------------------------------------------------------------
+// v8.2: Community Champions as My Split's own view ("Your points" | "Champions"), design_v3 only, while
+// community_champions is on and the board read exists. The same board, opt-in and privacy as /app/split/champions.
+
+function splitChampsApi(o: { on?: boolean; read?: boolean; v3?: boolean; journey?: boolean; periods?: boolean; board?: (s: ChampionsScope) => ChampionsPeriodBoard; wording?: string | null } = {}) {
+  const writes: string[] = []
+  const api = splitApi({ communityChampions: o.on !== false, championsPeriods: o.periods !== false, designV3: o.v3 !== false, splitJourney: o.journey !== false, ...(o.periods === false ? { livePoints: false } : {}) })
+  const extra: Record<string, unknown> = {
+    champions: o.read === false ? undefined : async (p: ChampionsPeriod) => todayBoard(p),
+    championsPeriod: async (sc: ChampionsScope) => (o.board ? o.board(sc) : periodBoard(sc)),
+    championsOptIn: async () => ({ optInWording: '2026-12-25', myOptInWording: o.wording === undefined ? '2026-12-25' : o.wording, showInChampions: true }),
+    setShowInChampions: async (show: boolean, wording?: string) => {
+      writes.push(`show:${show}:${wording ?? ''}`)
+      return show
+    },
+  }
+  const wrapped = new Proxy(api as unknown as Record<string, unknown>, {
+    get: (t, k: string) => (k in extra ? extra[k] : t[k]),
+  }) as unknown as AppApi
+  return { api: wrapped, writes }
+}
+
+describe('v8.2 My Split: Champions as its own view', () => {
+  for (const s of SKINS)
+    for (const journey of [false, true])
+      it(`${s}, split_journey ${journey ? 'on' : 'off'}: "Your points" | "Champions" at the top; Champions opens the full board in place, no Back, no repeated entry card`, async () => {
+        skin(s)
+        const { api, writes } = splitChampsApi({ journey })
+        renderSplit(api)
+        const views = await screen.findByRole('tablist', { name: 'My Split' })
+        expect(views.classList.contains('v8-seg')).toBe(true)
+        const tabs = within(views).getAllByRole('tab')
+        expect(tabs.map((t) => [t.textContent, t.getAttribute('aria-selected')])).toEqual([
+          ['Your points', 'true'],
+          ['Champions', 'false'],
+        ])
+        // The tablist sits before the page itself, which stays My Split's own (only the board's entry card is gone).
+        expect(views.compareDocumentPosition(screen.getByTestId('split-v3')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getByTestId('split-view-points').hidden).toBe(false)
+        await settle()
+        expect(screen.queryByTestId('split-champions-entry')).toBeNull()
+        expect(screen.queryByTestId('champions-page')).toBeNull()
+        fireEvent.click(within(views).getByRole('tab', { name: 'Champions' }))
+        await screen.findByTestId('champions-list')
+        const page = screen.getByTestId('champions-page')
+        expect(screen.getByTestId('split-view-points').hidden).toBe(true)
+        expect(within(views).getByRole('tab', { name: 'Champions' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByTestId('split-view-champions').contains(page)).toBe(true)
+        // Outside .sp3-split-page (whose restyling is for My Split's own sections).
+        expect(page.closest('.sp3-split-page')).toBeNull()
+        expect(page.classList.contains('v8-champs')).toBe(true)
+        expect(screen.getByTestId('v8-champions-head').dataset.embedded).toBe('true')
+        expect(within(page).queryByRole('button', { name: 'Back' })).toBeNull()
+        expect(within(page).getByRole('heading', { level: 1, name: 'Community Champions' })).toBeTruthy()
+        const list = within(page).getByTestId('champions-list')
+        expect(within(list).getAllByRole('listitem').map((li) => li.dataset.place ?? null)).toEqual(['1', '2', '3', null, null])
+        // Other members rounded, the member's own exact (the board's own privacy).
+        expect(within(list).getAllByTestId('champions-row-points')[0].querySelector('[aria-hidden]')!.textContent).toBe('≈ 1,680 CP')
+        // The opt-in, word for word (the wording the server reports as current), and a choice is saved as on the board.
+        expect(within(page).getByTestId('champions-show-detail').textContent).toBe(
+          'Let other members see your display name, profile photo, main interest, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.',
+        )
+        fireEvent.click(within(page).getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }))
+        await waitFor(() => expect(writes).toEqual(['show:false:']))
+        // Back to the points: the same page, as it was.
+        fireEvent.click(within(views).getByRole('tab', { name: 'Your points' }))
+        await waitFor(() => expect(screen.queryByTestId('champions-page')).toBeNull())
+        expect(screen.getByTestId('split-view-points').hidden).toBe(false)
+      })
+
+  it("member Production's switches (champions_periods and live_points off): today's board only, no movement, Rising, My Clique or categories", async () => {
+    // The period read would answer with movement and a riser: with champions_periods off it must never be read.
+    const board = (sc: ChampionsScope): ChampionsPeriodBoard => ({
+      ...periodBoard(sc),
+      me: { position: 5, points: 1234, movement: 3 },
+      rows: periodBoard(sc).rows.map((r, i) => ({ ...r, movement: i === 1 ? 2 : i === 2 ? -1 : null, rising: i === 1 })),
+      rising: [{ displayName: 'Benny L.', gained: 2 }],
+    })
+    for (const joined of [true, false]) {
+      const { api } = splitChampsApi({ periods: false, journey: false, board })
+      const today = api.champions!
+      const wrapped = new Proxy(api as unknown as Record<string, unknown>, {
+        get: (t, k: string) => (k === 'champions' ? async (p: ChampionsPeriod) => ({ ...(await today(p))!, ...(joined ? {} : { showInChampions: false, me: null, rows: [] }) }) : t[k]),
+      }) as unknown as AppApi
+      renderSplit(wrapped, '/app/split?view=champions')
+      const page = await screen.findByTestId('champions-page')
+      await waitFor(() => expect(within(page).queryByTestId(joined ? 'champions-list' : 'champions-empty')).toBeTruthy())
+      expect(page.dataset.periods).toBeUndefined()
+      expect(within(page).getAllByRole('tab').map((t) => t.textContent)).toEqual(['This week', 'This month', 'All time'])
+      expect(within(page).queryByTestId('champions-categories')).toBeNull()
+      expect(page.textContent).not.toMatch(/Rising|My Clique|Top Creators|Top Supporters/)
+      expect(page.querySelectorAll('[data-testid*="movement"], .lucide-arrow-up, .lucide-arrow-down')).toHaveLength(0)
+      if (!joined) expect(within(page).getByTestId('champions-empty').dataset.reason).toBe('join')
+      cleanup()
+      clearSessionCaches()
+    }
+  })
+
+  it('?view=champions opens the board directly; arrow keys move between the views', async () => {
+    const { api } = splitChampsApi()
+    renderSplit(api, '/app/split?view=champions')
+    expect(await screen.findByTestId('champions-page')).toBeTruthy()
+    const champs = screen.getByRole('tab', { name: 'Champions' })
+    fireEvent.keyDown(champs, { key: 'ArrowLeft' })
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Your points' }).getAttribute('aria-selected')).toBe('true'))
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Your points' }))
+  })
+
+  it('a member shown under the earlier wording is offered "Turn on again to show your photo", which records the current wording', async () => {
+    const { api, writes } = splitChampsApi({ wording: null })
+    renderSplit(api, '/app/split?view=champions')
+    const again = await screen.findByTestId('champions-reoptin')
+    expect(again.textContent).toBe('Turn on again to show your photo')
+    fireEvent.click(again)
+    await waitFor(() => expect(writes).toEqual(['show:true:2026-12-25']))
+  })
+
+  it('nobody has opted in yet: the empty board says how to join, and nothing else about other members', async () => {
+    const { api } = splitChampsApi({ board: (sc) => ({ ...periodBoard(sc), showInChampions: false, me: null, rows: [], rising: [] }) })
+    renderSplit(api, '/app/split?view=champions')
+    const empty = await screen.findByTestId('champions-empty')
+    expect(empty.dataset.reason).toBe('join')
+    expect(empty.textContent).toContain('Your place is waiting')
+    expect(empty.textContent).toContain('Turn on “Show me on the Splitpost leaderboard” below')
+    expect(screen.queryByTestId('champions-list')).toBeNull()
+  })
+
+  for (const [name, o] of [
+    ['community_champions off', { on: false }],
+    ['the board read missing', { read: false }],
+  ] as const)
+    it(`${name}: no views, no board, nothing at all (even with ?view=champions)`, async () => {
+      const { api } = splitChampsApi(o)
+      renderSplit(api, '/app/split?view=champions')
+      await screen.findByTestId('split-v3')
+      await settle()
+      expect(screen.queryByRole('tablist', { name: 'My Split' })).toBeNull()
+      expect(screen.queryByTestId('champions-page')).toBeNull()
+      expect(screen.queryByTestId('split-champions-entry')).toBeNull()
+    })
+
+  it('design_v3 off: no views; the classic My Split keeps its Community Champions entry card', async () => {
+    const { api } = splitChampsApi({ v3: false, journey: false })
+    renderSplit(api)
+    expect(await screen.findByTestId('split-champions-entry')).toBeTruthy()
+    expect(screen.queryByRole('tablist', { name: 'My Split' })).toBeNull()
+    expect(screen.queryByTestId('split-v3')).toBeNull()
+  })
+
+  it('the views add no box of their own', () => {
+    expect(css).toMatch(/\.sp3-split-view:not\(\[hidden\]\) \{\s*display: contents;/)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // The stylesheet
 
 /** Every selector in the file, @media blocks included. */
@@ -336,60 +472,35 @@ describe('v8/split.css', () => {
     for (const sel of all) expect(sel.startsWith(':root[data-design-v3]'), sel).toBe(true)
   })
 
-  it('both skins: the card, the rows, the tiles and the member’s place have their dark values; reduced motion turns the press off', () => {
-    for (const k of ['.sp3-split-hero', "[data-card='connect']", "[data-card='invite']", '.v8c-me', '.v8c-switch', '.v8c-rising', ".v8c-cats > button[aria-selected='true'][data-category='overall']"])
+  it('both skins: the ways to earn, the podium, the chips and the member’s place have their dark values; reduced motion turns the press off', () => {
+    for (const k of ['.sp3-earn-row', '.sp3-earn-tile', '.v8s-tile', '.sp3-earn-paused', '.v8c-me', '.v8c-switch', '.v8c-ped', '.v8c-av', ".v8c-periods > button[aria-selected='true']"])
       expect(selectors(css).some((x) => x.startsWith(":root[data-design-v3][data-theme='dark']") && x.includes(k)), k).toBe(true)
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sp3-earn-row:active \{\s*transform: none;/)
   })
 
-  // The colours the file pairs (foundation tokens, designV8.css), AA for text: 4.5:1, 3:1 for large text and icons.
+  // The colours the file pairs (foundation tokens, designV8.css; people's colours, person.ts), AA: 4.5:1 for text, 3:1 for
+  // large text and icons.
   const NAVY = '#101A36'
   const WHITE = '#FFFFFF'
+  const DARK_CARD = '#1C4680'
   const pairs: Array<[string, string, string, number]> = [
-    // Light: the card and its pill.
     ['card: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['card: white on cobalt under the violet blob', WHITE, mixHex('#2447A6', '#6D5BD0', 0.55), 4.5],
-    ['card: white on cobalt under the seafoam blob', WHITE, mixHex('#2447A6', '#A8D9CF', 0.28), 4.5],
-    ['week pill: navy on saffron', NAVY, '#FFC233', 4.5],
-    // Dark: the card's gradient ends.
-    ['dark card: white on violet', WHITE, '#6D5BD0', 4.5],
-    // The seafoam blob sits bottom left, over the gradient's middle, at 0.16 in Dark.
-    ['dark card: white under the seafoam blob', WHITE, mixHex(mixHex('#6D5BD0', '#2447A6', 0.5), '#A8D9CF', 0.16), 4.5],
-    // Light rows (block colours and their text).
-    ['connect: navy on coral', NAVY, '#FF6B4A', 4.5],
-    ['engage: navy on seafoam', NAVY, '#A8D9CF', 4.5],
-    ['stay: navy on saffron', NAVY, '#FFC233', 4.5],
-    ['create: white on violet', WHITE, '#6D5BD0', 4.5],
-    ['invite: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['connect pill: navy on its pill', NAVY, '#FFAE9B', 3],
-    ['create pill: white on its pill', WHITE, '#5749A6', 3],
-    // Dark rows.
-    ['dark connect', WHITE, '#D34022', 4.5],
-    ['dark engage', WHITE, '#15845A', 4.5],
-    ['dark stay', WHITE, '#2160C0', 4.5],
-    ['dark create', WHITE, '#6D4ACB', 4.5],
-    ['dark invite', WHITE, '#B0481C', 4.5],
-    ['dark connect pill', WHITE, mixHex('#D34022', '#000000', 0.22), 3],
-    // Paused.
+    ['ring: saffron on cobalt', '#FFC233', '#2447A6', 3],
+    ['chip: navy on the quiet surface', NAVY, '#F3F4F8', 4.5],
+    ['me: the place in cobalt', '#2447A6', '#E4EBFC', 4.5],
+    ['me: the quiet line', '#4A5270', '#E4EBFC', 4.5],
+    ['me: moved up', '#1F6B5D', '#E4EBFC', 4.5],
+    ['dark me: white', WHITE, mixHex(DARK_CARD, '#5B8BFF', 0.26), 4.5],
+    ['list points: cobalt on the quiet surface', '#2447A6', '#F3F4F8', 4.5],
     ['paused: navy on the saffron tint', NAVY, '#FFF3D1', 4.5],
     ['dark paused: white on the saffron tint over the ground', WHITE, mixHex('#123566', '#FFC233', 0.16), 4.5],
-    // More tiles (icons).
-    ['tile: navy on apricot', NAVY, '#F6B888', 3],
-    ['tile: navy on coral', NAVY, '#FF6B4A', 3],
-    ['tile: white on violet', WHITE, '#6D5BD0', 3],
-    ['tile: white on cobalt', WHITE, '#2447A6', 3],
-    ['dark tile: white on the bright cobalt', WHITE, '#2373D9', 3],
-    // Champions.
-    ['pedestals: navy on saffron, seafoam, coral', NAVY, '#FF6B4A', 3],
-    ['me: navy on seafoam', NAVY, '#A8D9CF', 4.5],
-    ['dark me: white on violet', WHITE, '#6D5BD0', 4.5],
-    ['rising: navy on the saffron tint', NAVY, '#FFF3D1', 4.5],
-    ['rising icon', '#8A5A00', '#FFF3D1', 3],
-    ['dark rising: white on the tint', WHITE, mixHex('#123566', '#FFC233', 0.16), 4.5],
-    ['creators tile: navy on coral', NAVY, '#FF6B4A', 4.5],
-    ['overall tile: white on cobalt', WHITE, '#2447A6', 4.5],
-    ['dark overall tile: navy on white', NAVY, WHITE, 4.5],
-    ['avatar: white on violet', WHITE, '#6D5BD0', 4.5],
+    ...PERSON_COLOURS.flatMap((c): Array<[string, string, string, number]> => [
+      [`${c.name}: navy on its tint`, NAVY, c.tint, 4.5],
+      [`${c.name}: its ink on its tint`, c.ink, c.tint, 4.5],
+      [`dark ${c.name}: white on a way to earn`, WHITE, mixHex(DARK_CARD, c.ring, 0.26), 4.5],
+      [`dark ${c.name}: white on the podium (large)`, WHITE, mixHex(DARK_CARD, c.ring, 0.34), 3],
+      [`dark ${c.name}: white initials (large)`, WHITE, mixHex(DARK_CARD, c.ring, 0.4), 3],
+    ]),
   ]
   for (const [name, fg, bg, min] of pairs)
     it(`contrast: ${name}`, () => {

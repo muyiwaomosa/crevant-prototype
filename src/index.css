@@ -162,6 +162,30 @@
   --color-sp-muted-on-dark: #d3def3;
   /* The inactive pagination dots on cobalt (the welcome screens). */
   --color-sp-pagination: #7188c5;
+
+  /*
+   * The public homepage (Dec 29 rebuild): the calm app palette, so the site
+   * and the app look like one product. White ground, ink text, cobalt for
+   * emphasis, and soft colour tints behind cards and illustrations. Coral and
+   * saffron are illustration and highlight colours only: text on them is ink,
+   * and coral text uses lp-coral-text. Pairs are checked in tokens.test.ts.
+   */
+  --color-lp-ink: #101a36;
+  --color-lp-ink-2: #4a5270;
+  --color-lp-line: #e3e5ec;
+  --color-lp-surface: #f3f4f8;
+  --color-lp-navy: #1c2648;
+  --color-lp-on-navy: #c3c8da;
+  --color-lp-coral: #ff6b4a;
+  --color-lp-coral-text: #b8391c;
+  --color-lp-saffron: #ffc233;
+  --color-lp-tint-cobalt: #e4ebfc;
+  --color-lp-tint-coral: #ffe9e3;
+  --color-lp-tint-saffron: #fff3d3;
+  --color-lp-tint-sea: #e0f3ef;
+  --color-lp-tint-violet: #ece8fc;
+  --color-lp-violet-text: #5443b8;
+  --color-lp-sea-text: #1f6b5d;
 }
 
 /*
@@ -251,6 +275,13 @@
   /* Text, offered only while visual_first is off (founder decision B1): soft cobalt. */
   --color-pick-text: #dde5f8;
   --color-on-pick: #0b123f;
+}
+
+/* The homepage hero labels float gently (motion-safe only). */
+@keyframes lp-bob {
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes badge-spin {

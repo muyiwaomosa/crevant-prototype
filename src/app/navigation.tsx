@@ -163,6 +163,31 @@ export function useUrlParamSetter() {
   }
 }
 
+/**
+ * v8.3 Back (founder, Dec 26): a segment or tab of a page (a choice among `choices`) kept in the address as ?param=, so
+ * Back from a post opened under it returns to the same segment, and a reload keeps it. A change replaces the entry (the
+ * segment belongs to the page: Back leaves the page, as Discover's tabs do, D8), keeping the entry's state; the default
+ * (`fallback`, or the first choice) is left out of the address. Anything unknown in the address reads as the default.
+ */
+export function useUrlChoice<T extends string>(param: string, choices: readonly T[], fallback?: T): [T, (next: T) => void] {
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const base = fallback ?? choices[0]
+  const raw = params.get(param)
+  const value = raw !== null && (choices as readonly string[]).includes(raw) ? (raw as T) : base
+  const set = useCallback(
+    (next: T) => {
+      const p = new URLSearchParams(params)
+      if (next === base) p.delete(param)
+      else p.set(param, next)
+      if (p.toString() === params.toString()) return
+      setParams(p, { replace: true, state: location.state, preventScrollReset: true })
+    },
+    [params, setParams, param, base, location.state],
+  )
+  return [value, set]
+}
+
 // ---------------------------------------------------------------------------
 // Kept scroll positions.
 
@@ -198,11 +223,14 @@ function scrollWindowTo(y: number) {
   }
 }
 
+/** While Back is putting the page where it was: positions are not recorded (a page still growing is not the member's place). */
+let restoring = false
+
 /**
  * Per-entry scroll restoration: each history entry keeps its own position.
- * Back (and a reload) returns to it, retrying for a moment while the page's
- * data arrives, and stops as soon as the member scrolls themselves; a new
- * page opens at the top.
+ * Back (and a reload) returns to it, retrying while the page's data arrives
+ * and holding it while the page settles, and stops as soon as the member
+ * scrolls themselves; a new page opens at the top.
  */
 export function ScrollRestoration() {
   const location = useLocation()
@@ -212,7 +240,9 @@ export function ScrollRestoration() {
   const cancel = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    const onScroll = () => writePosition(current.current, window.scrollY)
+    const onScroll = () => {
+      if (!restoring) writePosition(current.current, window.scrollY)
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     let before: ScrollRestoration | undefined
     try {
@@ -240,7 +270,10 @@ export function ScrollRestoration() {
     path.current = location.pathname
     const y = type === 'POP' ? readPosition(location.key) : null
     if (y !== null) {
-      cancel.current = restore(y)
+      cancel.current = restoreScroll(() => window.scrollY, scrollWindowTo, y, (settled) => {
+        // The member's place is where the page ended up (the target, or as near as the page now allows).
+        if (settled) writePosition(location.key, window.scrollY)
+      })
       return
     }
     // A new page opens at the top; a change within the same page (a tab, a search) stays where it is.
@@ -249,59 +282,121 @@ export function ScrollRestoration() {
   return null
 }
 
-/** Scrolls to y, retrying each frame (up to about a second) while the page grows; the member scrolling stops it. */
-function restore(y: number): () => void {
+/** Frames Back keeps trying (about two and a half seconds at 60 Hz) and frames the target must hold before it stops. */
+export const RESTORE_MAX_FRAMES = 150
+export const RESTORE_HOLD_FRAMES = 20
+
+/**
+ * Puts a scroller at `target` and keeps it there while the page settles: each frame, if it is not there (the content
+ * is still arriving, or a layout change pulled it back), it is moved again. It stops once the position has held for
+ * RESTORE_HOLD_FRAMES frames, after RESTORE_MAX_FRAMES, or the moment the member scrolls themselves (wheel, touch, key,
+ * pointer). For the page (page: true) the window's position writes are paused meanwhile, so a page that is momentarily
+ * short never overwrites the kept place. Exported for the tests (the scroller is passed in as a getter and a setter).
+ */
+export function restoreScroll(
+  get: () => number,
+  set: (v: number) => void,
+  target: number,
+  done?: (settled: boolean) => void,
+  { page = true }: { page?: boolean } = {},
+): () => void {
   let stopped = false
   let frames = 0
-  const events = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const
-  const stop = () => {
+  let held = 0
+  const events = ['wheel', 'touchstart', 'keydown', 'mousedown', 'pointerdown'] as const
+  const finish = (settled: boolean) => {
+    if (stopped) return
     stopped = true
-    for (const e of events) window.removeEventListener(e, stop)
+    if (page) restoring = false
+    for (const e of events) window.removeEventListener(e, interrupt)
+    done?.(settled)
   }
-  for (const e of events) window.addEventListener(e, stop, { passive: true })
+  const interrupt = () => finish(false)
+  for (const e of events) window.addEventListener(e, interrupt, { passive: true })
+  if (page) restoring = true
+  const raf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame.bind(window) : null
   const step = () => {
     if (stopped) return
-    scrollWindowTo(y)
-    if (Math.abs(window.scrollY - y) <= 1 || frames++ > 60 || typeof window.requestAnimationFrame !== 'function') stop()
-    else window.requestAnimationFrame(step)
+    if (Math.abs(get() - target) > 1) {
+      held = 0
+      set(target)
+    }
+    if (Math.abs(get() - target) <= 1) held++
+    if (!raf) return finish(true)
+    if (held >= RESTORE_HOLD_FRAMES || frames++ >= RESTORE_MAX_FRAMES) return finish(true)
+    raf(step)
   }
   step()
-  return stop
+  return () => finish(false)
 }
 
 /**
  * A horizontal row's own kept position (SP-UX-002 v1.3 AC-2.2-1, ux13_navigation only): each history entry keeps
- * where the row (id, unique on the page) was scrolled to, and Back (or a reload) returns to it once the row has its
- * content (ready). With the switch off, nothing is kept or restored, as before.
+ * where the row (id, unique on the page) was scrolled to, in session storage, and Back (or a reload) returns to it once
+ * the row has its content (ready), retrying while its cards arrive (v8.3: the Home Trending carousel, the Clique strip,
+ * Discover's rows). The key is the history entry, the page's address and the row, so one row never takes another
+ * page's place. With the switch off, nothing is kept or restored, as before.
  */
 export function useKeptScrollX<T extends HTMLElement>(id: string, ready = true) {
   const { navigation } = useUx13()
   const location = useLocation()
   const type = useNavigationType()
   const ref = useRef<T | null>(null)
-  const key = `${location.key}.x.${id}`
-  const restored = useRef<string | null>(null)
+  const key = keptRowKey(location, id)
+  const restored = useRef<{ key: string; el: T } | null>(null)
+  const busy = useRef(false)
+  const stop = useRef<(() => void) | null>(null)
+  // No dependencies: the row may appear in any render (once its data is in); the checks below make the rest a no-op.
   useLayoutEffect(() => {
     const el = ref.current
-    if (!navigation || !ready || !el || restored.current === key) return
-    restored.current = key
+    if (!navigation || !ready || !el) return
+    // Once per entry and per element (a row drawn again, say after its data refreshed, is put back too).
+    if (restored.current?.key === key && restored.current.el === el) return
+    restored.current = { key, el }
+    stop.current?.()
+    stop.current = null
     const x = type === 'POP' ? readPosition(key) : null
-    if (x !== null) {
-      try {
-        el.scrollLeft = x
-      } catch {
-        /* scrolling is a nicety */
-      }
-    }
-  }, [navigation, ready, key, type])
+    if (x === null || x <= 0) return
+    busy.current = true
+    stop.current = restoreScroll(
+      () => el.scrollLeft,
+      (v) => {
+        try {
+          el.scrollLeft = v
+        } catch {
+          /* scrolling is a nicety */
+        }
+      },
+      x,
+      () => {
+        busy.current = false
+      },
+      { page: false },
+    )
+  })
+  useEffect(
+    () => () => {
+      stop.current?.()
+      stop.current = null
+      restored.current = null
+    },
+    [],
+  )
   useEffect(() => {
     const el = ref.current
     if (!navigation || !ready || !el) return
-    const onScroll = () => writePosition(key, el.scrollLeft)
+    const onScroll = () => {
+      if (!busy.current) writePosition(key, el.scrollLeft)
+    }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
   }, [navigation, ready, key])
   return ref
+}
+
+/** The kept key of a row: the history entry, the page's address and the row's id. */
+export function keptRowKey(location: Pick<Location, 'key' | 'pathname' | 'search'>, id: string): string {
+  return `${location.key}.x.${location.pathname}${location.search}.${id}`
 }
 
 // ---------------------------------------------------------------------------

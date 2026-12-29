@@ -80,17 +80,49 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  window.localStorage.removeItem('splitpost.design-v3-seen')
 })
 
-describe('on app.splitpost.ca, public-only routes go to /app', () => {
-  for (const path of ['/', '/join', '/join/creator', '/join/supporter', '/request-invite', '/pilot-access', '/no-such-page', '/tour']) {
-    it(`${path} → /app → sign in (signed out), never a public page`, async () => {
-      renderAt(path)
-      await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
-      expect(text()).not.toMatch(LANDING)
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Sign in/i)
-    })
+// v8.3 (founder-approved Dec 26): signed out, the members area's front door (/app) shows Welcome while the v8 look
+// shows (the default); on a device whose members area last saw design_v3 off it is Sign in, as before. Both are tested.
+const LOOKS = ['v8', 'classic'] as const
+let look: (typeof LOOKS)[number] = 'v8'
+function setLook(l: (typeof LOOKS)[number]) {
+  look = l
+  if (l === 'classic') window.localStorage.setItem('splitpost.design-v3-seen', 'off')
+  else window.localStorage.removeItem('splitpost.design-v3-seen')
+}
+async function frontDoor() {
+  if (look === 'classic') {
+    await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
+    expect(screen.queryByTestId('auth-v8-welcome')).toBeNull()
+    return
   }
+  await waitFor(() => expect(where).toBe('/app'))
+  expect(await screen.findByTestId('auth-v8-welcome')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Post. React. Split 50/50.')
+  expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+}
+
+describe('on app.splitpost.ca, public-only routes go to /app', () => {
+  for (const l of LOOKS)
+    for (const path of ['/', '/join', '/join/creator', '/join/supporter', '/request-invite', '/pilot-access', '/no-such-page', '/tour']) {
+      it(`${l}: ${path} → /app → ${l === 'v8' ? 'Welcome' : 'sign in'} (signed out), never a public page`, async () => {
+        setLook(l)
+        renderAt(path)
+        await frontDoor()
+        expect(text()).not.toMatch(LANDING)
+        if (l === 'classic') expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Sign in/i)
+      })
+    }
+
+  it('v8: Welcome sends "Join the waitlist" to the public website, as Sign in does', async () => {
+    setLook('v8')
+    renderAt('/')
+    await frontDoor()
+    expect(screen.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('https://www.splitpost.ca/join')
+    expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/register')
+  })
 
   it('signed in, a public-only route lands in the members area, with no redirect loop', async () => {
     const client = makeClient({ session: { access_token: 't', refresh_token: 'r', user: { id: 'user-1' } } })
@@ -101,11 +133,13 @@ describe('on app.splitpost.ca, public-only routes go to /app', () => {
 })
 
 describe('client-side navigation cannot show a public page', () => {
-  it('navigating to /, /join or /pilot-access from inside the app goes to /app instead', async () => {
+  for (const l of LOOKS)
+  it(`${l}: navigating to /, /join or /pilot-access from inside the app goes to /app instead`, async () => {
+    setLook(l)
     renderAt('/privacy', makeClient(), ['/', '/join', '/pilot-access', '/request-invite'])
     for (const to of ['/', '/join', '/pilot-access', '/request-invite']) {
       await act(async () => fireEvent.click(screen.getByTestId(`go-${to}`)))
-      await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
+      await frontDoor()
       expect(text(), to).not.toMatch(LANDING)
     }
   })
@@ -128,11 +162,13 @@ describe('client-side navigation cannot show a public page', () => {
     expect(document.querySelector('[data-testid="header-waitlist-cta"]')).toBeNull()
   })
 
-  it('the logo goes to /app (which asks a signed-out visitor to sign in)', async () => {
-    renderAt('/privacy')
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Splitpost home' })))
-    await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
-  })
+  for (const l of LOOKS)
+    it(`${l}: the logo goes to /app (which shows a signed-out visitor ${l === 'v8' ? 'Welcome' : 'sign in'})`, async () => {
+      setLook(l)
+      renderAt('/privacy')
+      await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Splitpost home' })))
+      await frontDoor()
+    })
 })
 
 describe('the member pages still work on app.splitpost.ca', () => {

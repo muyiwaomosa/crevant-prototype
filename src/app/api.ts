@@ -387,6 +387,9 @@ export interface Member extends MemberSummary {
 /** Where a follow started: a journey source, never a relationship stage. */
 /** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
 export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
+/** When the Clique's creators last posted something the app shows (cliqueLatest). */
+export type CliqueLatest = { at: Record<string, string> }
+
 /**
  * A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment.
  * usd_<n>: n whole dollars a month. Before Package A (20270126900000) only $3, $5 and $10; with it, any whole-dollar
@@ -1219,6 +1222,13 @@ export type Features = {
    */
   visualFirst?: boolean
   /**
+   * Splitpost v8.3 photos in comments (comment_photos, 20270131980000; created off, absent means off): the photo button
+   * in the comment bar and replies. Photos already in comments show whatever the switch (they are read separately).
+   */
+  commentPhotos?: boolean
+  /** Phone notifications (push_notifications, 20270131990000; created off, absent means off). pushState then says whether this member can have them. */
+  pushNotifications?: boolean
+  /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
    * the cards. It builds on the design_v2 visual system, so the app reads design_v2 as on whenever design_v3 is on.
@@ -1240,6 +1250,11 @@ export type ConversationComment = {
   isMine: boolean
   /** Hidden by the post's creator (seen only by the creator, and by the author of the comment that was hidden). */
   hidden: boolean
+  /**
+   * Splitpost v8.3 (20270131980000): the comment's photo (its shape and description; links come from commentPhotoLinks),
+   * or null. Absent before the migration, read as none. A photo-only comment has an empty body.
+   */
+  media?: PhotoMedia | null
 }
 export type Conversation = {
   postId: string
@@ -1638,6 +1653,9 @@ export type SwitchFeature =
   | 'visual_first'
   /** Premium redesign, PR A (20270131100000): the new look for the shell, Home and cards (created off). */
   | 'design_v3'
+  /** Splitpost v8.3 (20270131980000): one photo in a comment or reply (created off; on only after privacy notice 1.6). */
+  | 'comment_photos'
+  | 'push_notifications'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1976,6 +1994,10 @@ export function impersonatesOfficial(name: string): boolean {
   return s.includes('splitpost')
 }
 
+/** Phone notifications: what a member hears about, and how. */
+export type PushChoices = { reactions: boolean; comments: boolean; mentions: boolean; likes: boolean; follows: boolean; posts: boolean; quietHours: boolean; showWords: boolean }
+export type PushState = { publicKey: string; thisDevice: boolean; choices: PushChoices }
+
 export interface AppApi {
   /** The signed-in account's own pilot membership state (needs no membership itself). */
   accessState(): Promise<AccessState>
@@ -1997,6 +2019,12 @@ export interface AppApi {
    * feedResurfaced).
    */
   homeFeed(before?: PostCursor, filter?: FeedFilter): Promise<Post[] | null>
+  /**
+   * When each creator in the member's Clique last posted something the app shows (a video, photo or reaction), from the
+   * newest 50 posts of the Clique feed: author id to time (someone missing posted before all of those, or never).
+   * Null where the read is unavailable.
+   */
+  cliqueLatest?(): Promise<CliqueLatest | null>
   /**
    * UX-44 (20261231700000): a member's Followers or Following, newest follow first, 30 a page (before: the
    * last row's followedAt), optionally searched by name or username. Your own always; another member's only
@@ -2114,6 +2142,14 @@ export interface AppApi {
   postStyles?(postIds: string[]): Promise<Record<string, unknown>>
   setPostStyle?(postId: string, style: object | null): Promise<void>
   /**
+   * Splitpost v8.1 (20270131600000): a post's colour skin and long-form story. postExtras: by post id, for live, visible
+   * posts that have either ({} when none has); null when the function is missing (the migration is not applied: Create
+   * then offers neither and every card is Auto). An empty list only asks whether the read exists ({} or null).
+   * setPostExtras: the author's own live original post; a null skin is Auto, a null or blank story removes it.
+   */
+  postExtras?(postIds: string[]): Promise<Record<string, PostExtras> | null>
+  setPostExtras?(postId: string, skin: string | null, story: string | null): Promise<void>
+  /**
    * SP-PRODUCT-004 3.3 (take_sequencing). createSequencedReaction: a take with its pieces, in one step, once per request
    * id. takeSegments: the pieces of live, visible takes by take id ({} when missing or off). takeClipLinks: signed links
    * for their clips, keyed "takeId:position" ({} when missing, off or playback is stopped).
@@ -2140,6 +2176,15 @@ export interface AppApi {
    */
   conversation?(postId: string): Promise<Conversation | null>
   addConversationComment?(postId: string, body: string, requestId: string, parentId?: string | null): Promise<string>
+  /**
+   * Splitpost v8.3 photos in comments (20270131980000; behind comment_photos). uploadCommentPhoto: the prepared JPEG
+   * through post-media/comment-photo (the database is asked first; then the post photo steps); signal cancels it.
+   * addCommentPhoto: the comment (or reply) with that upload, words optional, through app_add_comment_photo.
+   * commentPhotoLinks: signed links by comment id ({} on any failure, so the photo shows "couldn't load" with a retry).
+   */
+  uploadCommentPhoto?(jpeg: Blob, signal?: AbortSignal): Promise<{ uploadId: string; width: number; height: number }>
+  addCommentPhoto?(postId: string, body: string, requestId: string, uploadId: string, parentId?: string | null, description?: string | null): Promise<string>
+  commentPhotoLinks?(commentIds: string[]): Promise<Record<string, PhotoLinks>>
   setConversationState?(postId: string, state: ConversationState): Promise<void>
   markConversationRead?(postId: string): Promise<void>
   pinComment?(commentId: string, pinned: boolean): Promise<void>
@@ -2162,6 +2207,15 @@ export interface AppApi {
   activityFeed?(before?: string | null, limit?: number): Promise<ActivityFeedPage | null>
   markActivityRead?(keys: string[]): Promise<void>
   markAllActivityRead?(): Promise<void>
+  /**
+   * Phone notifications (20270131990000, awaiting its own member Production release). pushState: null when the database
+   * doesn't have them, the switch is off, or this member can't have them yet; the caller's choices otherwise, and whether
+   * the given browser address is registered to them. The others throw not_available when missing.
+   */
+  pushState?(endpoint: string | null): Promise<PushState | null>
+  savePush?(choices: Partial<PushChoices>): Promise<void>
+  addPushDevice?(device: { endpoint: string; p256dh: string; auth: string }, timeZone: string | null): Promise<void>
+  removePushDevice?(endpoint: string): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -2787,6 +2841,8 @@ const MESSAGES: Record<string, string> = {
   not_required: 'There is nothing to accept right now.',
   // SP-PRODUCT-005C (20270129580000): the creator did not turn on Keep reactions (wording pending founder approval).
   permanence_not_offered: "This post's creator doesn't let reactions keep their post. You can still publish your reaction.",
+  // v8.3 (20270131970000): a new reaction needs a video of the member's own (written, photo and shared-comment reactions refused).
+  reaction_video_required: 'Reactions are videos now. Add a comment instead.',
   not_signed_in: 'Please sign in again.',
   profile_incomplete: 'Choose a username and display name first.',
   empty: 'Write something first.',
@@ -2878,6 +2934,9 @@ const MESSAGES: Record<string, string> = {
   covers_unavailable: "Profile covers aren't available yet. Your profile shows the Splitpost cover.",
   cover_limit: 'You can change your cover 10 times a day. Please try again tomorrow.',
   invalid_description: 'Keep the photo description to 250 characters on one line.',
+  // Splitpost v8.3 photos in comments (20270131980000).
+  comment_photo_limit: 'You can add 20 photos to comments a day. Try again tomorrow, or send just your words.',
+  cancelled: 'Sending was cancelled. Your words are still here.',
   photo_not_usable: "That photo couldn't be used. Please choose another one.",
   photo_original_too_large: 'That photo is too large. Please choose one under 25 MB.',
   photo_upload_failed: "We couldn't upload your photo right now. Please try again.",
@@ -2958,9 +3017,16 @@ const MESSAGES: Record<string, string> = {
   wave_not_draft: 'That wave was already invited or cancelled, so it cannot change.',
   wave_not_found: "That wave wasn't found.",
   invitations_closed: 'Invitations are closed, so nothing can be sent.',
+  // Client only (founder decision, Dec 27): a photo chosen for a reaction, which is a video.
+  reaction_video_only: "Reactions are videos. Choose a video; photos can't be a reaction. To share a few words, add a comment.",
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
-  video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
+  // v8.3: the app now fits every video of up to 5 minutes under the limit as it gets it ready, so this is only seen when
+  // even that couldn't (never for a normal phone video). The words say what the member can do; no file sizes.
+  video_too_large: "That video is too large to post, even after we made it smaller. Videos can be up to 5 minutes. Please trim it or choose another one.",
+  // v8.3: Storage refused a file the database allowed (its project-wide upload limit is lower), even after the app made
+  // it fit under 50 MB. The code lets the founder find it.
+  video_storage_limit: "That video is too large for Splitpost to take right now, even after we made it smaller. Please try a shorter video. If it keeps happening, tell us (code VIDEO-SIZE-LIMIT).",
   video_too_long: 'That video is longer than five minutes. Please trim it and try again.',
   video_limit: 'You can post 5 videos a day. Please try again tomorrow.',
   // SP-PRODUCT-004 3.3 (sequenced takes).
@@ -3095,6 +3161,12 @@ function toMemberSummary(v: unknown): MemberSummary | null {
     : null
 }
 
+/** A comment's photo (app_conversation's media, 20270131980000): a photo with a usable shape, else null. */
+export function toCommentPhoto(v: unknown): PhotoMedia | null {
+  const m = toMedia(v)
+  return m && m.kind === 'photo' ? m : null
+}
+
 /** app_conversation (20270127200000) as the app reads it. A comment without its author is left out, never guessed. */
 export function toConversation(data: unknown): Conversation | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
@@ -3115,6 +3187,8 @@ export function toConversation(data: unknown): Conversation | null {
       createdAt: String(c.created_at ?? ''),
       isMine: c.is_mine === true,
       hidden: c.hidden === true,
+      // Splitpost v8.3 (20270131980000): only a photo with a usable shape; anything else reads as none.
+      media: toCommentPhoto(c.media),
     })
   }
   return {
@@ -3383,6 +3457,23 @@ export function toPilotSplit(data: unknown): PilotSplit | null {
       .filter((x) => typeof x.name === 'string')
       .map((x) => ({ points: n(x.points), name: x.name as string, reached: x.reached === true })),
   }
+}
+
+/** Splitpost v8.1 (20270131600000): a post's colour skin (a curated id, or null for Auto) and long-form story. */
+export type PostExtras = { skin: string | null; story: string | null }
+
+/** app_post_extras as the app reads it: unknown skins read as Auto, an empty story as none; entries with neither are left out. */
+export function toPostExtras(data: unknown): Record<string, PostExtras> {
+  const out: Record<string, PostExtras> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const x = raw as Record<string, unknown>
+    const skin = typeof x.skin === 'string' && /^[a-z]{1,20}$/.test(x.skin) ? x.skin : null
+    const story = typeof x.story === 'string' && x.story.trim() !== '' ? x.story : null
+    if (skin || story) out[id] = { skin, story }
+  }
+  return out
 }
 
 /** app_take_comments (20270127200000) as the app reads it. */
@@ -4702,6 +4793,21 @@ function mediaUnreachable(fn: string, error: unknown): AppApiError {
   return new AppApiError('media_unreachable')
 }
 
+/**
+ * Signed photo links from post-media (links, comment-links): only links into the private post-photos bucket's signed
+ * path are kept, made absolute against the project's storage address; anything else is dropped.
+ */
+export function safePhotoLinks(photos: unknown, base: string): Record<string, PhotoLinks> {
+  const out: Record<string, PhotoLinks> = {}
+  if (!photos || typeof photos !== 'object') return out
+  for (const [id, v] of Object.entries(photos as Record<string, { feed?: unknown; full?: unknown }>)) {
+    if (typeof v?.feed === 'string' && typeof v?.full === 'string' && v.feed.startsWith('/object/sign/post-photos/') && v.full.startsWith('/object/sign/post-photos/')) {
+      out[id] = { feed: `${base}${v.feed}`, full: `${base}${v.full}` }
+    }
+  }
+  return out
+}
+
 /** Reads the avatar function's error code from a failed invoke (never raw text). */
 async function functionError(error: unknown): Promise<AppApiError> {
   const ctx = (error as { context?: unknown })?.context
@@ -4822,7 +4928,8 @@ export async function tusUpload(opts: {
     aborted()
     throw e instanceof AppApiError ? e : new AppApiError('network')
   })
-  if (create.status === 413) throw new AppApiError('video_too_large')
+  // The database already allowed this size, so a 413 here is Storage's own project-wide upload limit (v8.3).
+  if (create.status === 413) throw new AppApiError('video_storage_limit')
   if (create.status !== 201) throw new AppApiError('video_upload_failed')
   const raw = create.headers.get('Location')
   if (!raw) throw new AppApiError('video_upload_failed')
@@ -4855,7 +4962,7 @@ export async function tusUpload(opts: {
         opts.onProgress(offset / size)
         continue
       }
-      if (res.status === 413) throw new AppApiError('video_too_large')
+      if (res.status === 413) throw new AppApiError('video_storage_limit')
       if (res.status !== 409 && res.status < 500) throw new AppApiError('video_upload_failed')
       throw new Error('retry')
     } catch (e) {
@@ -5108,6 +5215,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       // Before that migration: the earlier time-only paging, filtered here for My Clique.
       const posts = (await rpc<PostRow[]>('app_feed', { p_before: before?.createdAt ?? null, p_limit: 20 })).map(toPost)
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
+    },
+    async cliqueLatest() {
+      // app_home_feed_page, not app_home_page: this only orders the Clique row, so it must not count as Home being served.
+      const { data, error } = await client.rpc('app_home_feed_page', { p_filter: 'clique', p_before_at: null, p_before_id: null, p_limit: 50 })
+      if (error) {
+        if (isMissingFunction(error, 'app_home_feed_page')) return null
+        throw toAppError(error)
+      }
+      const rows = (data ?? []) as Array<{ author_id: string; created_at: string }>
+      const at: Record<string, string> = {}
+      // Newest first by activity; a post introduced by a repost keeps its own (older) time, so the later one wins.
+      for (const r of rows) if (!at[r.author_id] || Date.parse(r.created_at) > Date.parse(at[r.author_id])) at[r.author_id] = r.created_at
+      return { at }
     },
     async homeFeed(before, filter = 'all') {
       const args = {
@@ -5887,6 +6007,23 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return out
     },
     setPostStyle: (postId, style) => rpc<void>('app_set_post_style', { p_post: postId, p_style: style }),
+    async postExtras(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, PostExtras> = {}
+      // Asked with no post: one call, to learn whether the read exists.
+      const chunks = ids.length === 0 ? [[]] : Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100))
+      for (const chunk of chunks) {
+        const { data, error } = await client.rpc('app_post_extras', { p_posts: chunk })
+        if (error) {
+          // Before 20270131600000: no skins and no stories (every post is Auto).
+          if (isMissingFunction(error, 'app_post_extras')) return null
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostExtras(data))
+      }
+      return out
+    },
+    setPostExtras: (postId, skin, story) => rpc<void>('app_set_post_extras', { p_post: postId, p_skin: skin, p_story: story }),
     createSequencedReaction: (originalId, body, requestId, pieces) =>
       rpc<string>('app_create_sequenced_reaction', { p_original: originalId, p_body: body, p_request_id: requestId, p_segments: pieces }),
     async takeSegments(takeIds) {
@@ -5975,6 +6112,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     addConversationComment: (postId, body, requestId, parentId) =>
       rpc<string>('app_add_conversation_comment', { p_post: postId, p_body: body, p_request_id: requestId, p_parent: parentId ?? null }),
+    async uploadCommentPhoto(jpeg, signal) {
+      const { data, error } = await client.functions.invoke('post-media/comment-photo', { body: jpeg, headers: { 'Content-Type': 'image/jpeg' }, signal })
+      if (signal?.aborted) throw new AppApiError('cancelled')
+      if (error) throw await photoFunctionError(error)
+      const d = (data ?? {}) as { uploadId?: unknown; width?: unknown; height?: unknown }
+      if (typeof d.uploadId !== 'string' || typeof d.width !== 'number' || typeof d.height !== 'number') throw new AppApiError('photo_upload_failed')
+      return { uploadId: d.uploadId, width: d.width, height: d.height }
+    },
+    addCommentPhoto: (postId, body, requestId, uploadId, parentId, description) =>
+      rpc<string>('app_add_comment_photo', {
+        p_post: postId, p_body: body, p_request_id: requestId, p_media: uploadId, p_parent: parentId ?? null,
+        p_media_description: description?.trim() || null,
+      }),
+    async commentPhotoLinks(commentIds) {
+      const ids = [...new Set(commentIds)].slice(0, 100)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.functions.invoke('post-media/comment-links', { body: { ids } })
+      if (error && !((error as { context?: unknown }).context instanceof Response)) mediaUnreachable('post-media comment links', error)
+      if (error || !data || typeof data !== 'object') return {}
+      return safePhotoLinks((data as { photos?: unknown }).photos, client.storage.from('post-photos').getPublicUrl('x').data.publicUrl.split('/object/')[0])
+    },
     setConversationState: (postId, state) => rpc<void>('app_set_conversation_state', { p_post: postId, p_state: state }),
     markConversationRead: (postId) => rpc<void>('app_mark_conversation_read', { p_post: postId }),
     pinComment: (commentId, pinned) => rpc<void>('app_pin_comment', { p_comment: commentId, p_pinned: pinned }),
@@ -6091,6 +6249,41 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toInsightsTotals(data)
+    },
+    async pushState(endpoint) {
+      const { data, error } = await client.rpc('app_push_state', { p_endpoint: endpoint })
+      if (error) {
+        if (isMissingFunction(error, 'app_push_state')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      if (r.available !== true || typeof r.public_key !== 'string') return null
+      return {
+        publicKey: r.public_key,
+        thisDevice: r.this_device === true,
+        choices: { reactions: r.reactions === true, comments: r.comments === true, mentions: r.mentions === true, likes: r.likes === true, follows: r.follows === true, posts: r.posts === true, quietHours: r.quiet_hours === true, showWords: r.show_words === true },
+      }
+    },
+    async savePush(c) {
+      const { error } = await client.rpc('app_push_save', {
+        p_reactions: c.reactions ?? null,
+        p_comments: c.comments ?? null,
+        p_mentions: c.mentions ?? null,
+        p_likes: c.likes ?? null,
+        p_follows: c.follows ?? null,
+        p_posts: c.posts ?? null,
+        p_quiet_hours: c.quietHours ?? null,
+        p_show_words: c.showWords ?? null,
+      })
+      if (error) throw isMissingFunction(error, 'app_push_save') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async addPushDevice(d, timeZone) {
+      const { error } = await client.rpc('app_push_device_add', { p_endpoint: d.endpoint, p_p256dh: d.p256dh, p_auth: d.auth, p_time_zone: timeZone })
+      if (error) throw isMissingFunction(error, 'app_push_device_add') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async removePushDevice(endpoint) {
+      const { error } = await client.rpc('app_push_device_remove', { p_endpoint: endpoint })
+      if (error) throw isMissingFunction(error, 'app_push_device_remove') ? new AppApiError('not_available') : toAppError(error)
     },
     async activityNewPosts(before = null, limit = 30) {
       const { data, error } = await client.rpc('app_activity_new_posts', { p_before: before, p_limit: limit })
@@ -7358,7 +7551,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

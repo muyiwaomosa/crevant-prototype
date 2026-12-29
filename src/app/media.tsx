@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, ChevronRight, Clapperboard, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -42,7 +42,8 @@ import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, t
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
 import { QuickPickTiles } from "./quickPicks";
 // v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
-import { V8ComposePreview, V8QuickPicks } from "./v8/createV8";
+import { V8QuickPicks } from "./v8/createV8";
+import { V8TopicField } from "./v8/topicField";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -61,6 +62,8 @@ import {
   type VideoTaskState,
 } from "./publishing";
 import { createMemberPost, useJob, usePublishing } from "./publishingStore";
+// v8.3: a video's Thumbnail (its cover), chosen from a frame or a photo; sent to the video's own poster slot.
+import { CoverPicker } from "./coverPicker";
 
 /**
  * Photo posts (Build 5.3).
@@ -434,6 +437,9 @@ export function PostComposer({
   // photo it posts exactly as the text composer does (same rules, same request ids).
   const enabled = usePhotosEnabled();
   const videoEnabled = useVideoStatus()?.enabled === true;
+  // Founder decision (Dec 27, "limit reactions to video"): a reaction is a video, so the reaction composer never offers
+  // a photo (no Add photo, no photo camera, the picker takes videos only) and Share waits for a video.
+  const photosHere = enabled && !reactionTo;
   return (
     <PhotoComposer
       label={label}
@@ -441,7 +447,7 @@ export function PostComposer({
       rows={rows}
       onPost={onPost}
       background={background}
-      photosEnabled={enabled}
+      photosEnabled={photosHere}
       videoEnabled={videoEnabled}
       variant={variant}
       reactionTo={reactionTo}
@@ -529,15 +535,27 @@ function PhotoComposer({
   const [video, setVideo] = useState<VideoTask | null>(() => restored?.video ?? null);
   const videoState = useVideoTask(video);
   const withVideo = video !== null;
+  // v8.3: the video's chosen Thumbnail (a JPEG of the video's shape), sent to its poster slot before the post is created.
+  const [cover, setCoverState] = useState<{ blob: Blob; url: string | null } | null>(() =>
+    restored?.cover && typeof URL.createObjectURL === "function" ? { blob: restored.cover, url: URL.createObjectURL(restored.cover) } : null,
+  );
+  const setCover = (blob: Blob | null) =>
+    setCoverState((was) => {
+      if (was?.url) URL.revokeObjectURL?.(was.url);
+      return blob ? { blob, url: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null } : null;
+    });
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
-  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video; a reaction keeps
-  // its written form. Founder decision B1 (Dec 23): off (or not there, as on Production), text posts work as before.
-  const mediaRequired = !reactionTo && !allowText && features?.visualFirst === true;
+  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video. Founder decision
+  // B1 (Dec 23): off (or not there, as on Production), text posts work as before. A reaction always needs a video
+  // (founder decision, Dec 27: reactions are videos; words alone belong in comments).
+  const mediaRequired = reactionTo ? true : !allowText && features?.visualFirst === true;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
   // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
-  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
+  // Not on design_v3's Create: a post there is a picture and a caption, with no backgrounds to choose (founder, Dec 29).
+  const v3Create = porcelain && features?.designV3 === true;
+  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired && !v3Create;
   const [style, setStyle] = useState<TextStyle>(PLAIN);
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
@@ -666,6 +684,7 @@ function PhotoComposer({
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
+    setCover(null);
     setJob(null);
     if (held) {
       store!.dismiss(job);
@@ -690,12 +709,14 @@ function PhotoComposer({
       if (!videoEnabled) return setError(new AppApiError("videos_unavailable"));
       removePhoto();
       video?.abort();
+      setCover(null);
       const task = new VideoTask(api, file, "post");
       setVideo(task);
       void task.start().catch(() => undefined);
       return;
     }
     if (kind === "photo") {
+      if (reactionTo) return setError(new AppApiError("reaction_video_only"));
       if (!photosEnabled) return setError(new AppApiError("photos_unavailable"));
       void choose(file);
       return;
@@ -728,12 +749,25 @@ function PhotoComposer({
   function removeVideo() {
     video?.abort();
     setVideo(null);
+    setCover(null);
     dropJob();
   }
+
+  // Founder decision (Dec 28, 2026): on Create (design_v3) a post needs a topic, so Discover knows where it belongs. Post
+  // stays tappable and asks for it (askTopic) rather than sitting greyed out with no reason. Never for a reaction (it
+  // follows its original), and never when the topics couldn't be read: nobody is kept from posting by a failed read.
+  const topicPicked = topic !== "" || category.labels.subject !== null || category.labels.topics.length > 0;
+  const topicMissing = v3Create && Boolean(topics && topics.length > 0) && !topicPicked;
+  const [topicAsks, setTopicAsks] = useState(0);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current || cannotPost) return;
+    if (topicMissing) {
+      setTopicAsks((n) => n + 1);
+      return;
+    }
+    setTopicAsks(0);
     sending.current = true;
     setError(null);
     const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}\u0000${reactionTo ?? ""}\u0000${reactionComment ?? ""}`;
@@ -745,6 +779,7 @@ function PhotoComposer({
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
+      ...(video && cover ? { cover: cover.blob } : {}),
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
       ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
@@ -756,6 +791,7 @@ function PhotoComposer({
     }
     const next = new PublishJob(input, {
       uploadPhoto: (b) => api.uploadPhoto(b),
+      uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg),
       create: (p) => (onPost ? onPost(p) : createMemberPost(api, p).then(() => undefined)),
     });
     setJob(next);
@@ -777,7 +813,13 @@ function PhotoComposer({
   const mediaOff = !photosEnabled && !videoEnabled;
   const needsMedia = mediaRequired && !photo && !withVideo && !reading && !publishing && (
     <p className="text-meta leading-snug text-ink-600" data-testid="composer-needs-media">
-      {mediaOff ? "Posting needs a photo or video, and adding them is paused right now." : "Add a photo or video to post. The caption is optional."}
+      {reactionTo
+        ? videoEnabled
+          ? "A reaction is a video. Add a video to share it; the caption is optional."
+          : "A reaction is a video, and adding videos is paused right now. To share a few words, comment on the post."
+        : mediaOff
+          ? "Posting needs a photo or video, and adding them is paused right now."
+          : "Add a photo or video to post. The caption is optional."}
     </p>
   );
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
@@ -807,7 +849,7 @@ function PhotoComposer({
       )}
       {video && videoState && (
         <div className={clsx(porcelain && "space-y-2")} data-composer-section="media">
-          {porcelain && <ReviewVideo file={video.file} />}
+          {porcelain && <ReviewVideo file={video.file} poster={cover?.url ?? null} />}
           <VideoDraft
             task={video}
             state={videoState}
@@ -890,6 +932,7 @@ function PhotoComposer({
         busy={busy}
         cannotPost={cannotPost}
         textAllowed={!mediaRequired}
+        videoOnly={Boolean(reactionTo)}
         media={mediaFirst}
         hasMedia={photo !== null || withVideo}
         reading={reading}
@@ -957,6 +1000,8 @@ function PhotoComposer({
                 mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
                 previewSrc: photo?.preview ?? null,
                 videoFile: video?.file ?? null,
+                videoSize: videoState?.result ? { width: videoState.result.prepared.output.width, height: videoState.result.prepared.output.height } : null,
+                cover: video ? { url: cover?.url ?? null, chosen: cover !== null, set: setCover } : null,
                 discard: () => {
                   if (photo) removePhoto();
                   if (video) removeVideo();
@@ -965,10 +1010,20 @@ function PhotoComposer({
             : null
         }
         topicPicker={
-          hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
+          !hasTopics ? null : v3Create ? (
+            <V8TopicField
+              value={category}
+              onChange={setCategory}
+              topics={topics!}
+              options={labelOptions}
+              ask={topicAsks > 0 && topicMissing ? <TopicAsk /> : null}
+              disabled={publishing}
+            />
+          ) : <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} />
         }
-        topicChosen={category.topic !== "" || hasLabels(category.labels)}
-        topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? null}
+        topicAsks={topicMissing ? topicAsks : 0}
+        topicChosen={topicPicked || (!v3Create && hasLabels(category.labels))}
+        topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? labelOptions?.subjects.find((x) => x.id === category.labels.subject)?.label ?? null}
         status={
           <>
             {snap && snap.phase !== "live" && (
@@ -1184,6 +1239,8 @@ function SimpleComposer(p: {
   cannotPost: boolean;
   /** Text alone can be posted (visual_first off, founder decision B1): Create offers Text among its choices again. */
   textAllowed: boolean;
+  /** A reaction: videos only (founder decision, Dec 27), so Camera and Library say video. */
+  videoOnly?: boolean;
   media: React.ReactNode;
   hasMedia: boolean;
   reading: boolean;
@@ -1200,6 +1257,8 @@ function SimpleComposer(p: {
   cameraOn: boolean;
   topicPicker: React.ReactNode;
   topicChosen: boolean;
+  /** Times Post was tapped with no topic (0: not asked, or one is chosen): the picker opens and says why. */
+  topicAsks: number;
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
@@ -1211,6 +1270,17 @@ function SimpleComposer(p: {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
+  // Post was tapped with no topic: open the picker, bring it into view, and move there.
+  useEffect(() => {
+    if (p.topicAsks === 0) return;
+    setTopicOpen(true);
+    const t = setTimeout(() => {
+      const ask = document.querySelector<HTMLElement>('[data-testid="composer-topic-ask"]');
+      ask?.scrollIntoView?.({ block: "center" });
+      ask?.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [p.topicAsks]);
   const [styleOpen, setStyleOpen] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
@@ -1268,10 +1338,10 @@ function SimpleComposer(p: {
     testId: string;
   }> = [
     ...(mediaOn && p.cameraOn && !p.porcelain
-      ? [{ id: "camera", Icon: Camera, short: "Camera", name: "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
+      ? [{ id: "camera", Icon: Camera, short: "Camera", name: p.videoOnly ? "Camera: record a video" : "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
       : []),
     ...(mediaOn && !p.porcelain
-      ? [{ id: "library", Icon: Images, short: "Library", name: "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
+      ? [{ id: "library", Icon: Images, short: "Library", name: p.videoOnly ? "Library: upload a video" : "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
       : []),
     { id: "mention", Icon: AtSign, short: "Mention", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
     ...(p.styling
@@ -1313,14 +1383,14 @@ function SimpleComposer(p: {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
         readOnly={p.publishing}
         rows={pc && p.hasMedia ? 2 : 3}
-        placeholder={p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
+        placeholder={v8 ? (p.textAllowed && !p.hasMedia ? "What would you like to share?" : "Write a caption…") : p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
         className={clsx(
           "block w-full resize-none overflow-hidden bg-transparent px-1 py-1 leading-relaxed text-ink-900 outline-none placeholder:text-ink-400",
-          pc && p.hasMedia ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
+          pc && p.hasMedia && !v8 ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
         )}
         data-testid="composer-text"
       />
-      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
+      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} faces={v8} />}
       {(near || p.over) && (
         <p className="text-right">
           <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
@@ -1346,9 +1416,31 @@ function SimpleComposer(p: {
       )}
       {topicOpen && (
         <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
+          {p.topicAsks > 0 && <TopicAsk />}
           {p.topicPicker}
         </div>
       )}
+    </div>
+  );
+  // design_v3: the caption with its one tool, Mention (type @ or tap it; people to choose show right under the words).
+  const v8Caption = v8 && (
+    <>
+      <div className="v8n-cap">{textField}</div>
+      {p.mentionsOn && typing === null && (
+        <button type="button" className="v8n-tag" onClick={mention} disabled={p.publishing} data-testid="composer-mention">
+          <AtSign aria-hidden="true" />
+          Mention someone
+        </button>
+      )}
+    </>
+  );
+  const v8Who = v8 && (
+    <div className="v8n-who" data-composer-section="identity">
+      <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
+      <span className="min-w-0">
+        <b className="truncate">{p.profile.displayName}</b>
+        <span data-testid="composer-meta">{p.topicChosen && p.topicLabel ? `Now · ${p.topicLabel}` : "Now"}</span>
+      </span>
     </div>
   );
   const backupNote = p.hasMedia && (
@@ -1365,6 +1457,8 @@ function SimpleComposer(p: {
         publishWord={publishWord}
         textField={textField}
         topicSection={topicSection}
+        v8Who={v8Who}
+        v8Caption={v8Caption}
         backupNote={backupNote}
         fileInput={fileInput}
         inset={inset}
@@ -1405,8 +1499,8 @@ function SimpleComposer(p: {
     <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} data-design={v8 ? "v8" : v3 ? "v3" : undefined} data-v8-compose={v8 ? "" : undefined} inert={pc?.capture ? true : undefined}>
       {v8 ? (
         <div className="v8c-bar" data-testid="composer-bar">
-          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Back" className="v8c-back">
-            <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Close" className="v8c-back">
+            <X className="size-6" strokeWidth={2} aria-hidden="true" />
           </LeaveComposer>
           <h1>New post</h1>
           <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
@@ -1447,35 +1541,28 @@ function SimpleComposer(p: {
       </div>}
       {p.media}
       {p.reading && <Spinner label="Getting your photo ready…" />}
-      {textField}
+      {/* design_v3: while a post needs a photo or video, Create starts with that alone; the caption and the topic come with
+          it (or stay, once something was written). */}
+      {v8 ? (
+        (p.textAllowed || p.text !== "") && (
+          <div className="v8n-post">
+            {v8Who}
+            {v8Caption}
+          </div>
+        )
+      ) : (
+        textField
+      )}
       {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
-      {topicSection}
+      {v8 ? (p.textAllowed || p.text !== "") && p.topicPicker : topicSection}
       {p.styling && styleOpen && (
         <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
       )}
       {backupNote}
       {fileInput}
-      {/* v8 (design_v3): the same tools as chips under the caption; Post stays at the top, and above the keyboard. */}
+      {/* v8 (design_v3): Post stays at the top, and shows above the keyboard. */}
       {v8 ? (
         <div data-testid="composer-toolbar" data-design="v8">
-          <ul className="v8c-tools m-0 list-none p-0" data-testid="composer-actions">
-            {actions.map((a) => (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  onClick={a.onClick}
-                  disabled={a.disabled}
-                  aria-pressed={a.pressed}
-                  aria-label={a.id === "topic" ? (p.topicChosen ? "Interest: change your interest" : "Interest: add an interest") : a.name}
-                  className="v8c-chip"
-                  data-testid={a.testId}
-                >
-                  <a.Icon aria-hidden="true" />
-                  {a.short === "Topic" ? "Interest" : a.short}
-                </button>
-              </li>
-            ))}
-          </ul>
           {inset > 0 && (
             <div className="sticky z-50 flex justify-end py-2" style={{ bottom: inset }}>
               <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
@@ -1574,6 +1661,10 @@ type PorcelainCreate = {
   /** v8 (design_v3): the chosen photo's preview and the chosen video, for the feed preview. */
   previewSrc?: string | null;
   videoFile?: File | null;
+  /** v8.3: the video's size once prepared (the Thumbnail frame's shape; read from the video until then). */
+  videoSize?: { width: number; height: number } | null;
+  /** v8.3: the video's Thumbnail: its picture (null: automatic), and how to change it. Null for a photo. */
+  cover?: { url: string | null; chosen: boolean; set: (jpeg: Blob | null) => void } | null;
   /** Removes the photo or video (the caption stays). */
   discard: () => void;
   /** The camera was opened by the tap on Create itself (not from Create's choices). */
@@ -1585,8 +1676,17 @@ type PorcelainCreate = {
 };
 
 
+/** Why the topic picker opened when Post was tapped. */
+function TopicAsk() {
+  return (
+    <p role="alert" tabIndex={-1} className="v8c-ask" data-testid="composer-topic-ask">
+      Pick a topic to post. It helps the right people find it.
+    </p>
+  );
+}
+
 /** The recording or chosen video, playable in the preview before it is published. */
-function ReviewVideo({ file }: { file: File }) {
+function ReviewVideo({ file, poster }: { file: File; poster?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (typeof URL.createObjectURL !== "function") return;
@@ -1598,6 +1698,7 @@ function ReviewVideo({ file }: { file: File }) {
   return (
     <video
       src={url}
+      poster={poster ?? undefined}
       controls
       playsInline
       preload="metadata"
@@ -1619,6 +1720,8 @@ function ReviewLayer({
   publishWord,
   textField,
   topicSection,
+  v8Who,
+  v8Caption,
   backupNote,
   fileInput,
   inset,
@@ -1632,6 +1735,9 @@ function ReviewLayer({
   publishWord: string;
   textField: ReactNode;
   topicSection: ReactNode;
+  /** design_v3: who is posting, and the caption with Mention under it. */
+  v8Who: ReactNode;
+  v8Caption: ReactNode;
   backupNote: ReactNode;
   fileInput: ReactNode;
   inset: number;
@@ -1669,8 +1775,9 @@ function ReviewLayer({
       pc.openCapture(video ? "video" : "photo");
     } else p.openLibrary();
   }
-  // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
-  const [preview, setPreview] = useState(false);
+  // v8.3: the Thumbnail sheet, for a video.
+  const [coverOpen, setCoverOpen] = useState(false);
+  const cover = video ? pc.cover ?? null : null;
   if (v3)
     return createPortal(
       <div
@@ -1703,7 +1810,7 @@ function ReviewLayer({
               aria-label={p.publishing ? "Back, your post keeps publishing" : video ? "Back, remove video" : "Back, remove photo"}
               data-testid="review-close"
             >
-              <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+              <X className="size-6" strokeWidth={2} aria-hidden="true" />
             </button>
             <h1 id={titleId}>New post</h1>
             <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
@@ -1712,6 +1819,8 @@ function ReviewLayer({
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-1 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
             {p.status}
+            <div className="v8n-post">
+            {v8Who}
             <div className="v8c-media">
               {p.media}
               {!p.reading && (
@@ -1725,65 +1834,30 @@ function ReviewLayer({
                     className="v8c-mtool"
                     data-testid="review-retake"
                   >
-                    {camera ? <RotateCcw aria-hidden="true" /> : <Images aria-hidden="true" />}
-                    <span className="sr-only">{camera ? "Retake" : "Change"}</span>
+                    {camera ? <RotateCcw aria-hidden="true" /> : <ImageIcon aria-hidden="true" />}
+                    {camera ? "Retake" : "Change"}
                   </button>
                 </div>
               )}
             </div>
             {p.reading && <Spinner label="Getting your photo ready…" />}
-            {textField}
-            {p.topicPicker && (
-              <>
-                <p className="v8c-label">Interest</p>
-                <div className="v8c-tools">
-                  <button
-                    type="button"
-                    onClick={toggleTopic}
-                    disabled={p.publishing}
-                    aria-expanded={topicOpen}
-                    aria-label={p.topicChosen ? `Interest: ${p.topicLabel ?? "change your interest"}` : "Interest: add an interest"}
-                    className="v8c-chip"
-                    data-on={p.topicChosen ? "" : undefined}
-                    data-testid="composer-topic"
-                  >
-                    <Hash aria-hidden="true" />
-                    {p.topicChosen ? (p.topicLabel ?? "Interest added") : "Add an interest"}
-                  </button>
-                  {p.mentionsOn && (
-                    <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
-                      <AtSign aria-hidden="true" />
-                      Mention
-                    </button>
-                  )}
-                </div>
-                {topicOpen && (
-                  <div className="space-y-2" data-testid="composer-topic-panel">
-                    {p.topicPicker}
-                  </div>
-                )}
-              </>
-            )}
-            {!p.topicPicker && p.mentionsOn && (
-              <div className="v8c-tools">
-                <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
-                  <AtSign aria-hidden="true" />
-                  Mention
+            {v8Caption}
+            </div>
+            {p.topicPicker}
+            {cover && pc.videoFile && (
+              <div className="v8c-list" data-quiet="">
+                <button type="button" onClick={() => setCoverOpen(true)} disabled={p.publishing} className="v8c-row" data-testid="cover-open" aria-haspopup="dialog">
+                  <span className="v8c-row-ic" aria-hidden="true" data-cover={cover.url ? "" : undefined}>
+                    {cover.url ? <img src={cover.url} alt="" /> : <ImageIcon className="size-5" />}
+                  </span>
+                  <span className="v8c-row-tx">
+                    <b>Thumbnail</b>
+                    <span>{cover.chosen ? "Your chosen cover" : "Choose a cover from your video or a photo"}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             )}
-            <div className="v8c-list">
-              <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
-                <span className="v8c-row-ic" aria-hidden="true">
-                  <Eye className="size-5" />
-                </span>
-                <span className="v8c-row-tx">
-                  <b>Preview</b>
-                  <span>See it as it will look in the feed</span>
-                </span>
-                <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
             {backupNote}
             {fileInput}
           </div>
@@ -1794,17 +1868,18 @@ function ReviewLayer({
               </button>
             </div>
           )}
-          <V8ComposePreview
-            open={preview}
-            onEdit={() => setPreview(false)}
-            profile={p.profile}
-            caption={p.text}
-            topicLabel={p.topicChosen ? p.topicLabel : null}
-            photoSrc={pc.previewSrc ?? null}
-            videoFile={pc.videoFile ?? null}
-            postWord={publishWord}
-            cannotPost={p.cannotPost}
-          />
+          {cover && pc.videoFile && (
+            <CoverPicker
+              open={coverOpen}
+              onClose={() => setCoverOpen(false)}
+              video={pc.videoFile}
+              width={pc.videoSize?.width ?? null}
+              height={pc.videoSize?.height ?? null}
+              custom={cover.chosen}
+              onChoose={(jpeg) => cover.set(jpeg)}
+              onAutomatic={() => cover.set(null)}
+            />
+          )}
         </form>
       </div>,
       document.body,

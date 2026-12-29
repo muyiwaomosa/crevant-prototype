@@ -512,8 +512,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   // started from Help above, SP-ACT-001 R1.10; which education moments were shown and the first day on this
   // device, SP-ACT-001 R2.8); never posts, likes, comments or follows.
   const appStorage = await pageB.evaluate(() =>
-    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && !/^splitpost\.(welcome|welcome-screens|first-run|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
+    Object.keys(localStorage).filter((k) => !/^sb-/.test(k) && k !== 'splitpost.design-v3-seen' && !/^splitpost\.(welcome|welcome-screens|first-run|tip|first-steps|goals-met|goalstrip|guide|tour|tour-step|milestones|education)\./.test(k)),
   )
+  {
+    // The device's last-seen look (so signed-out screens match it) is a display setting: only 'on' or 'off', never who or what.
+    const look = await pageB.evaluate(() => localStorage.getItem('splitpost.design-v3-seen'))
+    check('the remembered look holds only on or off', look === null || look === 'on' || look === 'off', String(look))
+  }
   {
     // The education record holds only its version, the first day and when each moment was shown: never who was followed.
     const records = await pageB.evaluate(() =>

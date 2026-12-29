@@ -1,25 +1,31 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Camera, Film, Heart, PenLine, Play } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Camera, Film } from 'lucide-react'
 import { LinkedText } from '../../lib/linkify'
-import type { Post, PostReaction, ReactionOriginal } from '../api'
-import { useAppApi } from '../AppApiContext'
-import { MemberAvatar, MemberAvatarLink, MemberLink, When, useLoad } from '../components'
+import type { Post, PostReaction } from '../api'
+import { MemberAvatarLink, MemberLink, When } from '../components'
 import { useFeaturesState } from '../onboarding'
-import { PhotoThumb, PostPhoto, usePhotoLinks } from '../media'
-import { PostVideo, VideoThumb, useVideoStatus } from '../video'
+import { useVideoStatus } from '../video'
 import { takePath } from '../reactions'
-import { firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
+import { canReactWithVideo, firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
 import { startCameraRequest } from '../reactionRecorder'
-import { useReactionSplit } from '../reactionIcon'
 import { usePermanenceDisplay } from '../reactionPermanence'
 import { reactionLayout } from '../reactionCard'
-import { useTakePieces } from '../takeSequenceView'
+import { useTakePiecesRead } from '../takeSequenceView'
 import { PostMetaLine, RepostButton, SaveButton, ShareAction } from '../content'
-import { paletteField, ringFor, useV8Field, type V8Field } from '../v8Colour'
-import { V8Capsule, V8ReactPill, V8Sheet, v8FieldStyle } from '../v8Primitives'
-import { V8BackBar, clock, shortCount, splitHeadline, useV8Skin, useV8StatusOverMedia } from './otherShared'
-import { TOP_REACTIONS_PATH } from './topReactionsPath'
+import { V8_LIGHT_BLOCKS } from '../v8Colour'
+import { V8Sheet } from '../v8Primitives'
+import { usePostExtras } from '../postExtras'
+import { isPostSkinId, skinField } from '../postSkins'
+import { V8Story, readLabel } from './story'
+import { V8BackBar, useV8Skin } from './otherShared'
+import { V8Icon } from './homeShared'
+import { V8Cover } from './cover'
+import { postLook } from './postLook'
+import { personStyle } from './person'
+import { PostReactionsRail } from './postReactions'
+import { V8ReactionCinema, V8ReactionLoading } from './reactionCinema'
+import './feed.css'
 
 /**
  * v8 redesign (design_v3): a post's own page (O3 to O8) and a reaction's own page (O9 to O13), and the React sheet
@@ -35,9 +41,8 @@ export type V8PostParts = {
   parent: string
   like: ReactNode
   comments: ReactNode
-  repost: ReactNode
+  /** Repost, Save and Share. */
   share: ReactNode
-  save: ReactNode
   views: ReactNode
   /** The post's "···" menu (report, or edit and delete for your own). */
   menu: ReactNode
@@ -53,179 +58,105 @@ export type V8PostParts = {
   onReact?: () => void
 }
 
-/** O3 to O8. Light: the coral block (the prototype's post page); Dark: the colour sampled from the photo. */
+/** The longest caption a picture post's cover carries on its own page. */
+const COVER_WORDS = 160
+
+/**
+ * A post's own page (design_v3), "The cover" (founder approved, Dec 28, 2026): the same cover as on Home (cover.tsx) at
+ * the top of the screen with Back on it, the actions, then the reactions and the comments. A post with a long-form story
+ * reads like an article below its actions ("Story, 4 min read": story.tsx).
+ */
 export function V8PostDetail(p: V8PostParts) {
-  return p.post.media?.kind === 'photo' ? <PhotoPostDetail {...p} /> : <PostDetail {...p} src={null} />
-}
-
-function PhotoPostDetail(p: V8PostParts) {
-  return <WithPhotoSrc id={p.post.id}>{(src) => <PostDetail {...p} src={src} />}</WithPhotoSrc>
-}
-
-/** A photo post's feed link (the same one PostPhoto asks for: one request), which the dark skin samples. */
-function WithPhotoSrc({ id, children }: { id: string; children: (src: string | null) => ReactNode }) {
-  const { links } = usePhotoLinks(id)
-  return <>{children(links?.feed ?? null)}</>
-}
-
-function PostDetail(p: V8PostParts & { src: string | null }) {
   const { post, body } = p
   const skin = useV8Skin()
-  const field = useV8Field({ id: post.media ? post.id : null, src: p.src, index: 1, skin })
-  const { head, rest } = splitHeadline(body)
+  const extras = usePostExtras(post.id)
+  const story = extras?.story ?? null
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
-  useV8StatusOverMedia(!!media)
+  const chosen = !media && isPostSkinId(extras?.skin) ? skinField(extras.skin, skin, V8_LIGHT_BLOCKS[0]) : null
+  const words = body.trim()
+  const look = postLook()
+  // The whole caption is always here: on the cover when it is short, in ordinary text under the actions when it is long.
+  const onCover = words !== '' && (!media || (look === 'cover' && words.length <= COVER_WORDS))
+  const full = !onCover && words !== '' && (
+    <p className="v8f-cap-full">
+      <span data-testid="post-caption">
+        <LinkedText text={words} />
+      </span>
+    </p>
+  )
   return (
     <article
       ref={p.watch}
       aria-label={`Post by ${post.author.displayName}`}
-      className="v8o-post"
+      className="v8o-post v8f-post"
+      data-look={look}
       data-testid="post"
       data-post-id={post.id}
       data-variant="v8-detail"
       data-media={media ? media.kind : 'text'}
-      style={v8FieldStyle(field)}
+      data-story={story ? '' : undefined}
+      style={personStyle(post.author.id)}
     >
-      <V8BackBar parent={p.parent} clear={!!media} end={<span className="v8o-glass-slot">{p.save}</span>} testId="v8-post-bar" />
-      {media && (
-        <div className="v8o-hero" data-testid="v8-post-hero">
-          {media.kind === 'photo' ? <PostPhoto post={post} bleed /> : <PostVideo post={post} bleed />}
-          <div aria-hidden="true" className="v8o-hero-fade" />
-        </div>
-      )}
-      <div className="v8o-post-body">
-        <header className="v8o-who" data-testid="v8-post-who">
-          <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
-          <div className="v8o-who-text">
-            <b className="v8o-who-name">
-              <MemberLink member={post.author} />
-            </b>
-            <small className="v8o-who-meta">
-              <When iso={post.createdAt} />
-              {p.topic}
-            </small>
-          </div>
-          {p.menu}
-        </header>
-        {head && (
-          <h2 className="v8o-head" data-testid="post-caption">
-            <span className="sr-only">{body}</span>
-            <span aria-hidden="true">{head}</span>
-          </h2>
-        )}
-        {rest && (
-          <p className="v8o-text" aria-hidden="true" data-testid="v8-post-text">
-            <LinkedText text={rest} />
-          </p>
-        )}
-        {p.tags}
-        <footer className="v8o-acts" data-testid="post-actions">
-          <span className="v8o-counts">
-            {p.like}
-            {p.comments}
-            {p.repost}
-            {p.share}
-            {p.views}
-          </span>
-          {p.canReact && <V8ReactPill onClick={p.onReact} />}
+      <V8BackBar parent={p.parent} title="Post" titleHidden clear testId="v8-post-bar" />
+      <div className="v8f-card">
+        <V8Cover
+          post={post}
+          chosen={chosen}
+          testId="v8-post-hero"
+          head={
+            <header className="v8f-head" data-testid="v8-post-who">
+              <span className="v8f-face">
+                <MemberAvatarLink member={post.author} size={38} ring="none" />
+              </span>
+              <span className="v8f-who v8f-chip-w">
+                <b>
+                  <MemberLink member={post.author} />
+                </b>
+                <small>
+                  <When iso={post.createdAt} />
+                  {p.topic}
+                </small>
+              </span>
+              <span className="v8f-more">{p.menu}</span>
+            </header>
+          }
+          caption={onCover && (
+            <p className="v8f-cap" data-long={!media && words.length > 160 ? '' : undefined}>
+              <span className="v8f-cap-t" data-testid="post-caption">
+                <LinkedText text={words} />
+              </span>
+            </p>
+          )}
+        />
+        {look === 'mix' && full}
+        <footer className="v8f-acts" data-testid="post-actions">
+          {p.like}
+          {p.comments}
+          {p.share}
+          {p.views}
+          {p.canReact && (
+            <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
+              <V8Icon name="react" size={18} />
+              React
+            </button>
+          )}
         </footer>
+        {look === 'cover' && full}
+      </div>
+      <div className="v8f-after">
+        {p.tags}
         {p.after}
       </div>
-      <PostReactionsRail post={post} canReact={p.canReact} onReact={p.onReact} field={field} />
-    </article>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// The reactions on a post: "3 reactions" and the capsule rail, or an empty line.
-
-function reactionBadge(r: Post): ReactNode {
-  const d = r.media?.kind === 'video' ? clock(r.media.durationMs / 1000) : null
-  if (d)
-    return (
-      <>
-        <Play aria-hidden="true" className="fill-current" />
-        {d}
-      </>
-    )
-  return r.likeCount > 0 ? (
-    <>
-      <Heart aria-hidden="true" />
-      {shortCount(r.likeCount)}
-    </>
-  ) : null
-}
-
-const kindLabel = (r: Post) => (r.media?.kind === 'video' ? 'Video reaction' : r.media?.kind === 'photo' ? 'Photo reaction' : 'Written reaction')
-
-function ReactionCapsules({ list, testId }: { list: Post[]; testId: string }) {
-  const skin = useV8Skin()
-  return (
-    <ul className="v8o-caps" data-testid={testId}>
-      {list.map((r, i) => {
-        const { ring, text } = ringFor(i, skin, skin === 'dark' ? paletteField(i, 'dark') : undefined)
-        return (
-          <li key={r.id}>
-            <V8Capsule
-              ring={ring}
-              ringText={text}
-              to={`/app/post/${r.id}`}
-              faces={[
-                <MemberAvatar key="a" member={r.author} size={72} />,
-                r.media?.kind === 'video' ? <VideoThumb key="m" post={r} /> : r.media?.kind === 'photo' ? <PhotoThumb key="m" post={r} /> : <MemberAvatar key="m" member={r.author} size={72} />,
-              ]}
-              badge={reactionBadge(r)}
-              name={firstName(r.author.displayName)}
-              sub={kindLabel(r)}
-              label={`${r.author.displayName}'s ${kindLabel(r).toLowerCase()}`}
-            />
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/** O6: the post's reactions (app_post_takes, the first page). Nothing while reactions are off or the read is missing. */
-export function PostReactionsRail({ post, canReact, onReact, exclude, title, field }: { post: Pick<Post, 'id' | 'author'>; canReact: boolean; onReact?: () => void; exclude?: string; title?: string; field?: V8Field }) {
-  const api = useAppApi()
-  const on = useFeaturesState()?.reactions === true
-  const takes = useLoad(async () => (on && api.postTakes ? await api.postTakes(post.id) : null), [api, post.id, on])
-  if (!on || takes.data === null || takes.error !== null) return null
-  const list = (takes.data ?? []).filter((r) => r.id !== exclude)
-  const loading = takes.data === undefined
-  const n = list.length
-  return (
-    <section className="v8o-rxrail" aria-labelledby={`rx-${post.id}`} data-testid="v8-post-reactions" style={field ? v8FieldStyle(field) : undefined}>
-      <div className="v8-sh">
-        <h2 id={`rx-${post.id}`} className="v8-sh-title">
-          {title ?? (loading || n === 0 ? 'Reactions' : n === 1 ? '1 reaction' : `${n} reactions`)}
-        </h2>
-        {title ? (
-          <Link to={TOP_REACTIONS_PATH} className="v8-sh-link" data-testid="v8-top-reactions-link">
-            Top reactions
-          </Link>
-        ) : (
-          canReact &&
-          onReact && (
-            <button type="button" className="v8-sh-link" onClick={onReact} data-testid="v8-add-yours">
-              Add yours
-            </button>
-          )
-        )}
-      </div>
-      {loading ? (
-        <p className="v8o-muted" role="status">
-          Loading reactions…
-        </p>
-      ) : n === 0 ? (
-        <p className="v8o-muted" data-testid="v8-reactions-empty">
-          {title ? 'No other reactions yet.' : 'No reactions yet.'}
-        </p>
-      ) : (
-        <ReactionCapsules list={list} testId="v8-reaction-capsules" />
+      {story && (
+        <section className="v8o-read" aria-label={`${post.author.displayName}’s story`} data-testid="v8-post-story">
+          <p className="v8o-kicker" data-testid="v8-post-readtime">
+            Story · {readLabel(story)}
+          </p>
+          <V8Story text={story} />
+        </section>
       )}
-    </section>
+      <PostReactionsRail post={post} canReact={p.canReact} onReact={p.onReact} />
+    </article>
   )
 }
 
@@ -234,143 +165,44 @@ export function PostReactionsRail({ post, canReact, onReact, exclude, title, fie
 
 export type V8ReactionParts = V8PostParts & {
   reaction: PostReaction
-  /** Today's presentation (ReactionPostView), for every layout but photo on photo. */
+  /** Today's presentation (ReactionPostView), for the layouts the reaction view does not draw. */
   view: ReactNode
-  /**
-   * The v8 card: "pair" for a photo reaction on a photo or video original (the 50/50 split card, O9), "pip" for an
-   * uploaded video reaction on a photo or video original (the original large, the reaction playing in a window, O10),
-   * or null for every other layout (recorded, written at a moment, sequenced, written), which keep today's player.
-   */
-  card: 'pair' | 'pip' | null
-  /** The picture the dark skin samples (the reaction's photo), when there is one. */
-  src?: string | null
-}
-
-export function V8ReactionDetail(p: V8ReactionParts) {
-  const { post, reaction, body } = p
-  const skin = useV8Skin()
-  const field = useV8Field({ id: post.media ? post.id : null, src: p.src ?? null, index: 3, skin })
-  const split = useReactionSplit(post, reaction)
-  const perm = usePermanenceDisplay(reaction)
-  const original = perm && perm.kind !== 'kept' ? null : reaction.original
-  const creator = original?.author ?? reaction.originalCreator ?? null
-  const quoted = original ? splitHeadline(original.body).head : ''
-  return (
-    <article ref={p.watch} aria-label={`Post by ${post.author.displayName}`} className="v8o-rx" data-testid="post" data-post-id={post.id} data-variant="reaction" data-v8="reaction" style={v8FieldStyle(field)}>
-      <V8BackBar parent={p.parent} title="Reaction" end={<span className="v8o-glass-slot">{p.share}</span>} testId="v8-reaction-bar" />
-      {p.card && original ? (
-        <V8SplitCard post={post} original={original} chip={split?.chip ?? null} pip={p.card === 'pip'} />
-      ) : (
-        <div className="v8o-rx-stage" data-testid="v8-reaction-stage">
-          {p.view}
-        </div>
-      )}
-      {p.card && split?.panel}
-      <section className="v8o-rx-box" aria-label={`${post.author.displayName}'s reaction`} data-testid="v8-reaction-box">
-        {p.card && (
-          <header className="v8o-who">
-            <MemberAvatarLink member={post.author} size={40} ring={post.authorInMyClique ? 'clique' : 'none'} />
-            <div className="v8o-who-text">
-              <b className="v8o-who-name">
-                <MemberLink member={post.author} />
-              </b>
-              <small className="v8o-who-meta" data-testid="v8-reacted-to">
-                {creator ? (quoted ? <>reacted to “{quoted}”</> : <>reacted to {creator.displayName}’s {originalNoun(original?.media)}</>) : 'reacted to a post'} · <When iso={post.createdAt} />
-              </small>
-            </div>
-            {p.menu}
-          </header>
-        )}
-        {p.card && body && (
-          <h2 className="v8o-head" data-testid="post-caption">
-            <LinkedText text={body} />
-          </h2>
-        )}
-        {p.tags}
-        <footer className="v8o-acts" data-testid="post-actions">
-          <span className="v8o-counts">
-            {p.like}
-            {p.comments}
-            {p.repost}
-            {p.save}
-            {p.views}
-          </span>
-          {p.canReact && <V8ReactPill onClick={p.onReact} />}
-        </footer>
-        {p.after}
-      </section>
-      {original && <PostReactionsRail post={original} canReact={false} exclude={post.id} title="More reactions" />}
-    </article>
-  )
+  /** A recorded reaction (its clips play in step with the original: reactionPlayer.tsx). */
+  recorded: boolean
 }
 
 /**
- * O9: the 50/50 split card. The original on top and the reaction below, meeting on a diagonal seam, each labelled
- * with its creator, the 50/50 chip (today's, only while live_points and reaction_identity are on) on the seam.
+ * A reaction that the Cinema cards don't draw: its original is gone, or it is words shown at a moment of a video. The
+ * app's own presentation (`view`), which explains it, on the page's ground.
  */
-export function V8SplitCard({ post, original, chip, pip = false }: { post: Post; original: ReactionOriginal; chip: ReactNode; pip?: boolean }) {
-  const originalPost = { id: original.id, media: original.media, author: original.author } as Post
-  if (pip)
-    return (
-      <div className="v8o-split" data-mode="pip" data-testid="v8-split-card">
-        <Link to={`/app/post/${original.id}`} className="v8o-split-half" data-half="original" data-testid="v8-split-original">
-          <span className="sr-only">{`Open ${original.author.displayName}'s original ${originalNoun(original.media)}`}</span>
-          {original.media?.kind === 'video' ? <VideoThumb post={originalPost} /> : <PhotoThumb post={originalPost} />}
-          <span className="v8o-split-label" data-pos="top" aria-hidden="true">
-            <MemberAvatar member={original.author} size={28} />
-            <span>
-              <b>{original.author.displayName}</b>
-              <small>Original post</small>
-            </span>
-          </span>
-        </Link>
-        <span className="v8o-split-label" data-pos="pip" aria-hidden="true">
-          <MemberAvatar member={post.author} size={28} />
-          <span>
-            <b>{post.author.displayName}</b>
-            <small>Video reaction</small>
-          </span>
-        </span>
-        <div className="v8o-split-pip" data-testid="v8-split-reaction">
-          <PostVideo post={post} bleed />
-        </div>
-        {chip && (
-          <span className="v8o-split-chip" data-mode="pip" data-testid="v8-split-chip">
-            {chip}
-          </span>
-        )}
-      </div>
-    )
+export function V8ReactionDetail(p: V8ReactionParts) {
+  const { post, reaction } = p
+  const perm = usePermanenceDisplay(reaction)
+  const original = perm && perm.kind !== 'kept' ? null : reaction.original
   return (
-    <div className="v8o-split" data-testid="v8-split-card">
-      <Link to={`/app/post/${original.id}`} className="v8o-split-half" data-half="original" data-testid="v8-split-original">
-        <span className="sr-only">{`Open ${original.author.displayName}'s original ${originalNoun(original.media)}`}</span>
-        {original.media?.kind === 'video' ? <VideoThumb post={originalPost} /> : <PhotoThumb post={originalPost} />}
-        <span className="v8o-split-label" data-pos="top" aria-hidden="true">
-          <MemberAvatar member={original.author} size={28} />
-          <span>
-            <b>{original.author.displayName}</b>
-            <small>Original post</small>
-          </span>
-        </span>
-      </Link>
-      <div className="v8o-split-half" data-half="reaction" data-testid="v8-split-reaction">
-        <PostPhoto post={post} bleed />
-        <span className="v8o-split-label" data-pos="bottom" aria-hidden="true">
-          <MemberAvatar member={post.author} size={28} />
-          <span>
-            <b>{post.author.displayName}</b>
-            <small>Reaction</small>
-          </span>
-        </span>
+    <article ref={p.watch} aria-label={`Post by ${post.author.displayName}`} className="v8o-rx v8f-post" data-testid="post" data-post-id={post.id} data-variant="reaction" data-v8="reaction" style={personStyle(post.author.id)}>
+      <V8BackBar parent={p.parent} title="Reaction" testId="v8-reaction-bar" />
+      <div className="v8o-rx-stage v8f-rxview" data-testid="v8-reaction-stage">
+        {p.view}
       </div>
-      <span aria-hidden="true" className="v8o-split-seam" />
-      {chip && (
-        <span className="v8o-split-chip" data-testid="v8-split-chip">
-          {chip}
-        </span>
-      )}
-    </div>
+      <footer className="v8f-acts" data-testid="post-actions">
+        {p.like}
+        {p.comments}
+        {p.share}
+        {p.views}
+        {p.canReact && (
+          <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
+            <V8Icon name="react" size={18} />
+            React
+          </button>
+        )}
+      </footer>
+      <div className="v8f-after">
+        {p.tags}
+        {p.after}
+      </div>
+      {original && <PostReactionsRail post={original} canReact={false} exclude={post.id} title="More reactions" />}
+    </article>
   )
 }
 
@@ -380,12 +212,13 @@ export function V8SplitCard({ post, original, chip, pip = false }: { post: Post;
 const WAYS: Array<{ how: ReactionHow; title: string; sub: string; icon: ReactNode; tone: string }> = [
   { how: 'record', title: 'Record', sub: 'Film one now', icon: <Camera />, tone: 'coral' },
   { how: 'upload', title: 'Video', sub: 'From library', icon: <Film />, tone: 'saffron' },
-  { how: 'write', title: 'Write', sub: 'In your words', icon: <PenLine />, tone: 'seafoam' },
 ]
 
 /**
  * React: with take_v2 on, a sheet with the ways that are open (Record where recording is, a video from the library
- * where video posts are, and words), each opening today's reaction screen; with take_v2 off, today's reaction screen
+ * where video posts are), each opening today's reaction screen. Founder decision (Dec 27): a reaction is a video, so
+ * there is no Write; React itself is offered only while video posts are open (FullPost's takeAllowed), so the sheet
+ * always has at least Video in it; with take_v2 off, today's reaction screen
  * straight away. Points text: none here (founder decision 1: today's wording only, and today's React has none).
  */
 export function useV8React(post: Pick<Post, 'id' | 'author' | 'media'>, onUse?: () => void): { open: () => void; sheet: ReactNode } {
@@ -402,7 +235,8 @@ export function useV8React(post: Pick<Post, 'id' | 'author' | 'media'>, onUse?: 
   const open = () => {
     onUse?.()
     if (f?.takeV2 !== true) navigate(takePath(post.id))
-    else setShown(true)
+    // Never a sheet with nothing in it (video posts went off since React was shown).
+    else if (canReactWithVideo(ways)) setShown(true)
   }
   const name = firstName(post.author.displayName)
   const sheet = (
@@ -463,7 +297,7 @@ export function V8PostPage({
 }) {
   const parent = usePostParent()
   const react = useV8React(post, onUse)
-  const pieces = useTakePieces(post.id, !!reaction)
+  const { pieces, settled } = useTakePiecesRead(post.id, !!reaction)
   const takeV2 = useFeaturesState()?.takeV2 === true
   const parts: V8PostParts = {
     post,
@@ -471,9 +305,13 @@ export function V8PostPage({
     parent,
     like,
     comments,
-    repost: <RepostButton post={post} />,
-    share: <ShareAction post={post} />,
-    save: <SaveButton post={post} />,
+    share: (
+      <>
+        <RepostButton post={post} />
+        <SaveButton post={post} />
+        <ShareAction post={post} />
+      </>
+    ),
     views,
     menu,
     after: (
@@ -490,10 +328,12 @@ export function V8PostPage({
   }
   if (reaction) {
     const layout = reactionLayout(post, reaction, pieces, takeV2)
-    const visualOriginal = reaction.state === 'available' && (reaction.original?.media?.kind === 'photo' || reaction.original?.media?.kind === 'video')
-    const card = layout === 'photo-pair' ? 'pair' : layout === 'split' && post.media?.kind === 'video' && visualOriginal ? 'pip' : null
-    if (post.media?.kind === 'photo') return <WithPhotoSrc id={post.id}>{(src) => <V8ReactionDetail {...parts} reaction={reaction} view={view} card={card} src={src} />}</WithPhotoSrc>
-    return <V8ReactionDetail {...parts} reaction={reaction} view={view} card={card} />
+    // The Cinema cards for every reaction whose original is live (its video, photo or words): recorded, uploaded, a
+    // photo or words. They wait for the take's pieces, so the page never flips from one to the other.
+    const live = reaction.state === 'available' && !!reaction.original
+    if (!settled && live) return <V8ReactionLoading parent={parent} label={`Post by ${post.author.displayName}`} />
+    if (live && layout !== 'written' && layout !== 'sequenced') return <V8ReactionCinema {...parts} reaction={reaction} view={view} recorded={layout === 'recorded'} pieces={pieces} />
+    return <V8ReactionDetail {...parts} reaction={reaction} view={view} recorded={layout === 'recorded'} />
   }
   return <V8PostDetail {...parts} />
 }

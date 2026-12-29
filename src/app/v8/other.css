@@ -54,53 +54,6 @@
   justify-content: flex-end;
 }
 /* A control from the app (Save, Share) in a glass circle on the bar. */
-:root[data-design-v3] .v8o-glass-slot > * {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-glass-slot button,
-:root[data-design-v3] .v8o-glass-slot a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-glass-slot button::before,
-:root[data-design-v3] .v8o-glass-slot a::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  z-index: -1;
-  border-radius: 50%;
-  background: var(--v8-btn);
-}
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot button,
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot a {
-  color: #ffffff;
-}
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot button::before,
-:root[data-design-v3] .v8o-backbar[data-clear] .v8o-glass-slot a::before {
-  background: var(--v8-on-media);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-:root[data-design-v3] .v8o-glass-slot [class*='sr-only'] + * {
-  display: none;
-}
-:root[data-design-v3] .v8o-glass-slot svg {
-  width: 20px;
-  height: 20px;
-}
 
 /* design_v2 resets every heading in main to the weight its component asks (designV3.css): the v8 headings ask again. */
 :root[data-design-v3][data-design='v2'] main :is(.v8-title, .v8o-head, .v8o-state-title, .v8o-top-quote) {
@@ -129,7 +82,7 @@
   gap: 8px;
   margin: 18px 4px 0;
   padding: 28px 22px;
-  border-radius: var(--v8-r-l);
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
   text-align: center;
@@ -177,13 +130,13 @@
 :root[data-design-v3] .v8o-skel {
   display: block;
   height: 80px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   animation: v8o-pulse 1.4s var(--v8-ease) infinite alternate;
 }
 :root[data-design-v3] .v8o-skel[data-size='hero'] {
   height: 380px;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
 }
 @keyframes v8o-pulse {
   to {
@@ -211,8 +164,7 @@
 :root[data-design-v3] .v8o-postpage > :is([data-testid='conversation'], section) {
   order: 3;
   margin: 0;
-  padding: 18px 20px 0;
-  border-radius: 32px 32px 0 0;
+  padding: 22px 16px 0;
   background: var(--v8-bg);
 }
 :root[data-design-v3] .v8o-postpage > :not(.v8o-post, .v8o-rx, [data-testid='post-discover-reason'], [data-testid='conversation'], section) {
@@ -222,195 +174,6 @@
 :root[data-design-v3] .v8o-rx {
   order: 1;
   position: relative;
-}
-
-:root[data-design-v3] .v8o-post {
-  background: var(--v8-f);
-  color: var(--v8-t);
-  padding-bottom: 30px;
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8o-post[data-media='text'] {
-  padding-top: calc(env(safe-area-inset-top) + 56px);
-}
-:root[data-design-v3] .v8o-post[data-media='text'] .v8o-backbar {
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-:root[data-design-v3] .v8o-hero {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-/*
- * The post page puts its media fully first (FA-05 applies to the post page under design_v3: founder decision, Dec 25
- * 2026, "Hybrid"): the author line and the caption start below the media's bottom edge (no words over the media),
- * and a video fills the page's width at its own shape with its controls in the clear. The feed
- * cards keep the approved v8 look (home.css).
- */
-:root[data-design-v3] .v8o-hero [data-testid='post-photo'] {
-  max-height: none !important;
-  min-height: 420px;
-  aspect-ratio: auto !important;
-  height: min(62vh, 520px);
-}
-/* A video: the full width at its own aspect ratio (the player's frame keeps it), never a strip in an empty block or a
-   column with bands beside it; a tall (portrait) video is capped so the caption below stays within reach, and fills
-   the capped frame (cover, centred). Full screen still shows the whole original (video.tsx). */
-:root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio] {
-  width: 100% !important;
-  max-width: 100% !important;
-  max-height: min(70vh, 600px) !important;
-}
-:root[data-design-v3] .v8o-hero video {
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-hero video:fullscreen {
-  object-fit: contain;
-}
-/* A photo eases into the colour field with a short soft edge only; a video has none, so its controls are never covered. */
-:root[data-design-v3] .v8o-hero-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
-  height: 56px;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent, var(--v8-f));
-}
-:root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade {
-  display: none;
-}
-:root[data-design-v3] .v8o-post-body {
-  /* No z-index: the sheets inside it (delete, edit) must stack over the page, not inside this block. */
-  position: relative;
-  padding: 0 20px;
-}
-/* Below the media, never over it. */
-:root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,
-:root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body {
-  margin-top: 0;
-  padding-top: 18px;
-}
-:root[data-design-v3] .v8o-who {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-:root[data-design-v3] .v8o-who > a:first-child,
-:root[data-design-v3] .v8o-who > span:first-child {
-  flex: none;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2.5px var(--v8-t);
-}
-:root[data-design-v3] .v8o-who-text {
-  flex: 1;
-  min-width: 0;
-}
-:root[data-design-v3] .v8o-who-name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 800 16px/1.25 var(--v8-font-body);
-}
-:root[data-design-v3] .v8o-who-name a,
-:root[data-design-v3] .v8o-who-name span {
-  color: inherit !important;
-}
-:root[data-design-v3] .v8o-who-meta {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 500 13px/1.35 var(--v8-font-body);
-}
-:root[data-design-v3] .v8o-post .v8o-who button,
-:root[data-design-v3] .v8o-rx-box .v8o-who button {
-  color: var(--v8-t);
-}
-:root[data-design-v3] .v8o-head {
-  margin: 16px 0 0;
-  font: 900 36px/0.98 var(--v8-font-display);
-  font-stretch: var(--v8-caption-stretch);
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-  color: var(--v8-t);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
-  overflow: hidden;
-}
-:root[data-design-v3] .v8o-text {
-  margin: 12px 0 0;
-  font: 500 15.5px/23px var(--v8-font-body);
-  white-space: pre-line;
-  overflow-wrap: break-word;
-  color: var(--v8-t);
-}
-:root[data-design-v3] .v8o-text a,
-:root[data-design-v3] .v8o-head a {
-  color: inherit;
-  text-decoration: underline;
-}
-:root[data-design-v3] .v8o-tags {
-  margin-top: 14px;
-}
-:root[data-design-v3] .v8o-tags a,
-:root[data-design-v3] .v8o-tags span {
-  background: var(--v8-pill) !important;
-  color: var(--v8-t) !important;
-}
-
-/* The actions: one counts pill (like, comments, repost, share, views) and the white React pill. */
-:root[data-design-v3] .v8o-acts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
-}
-:root[data-design-v3] .v8o-counts {
-  display: inline-flex;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 6px;
-  border-radius: 23px;
-  background: var(--v8-pill);
-  color: var(--v8-t);
-}
-:root[data-design-v3] .v8o-counts > *,
-:root[data-design-v3] .v8o-counts button,
-:root[data-design-v3] .v8o-counts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 40px;
-  min-height: 44px;
-  padding: 0 7px;
-  border-radius: 22px;
-  background: none !important;
-  color: inherit !important;
-  font: 800 14px/1 var(--v8-font-body);
-  font-variant-numeric: tabular-nums;
-}
-:root[data-design-v3] .v8o-counts svg {
-  width: 20px;
-  height: 20px;
-}
-:root[data-design-v3] .v8o-counts button:focus-visible,
-:root[data-design-v3] .v8o-counts a:focus-visible {
-  outline: 2px solid var(--v8-t);
-  outline-offset: -2px;
-}
-:root[data-design-v3] .v8o-counts [aria-pressed='true'] svg {
-  fill: currentColor;
 }
 
 /* The comment bar at the foot (O8): the page's own composer, fixed to the foot, a pill and a send button. */
@@ -434,6 +197,13 @@
   -webkit-backdrop-filter: var(--v8-glass-blur);
   backdrop-filter: var(--v8-glass-blur);
 }
+/* Beside the rails (tablet and desktop) the bar belongs to the column, so it lines up with the post. */
+@media (min-width: 700px) {
+  :root[data-design-v3] .v8o-postpage .v8o-composer {
+    position: sticky;
+    max-width: none;
+  }
+}
 :root[data-design-v3] .v8o-postpage .v8o-composer form {
   display: flex;
   align-items: center;
@@ -449,7 +219,7 @@
   max-height: 120px;
   padding: 12px 16px;
   border: 0;
-  border-radius: 23px;
+  border-radius: 0;
   background: var(--v8-input);
   color: var(--v8-ink);
   font: 500 15px/22px var(--v8-font-body);
@@ -471,12 +241,79 @@
   font: 800 14px/1 var(--v8-font-body);
 }
 
+/* Splitpost v8.3 photos in comments (20270131980000): the photo button beside the pill, the tray above the row (it
+   wraps onto its own line), the photo in a bubble, and the notes, in both skins. Nothing here applies while off. */
+:root[data-design-v3] .v8o-postpage .v8o-composer form[data-photo] {
+  flex-wrap: wrap;
+}
+:root[data-design-v3] .v8o-composer .sp-composer-tray {
+  flex: 1 0 100%;
+  order: -1;
+}
+:root[data-design-v3] .v8o-pbtn {
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-pbtn.v8o-pbtn-on {
+  color: var(--v8-link);
+}
+:root[data-design-v3] .v8o-cph {
+  background: var(--v8-sunken);
+}
+:root[data-design-v3] .v8o-cph-fail {
+  box-shadow: inset 0 0 0 1px var(--v8-line);
+}
+:root[data-design-v3] .v8o-cph-tray {
+  background: var(--v8-card);
+  box-shadow: inset 0 0 0 1px var(--v8-line);
+}
+:root[data-design-v3] .v8o-cph-tray input {
+  background: var(--v8-input);
+  color: var(--v8-ink);
+  border-color: var(--v8-line);
+}
+:root[data-design-v3] .v8o-cph-note {
+  --sp-warn-bg: #fff4ec;
+  --sp-warn-line: #f4c9a8;
+}
+:root[data-design-v3][data-theme='dark'] .v8o-cph-tray {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: none;
+}
+:root[data-design-v3][data-theme='dark'] .v8o-cph-note {
+  --sp-warn-bg: rgb(255 209 102 / 0.12);
+  --sp-warn-line: rgb(255 209 102 / 0.4);
+}
+:root[data-design-v3][data-theme='dark'] .v8o-cph-note svg:first-child {
+  color: #ffd166;
+}
+:root[data-design-v3][data-theme='dark'] .v8o-cph-note button.bg-card,
+:root[data-design-v3][data-theme='dark'] .v8o-cph-fail button {
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: none;
+}
+:root[data-design-v3] .v8o-cph-tip::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: #101a36;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+
 /* Comments (O7): bubbles, meta, indented replies. */
 :root[data-design-v3] .v8o-postpage [data-testid='conversation'] h2,
 :root[data-design-v3] .v8o-postpage #comments-title {
   font: 800 22px/28px var(--v8-font-body);
   letter-spacing: -0.025em;
   color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-postpage :is([data-testid='conversation'] h2, #comments-title) {
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
 :root[data-design-v3] .v8o-postpage [data-testid='conversation-threads'] > li > div,
 :root[data-design-v3] .v8o-postpage section > ul > li > div {
@@ -488,7 +325,7 @@
 :root[data-design-v3] .v8o-postpage [data-testid='comment'] > div.min-w-0,
 :root[data-design-v3] .v8o-postpage [data-testid='conversation-threads'] [data-testid='comment-body'] {
   padding: 10px 14px;
-  border-radius: 4px 20px 20px 20px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -508,201 +345,74 @@
   color: var(--v8-primaryt);
 }
 
-/* The reactions on a post (O6) and More reactions (O13). */
+/* The reactions on a post, and More reactions: corner frames (reactionThumb.css), their makers' names, then Yours. */
 :root[data-design-v3] .v8o-rxrail {
   position: relative;
-  margin-top: 0;
-  padding: 18px 0 6px;
-  border-radius: 32px 32px 0 0;
-  background: var(--v8-bg);
+  margin: 22px 0 0;
   color: var(--v8-ink);
 }
-:root[data-design-v3] .v8o-post .v8o-rxrail {
-  margin: 26px 0 -30px;
-}
-:root[data-design-v3] .v8o-rxrail .v8-sh {
-  align-items: center;
-}
-:root[data-design-v3] .v8o-caps {
-  display: flex;
-  gap: 14px;
+:root[data-design-v3] .v8o-rxrail-t {
   margin: 0;
-  padding: 10px 20px 4px;
+  padding: 0 16px;
+  font: 800 20px/26px var(--v8-font-body);
+  letter-spacing: -0.02em;
+}
+:root[data-design-v3] .v8o-muted {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--v8-ink2);
+  font: 500 14px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8o-rxs {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px 4px;
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
 }
-:root[data-design-v3] .v8o-caps > li {
+:root[data-design-v3] .v8o-rxs > li {
   flex: none;
 }
-
-/* ---------------------------------------------------------------------------
-   Reaction page (O9 to O13). */
+:root[data-design-v3] .v8o-rxs-i {
+  display: block;
+  width: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 0;
+}
+:root[data-design-v3] .v8o-rxs-i:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 3px;
+}
+:root[data-design-v3] .v8o-rxs-art {
+  position: relative;
+  display: block;
+  height: 114px;
+}
+:root[data-design-v3] .v8o-rxs-add {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--v8-line3);
+  border-radius: 0;
+  color: var(--v8-link);
+}
+:root[data-design-v3] .v8o-rxs-n {
+  display: block;
+  overflow: hidden;
+  padding-top: 6px;
+  font: 600 13px/18px var(--v8-font-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 :root[data-design-v3] .v8o-rx {
   padding-bottom: 8px;
-}
-:root[data-design-v3] .v8o-rx .v8o-backbar {
-  margin: 0;
-}
-:root[data-design-v3] .v8o-split {
-  position: relative;
-  height: min(560px, 70vh);
-  margin: 4px 16px 0;
-  overflow: hidden;
-  border-radius: 36px;
-  background: #0d1426;
-  box-shadow: var(--v8-pcsh);
-}
-:root[data-design-v3] .v8o-split-half {
-  position: absolute;
-  left: 0;
-  right: 0;
-  display: block;
-  height: 58%;
-  overflow: hidden;
-}
-:root[data-design-v3] .v8o-split-half[data-half='original'] {
-  top: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
-}
-:root[data-design-v3] .v8o-split-half[data-half='reaction'] {
-  bottom: 0;
-  clip-path: polygon(0 18%, 100% 0, 100% 100%, 0 100%);
-}
-:root[data-design-v3] .v8o-split-half img,
-:root[data-design-v3] .v8o-split-half video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-split-half > div,
-:root[data-design-v3] .v8o-split-half [data-testid='post-photo'] {
-  height: 100%;
-  max-height: none !important;
-  aspect-ratio: auto !important;
-}
-:root[data-design-v3] .v8o-split-half[data-half='original']:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: -6px;
-}
-:root[data-design-v3] .v8o-split-seam {
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  top: 50%;
-  z-index: 3;
-  height: 6px;
-  margin-top: -3px;
-  background: var(--v8-apricot);
-  transform: rotate(-7.6deg);
-  pointer-events: none;
-}
-:root[data-design-v3] .v8o-split-label {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 28px);
-  height: 40px;
-  padding: 0 14px 0 5px;
-  border-radius: 20px;
-  background: var(--v8-on-media);
-  color: #ffffff;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  font: 700 13.5px/1.1 var(--v8-font-body);
-  pointer-events: none;
-}
-:root[data-design-v3] .v8o-split-label b,
-:root[data-design-v3] .v8o-split-label small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:root[data-design-v3] .v8o-split-label small {
-  font: 500 11.5px/1.2 var(--v8-font-body);
-}
-:root[data-design-v3] .v8o-split-label[data-pos='top'] {
-  left: 14px;
-  top: 14px;
-}
-:root[data-design-v3] .v8o-split-label[data-pos='bottom'] {
-  right: 14px;
-  bottom: 14px;
-}
-:root[data-design-v3] .v8o-split-chip {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 5;
-  transform: translate(-50%, -50%) rotate(-7.6deg);
-}
-:root[data-design-v3] .v8o-split-chip [data-testid='reaction-split-badge'] > span {
-  height: 40px;
-  padding: 0 16px 0 8px;
-  gap: 8px;
-  border-radius: 20px;
-  background: #ffffff;
-  color: var(--v8-navy);
-  font: 800 14px/1 var(--v8-font-body);
-  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.55);
-}
-:root[data-design-v3] .v8o-split-chip [data-testid='reaction-split-badge'] > span > span:first-child {
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(170deg, var(--v8-cobalt) 50%, var(--v8-seafoam) 50%);
-}
-:root[data-design-v3] .v8o-rx [data-testid='reaction-split-explanation'] {
-  margin: 14px 16px 0;
-  padding: 14px 16px;
-  border-radius: 20px;
-  background: var(--v8-surf);
-  color: var(--v8-ink);
-  box-shadow: none;
-}
-:root[data-design-v3] .v8o-rx-stage {
-  margin: 4px 16px 0;
-  padding: 14px;
-  border-radius: 36px;
-  background: var(--v8-surf);
-  color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-rx-stage [data-testid='reaction-attribution-header'] {
-  margin-bottom: 4px;
-}
-:root[data-design-v3] .v8o-rx-stage :is([data-testid='reaction-frame'], [data-testid='reaction-media'], video) {
-  border-radius: 26px;
-}
-:root[data-design-v3] .v8o-rx-box {
-  margin: 16px 16px 0;
-  padding: 16px;
-  border-radius: 26px;
-  background: var(--v8-f);
-  color: var(--v8-t);
-}
-:root[data-design-v3] .v8o-rx-box .v8o-who {
-  margin-bottom: 12px;
-}
-:root[data-design-v3] .v8o-rx-box .v8o-who-name {
-  font-size: 15px;
-}
-:root[data-design-v3] .v8o-rx-box .v8o-who-meta {
-  font-size: 12.5px;
-}
-:root[data-design-v3] .v8o-rx-box .v8o-head {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.02;
-  font-stretch: 110%;
-}
-:root[data-design-v3] .v8o-rx-box .v8o-acts {
-  margin-top: 16px;
-}
-:root[data-design-v3] .v8o-rx .v8o-rxrail {
-  margin-top: 8px;
-  border-radius: 0;
 }
 
 /* ---------------------------------------------------------------------------
@@ -721,7 +431,7 @@
   min-height: 118px;
   padding: 14px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-wf);
   color: var(--v8-navy);
   font: 800 16px/1.15 var(--v8-font-body);
@@ -793,7 +503,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
   background: var(--v8-f);
   color: var(--v8-t);
   text-decoration: none;
@@ -812,12 +522,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-:root[data-design-v3] .v8o-top-hero-fade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, color-mix(in srgb, var(--v8-f) 70%, transparent) 75%, var(--v8-f));
 }
 :root[data-design-v3] .v8o-top-kicker {
   position: absolute;
@@ -839,30 +543,6 @@
 :root[data-design-v3] .v8o-top-kicker svg {
   width: 14px;
   height: 14px;
-}
-:root[data-design-v3] .v8o-top-pip {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 3;
-  width: 98px;
-  height: 128px;
-  overflow: hidden;
-  border-radius: 18px;
-  box-shadow:
-    0 0 0 3px #ffffff,
-    0 10px 20px -8px rgb(0 0 0 / 0.6);
-}
-:root[data-design-v3] .v8o-top-pip img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-top-dur {
-  position: absolute;
-  left: 14px;
-  top: 54px;
-  z-index: 3;
 }
 :root[data-design-v3] .v8o-top-hero-body {
   position: relative;
@@ -948,7 +628,7 @@
   gap: 12px;
   min-height: 80px;
   padding: 12px 14px 12px 10px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-f);
   color: var(--v8-t);
   text-decoration: none;
@@ -964,36 +644,6 @@
   text-align: center;
   font: 900 30px/1 var(--v8-font-display);
   font-stretch: 120%;
-}
-:root[data-design-v3] .v8o-top-faces {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 56px;
-  padding: 4px;
-  border-radius: 28px;
-  box-shadow: 0 0 0 2.5px var(--v8-t);
-}
-:root[data-design-v3] .v8o-top-faces > span {
-  position: relative;
-  display: block;
-  width: 48px;
-  height: 48px;
-  overflow: hidden;
-  border-radius: 50%;
-}
-:root[data-design-v3] .v8o-top-faces > span + span {
-  margin-left: -14px;
-  box-shadow: 0 0 0 2.5px var(--v8-f);
-}
-:root[data-design-v3] .v8o-top-faces > span > *:not(img) {
-  width: 100% !important;
-  height: 100% !important;
-}
-:root[data-design-v3] .v8o-top-faces img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 :root[data-design-v3] .v8o-top-text {
   flex: 1;
@@ -1031,63 +681,21 @@
   margin-top: 3px;
   font: 600 11px/1 var(--v8-font-body);
 }
-:root[data-design-v3] .v8o-thumb-none {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--v8-pill);
-}
-
-/* O10: the PiP mode: the original fills the card, the video reaction plays in a window, the 50/50 chip at the foot. */
-:root[data-design-v3] .v8o-split[data-mode='pip'] .v8o-split-half[data-half='original'] {
-  height: 100%;
-  clip-path: none;
-}
-:root[data-design-v3] .v8o-split-pip {
-  position: absolute;
-  right: 14px;
-  bottom: 70px;
-  z-index: 5;
-  width: 160px;
-  height: 214px;
-  overflow: hidden;
-  border-radius: 24px;
-  background: #0d1426;
-  box-shadow:
-    0 0 0 3px #ffffff,
-    0 20px 36px -12px rgb(0 0 0 / 0.7);
-}
-:root[data-design-v3] .v8o-split-pip > div,
-:root[data-design-v3] .v8o-split-pip [data-testid='post-video'] {
-  height: 100%;
-  max-height: none !important;
-  aspect-ratio: auto !important;
-}
-:root[data-design-v3] .v8o-split-pip video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-split-label[data-pos='pip'] {
-  right: 14px;
-  bottom: 294px;
-}
-:root[data-design-v3] .v8o-split-chip[data-mode='pip'] {
-  left: 16px;
-  top: auto;
-  bottom: 16px;
-  transform: none;
-}
 
 /* ---------------------------------------------------------------------------
    F15 screen transitions (shared, small): a pushed v8 page slides in from the right on the prototype's spring; a tab
    page fades and scales in. Only the entering page moves (no exit choreography, so scroll restoration and list caches
-   are untouched). Off entirely under prefers-reduced-motion. */
+   are untouched). Off entirely under prefers-reduced-motion.
+   Fill "backwards", never "both" or "forwards": a transform animation that keeps filling leaves the page with a
+   transform once it has landed, which makes the page the containing block of everything fixed inside it. The React
+   sheet, its scrim and the comment bar were then placed at the foot of the whole page instead of the screen, so on a
+   long post (a story, a video with comments) React showed only a dim scrim and the sheet sat out of sight
+   (founder report, Dec 26). */
 :root[data-design-v3] [data-v8-page] {
-  animation: v8o-push-in var(--v8-dur-xl) var(--v8-spring) both;
+  animation: v8o-push-in var(--v8-dur-xl) var(--v8-spring) backwards;
 }
 :root[data-design-v3] [data-v8-tab-page] {
-  animation: v8o-tab-in var(--v8-dur-m) var(--v8-ease) both;
+  animation: v8o-tab-in var(--v8-dur-m) var(--v8-ease) backwards;
 }
 @keyframes v8o-push-in {
   from {
@@ -1115,7 +723,7 @@
   min-height: 52px;
   padding: 10px 18px 10px 12px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-navy);
   color: #ffffff;
   box-shadow: 0 18px 36px -14px rgb(16 26 54 / 0.6);
@@ -1217,12 +825,6 @@
   font-weight: 800;
   letter-spacing: 0.06em;
 }
-:root[data-design-v3] .v8o-list {
-  overflow: hidden;
-  border-radius: 24px;
-  background: var(--v8-card);
-  box-shadow: var(--v8-cardline);
-}
 :root[data-design-v3] .v8o-row {
   display: flex;
   align-items: center;
@@ -1230,10 +832,6 @@
   min-height: 60px;
   padding: 10px 16px;
   color: var(--v8-ink);
-}
-:root[data-design-v3] .v8o-list > .v8o-row + .v8o-row,
-:root[data-design-v3] .v8o-list > li + li {
-  border-top: 1px solid var(--v8-line);
 }
 :root[data-design-v3] .v8o-row-text {
   display: flex;
@@ -1298,7 +896,7 @@
   width: 100%;
   height: 150px;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 0;
   box-shadow: inset 0 0 0 1.5px var(--v8-line);
   transition: box-shadow var(--v8-dur-s) var(--v8-ease);
 }
@@ -1319,12 +917,12 @@
   position: absolute;
   left: 12px;
   right: 12px;
-  border-radius: 12px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8o-mini i[data-part='bar'] {
   top: 12px;
   height: 14px;
-  border-radius: 7px;
+  border-radius: 0;
   background: #f3f4f8;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='bar'] {
@@ -1333,7 +931,7 @@
 :root[data-design-v3] .v8o-mini i[data-part='a'] {
   top: 34px;
   height: 62px;
-  border-radius: 16px;
+  border-radius: 0;
   background: #2447a6;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='a'] {
@@ -1353,7 +951,7 @@
 :root[data-design-v3] .v8o-mini i[data-part='b'] {
   top: 104px;
   height: 36px;
-  border-radius: 14px;
+  border-radius: 0;
   background: #ff6b4a;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='b'] {
@@ -1377,7 +975,7 @@
 }
 :root[data-design-v3] .v8o-appear-device {
   margin-top: 14px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
   cursor: pointer;
@@ -1398,7 +996,7 @@
 :root[data-design-v3] .v8o-settings [data-testid='settings-help'] {
   margin-top: 0;
   border: 0;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   color: var(--v8-ink);
   box-shadow: var(--v8-cardline);
@@ -1417,7 +1015,7 @@
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8o-settings [data-testid='settings-help'] span.bg-brand-50 {
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--v8-saffron);
   color: var(--v8-navy);
 }
@@ -1462,7 +1060,7 @@
   min-height: 120px;
   padding: 16px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-tf, var(--v8-surf));
   color: var(--v8-tt, var(--v8-ink));
 }
@@ -1509,7 +1107,7 @@
   min-height: 120px;
   padding: 16px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-block-5);
   color: #ffffff;
 }
@@ -1524,7 +1122,7 @@
 :root[data-design-v3] .v8o-insights [data-testid='hub-reached-split'] {
   padding: 18px;
   border: 0;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -1537,7 +1135,7 @@
    Your Clique (O35 to O37): one grouped list, the add button. */
 :root[data-design-v3] .v8o-clique section > ul {
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
 }
@@ -1564,120 +1162,6 @@
 }
 :root[data-design-v3] .v8o-clique section button {
   border-radius: 22px;
-}
-
-/* ---------------------------------------------------------------------------
-   Activity (O19 to O23): the page's own Back and title as the v8 back bar, the filters as a segmented control, rows
-   with a coloured kind badge and tinted when new. The shell header steps aside (a push screen). */
-:root[data-design-v3] [data-testid='member-shell']:has([data-testid='activity-band']) > header[data-testid='member-header'],
-:root[data-design-v3] [data-testid='member-shell']:has([data-testid='activity-band']) [data-testid='header-skirt'] {
-  display: none;
-}
-:root[data-design-v3] [data-testid='activity-band'] {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  padding: env(safe-area-inset-top) 8px 6px;
-  border-radius: 0;
-  background: var(--v8-topbg);
-  color: var(--v8-ink);
-  -webkit-backdrop-filter: var(--v8-glass-blur);
-  backdrop-filter: var(--v8-glass-blur);
-}
-:root[data-design-v3] [data-testid='activity-title-row'] {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-:root[data-design-v3] [data-testid='activity-back'] {
-  position: relative;
-  margin: 0;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] [data-testid='activity-back']::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  z-index: -1;
-  border-radius: 50%;
-  background: var(--v8-btn);
-}
-:root[data-design-v3] [data-testid='activity-title'] {
-  text-align: center;
-  font: 800 17px/1.2 var(--v8-font-body) !important;
-  letter-spacing: -0.01em;
-  color: var(--v8-ink);
-}
-:root[data-design-v3] [data-testid='activity-mark-all'] {
-  color: var(--v8-link);
-}
-:root[data-design-v3] [data-testid='activity-mark-all']:disabled {
-  color: var(--v8-ink3);
-}
-:root[data-design-v3] [data-testid='activity-band'] + .sp-act-sheet {
-  margin-top: 0;
-  border-radius: 0;
-  background: var(--v8-bg);
-}
-:root[data-design-v3] [data-testid='activity-filter'] {
-  display: flex;
-  gap: 2px;
-  margin: 0 0 16px;
-  padding: 3px;
-  border-radius: 25px;
-  background: var(--v8-seg);
-}
-:root[data-design-v3] [data-testid='activity-filter'] > button {
-  flex: 1;
-  justify-content: center;
-  border-radius: 22px;
-  background: none;
-  color: var(--v8-ink2);
-  font: 700 14px/1 var(--v8-font-body);
-}
-:root[data-design-v3] [data-testid='activity-filter'] > button[aria-pressed='true'] {
-  background: var(--v8-segon);
-  color: var(--v8-segont);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.3);
-}
-:root[data-design-v3] [data-testid^='activity-day-'] > h2 {
-  font: 800 13px/1 var(--v8-font-body);
-  letter-spacing: 0.06em;
-  color: var(--v8-ink2);
-}
-:root[data-design-v3] [data-testid='activity-row'] > :is(a, button) {
-  align-items: center;
-  padding: 12px 20px;
-}
-:root[data-design-v3] [data-testid='activity-row'] > :is(a, button).sp-act-unread {
-  background: color-mix(in srgb, var(--v8-link) 8%, transparent);
-}
-:root[data-design-v3] [data-testid='activity-avatars'] {
-  height: 46px;
-}
-:root[data-design-v3] [data-testid='activity-kind-icon'] {
-  width: 22px;
-  height: 22px;
-  background: var(--v8-ibc, var(--v8-seafoam));
-  color: var(--v8-navy);
-  box-shadow: 0 0 0 2.5px var(--v8-bg);
-  --tw-ring-shadow: 0 0 #0000;
-}
-:root[data-design-v3] [data-testid='activity-kind-icon']:is([data-kind='like'], [data-kind='take']) {
-  --v8-ibc: var(--v8-coral);
-}
-:root[data-design-v3] [data-testid='activity-kind-icon']:is([data-kind='follow'], [data-kind='repost'], [data-kind='post']) {
-  --v8-ibc: var(--v8-saffron);
-}
-:root[data-design-v3] [data-testid='activity-kind-icon'][data-kind='mention'] {
-  --v8-ibc: #c9c1f2;
-}
-:root[data-design-v3] [data-testid='activity-thumb'] {
-  width: 48px;
-  height: 58px;
-  border-radius: 12px;
-}
-:root[data-design-v3] [data-testid='activity-row'] b {
-  font-weight: 800;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1799,7 +1283,7 @@
   flex-direction: column;
   min-height: 120px;
   padding: 16px;
-  border-radius: 26px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8o-trend {
   background: var(--v8-tf);
@@ -1851,7 +1335,7 @@
 :root[data-design-v3] .v8o-trend-chart {
   margin: 10px 0 0;
   padding: 18px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -1885,7 +1369,6 @@
 }
 :root[data-design-v3] .v8o-bar i {
   width: 100%;
-  border-radius: 10px;
   background: var(--v8-cobalt);
 }
 :root[data-design-v3][data-theme='dark'] .v8o-bar i {
@@ -1897,4 +1380,87 @@
 :root[data-design-v3] .v8o-bar small {
   font: 700 12px/1 var(--v8-font-body);
   color: var(--v8-ink2);
+}
+
+/* ---------------------------------------------------------------------------
+   Splitpost v8.1: the reading page. A post with a long-form story: after the headline on the post's colour, the story
+   on the page's own ground (the reading surface), set to a ~65 character measure with generous leading, in Inter
+   with Archivo headings and pull quotes; then the actions, the reactions and the comments. story.tsx explains the
+   plain-text conventions and the hidden future ad slots ([data-ad-slot]: display none, nothing loaded). */
+:root[data-design-v3] .v8o-kicker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 18px 0 0;
+  padding: 0 12px;
+  border-radius: var(--v8-r-pill);
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 800 12px/1 var(--v8-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:root[data-design-v3] .v8o-read {
+  margin-top: 28px;
+  margin-bottom: -30px;
+  padding: 32px 20px 30px;
+  border-radius: 0;
+  background: var(--v8-bg);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-post[data-story] .v8o-rxrail {
+  margin-top: 30px;
+  border-radius: 0;
+  border-top: 1px solid var(--v8-line);
+}
+:root[data-design-v3] .v8s-story {
+  max-width: 65ch;
+  margin: 0 auto;
+  font: 400 18px/1.72 var(--v8-font-body);
+  color: var(--v8-ink);
+  overflow-wrap: break-word;
+}
+:root[data-design-v3] .v8s-p {
+  margin: 0 0 1.15em;
+  white-space: pre-line;
+}
+/* The first paragraph opens with a drop of weight, as an article's lede. */
+:root[data-design-v3] .v8s-story > .v8s-p:first-child::first-line {
+  font-weight: 700;
+}
+:root[data-design-v3] .v8s-p a,
+:root[data-design-v3] .v8s-quote a {
+  color: var(--v8-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:root[data-design-v3] .v8s-h {
+  margin: 1.6em 0 0.5em;
+  font: 800 23px/1.2 var(--v8-font-display);
+  font-stretch: var(--v8-title-stretch);
+  letter-spacing: -0.01em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-quote {
+  margin: 1.5em 0;
+  padding: 4px 0 4px 18px;
+  border-left: 5px solid var(--v8-f);
+}
+:root[data-design-v3] .v8s-quote p {
+  margin: 0;
+  font: 900 24px/1.12 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  white-space: pre-line;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-break {
+  height: 8px;
+  margin: 2em auto;
+  border: 0;
+  background: radial-gradient(circle, var(--v8-ink3) 3px, transparent 3.5px) center / 24px 8px repeat-x;
+  width: 72px;
+}
+:root[data-design-v3] [data-ad-slot] {
+  display: none !important;
 }

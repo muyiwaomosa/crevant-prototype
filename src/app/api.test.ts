@@ -1093,6 +1093,35 @@ describe('functions ahead of member Production degrade when missing', () => {
     expect(await api.postsTakes!(['p1'])).toBeNull()
   })
 
+  it('v8.1 post extras (20270131600000): skins and stories by post, in chunks of 100; null when missing; the author saves', async () => {
+    const p1 = '11111111-1111-4111-8111-111111111111'
+    const p2 = '22222222-2222-4222-8222-222222222222'
+    const many = Array.from({ length: 101 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    const { api, calls } = fakeClient([
+      { data: {} },
+      { data: { [p1]: { skin: 'coral', story: 'A long story' }, [p2]: { skin: 'Not A Skin!', story: '   ' }, 'not-a-uuid': { skin: 'coral', story: 'x' } } },
+      { data: {} },
+      { data: { [many[100]]: { skin: null, story: 'Last' } } },
+      { error: missing('app_post_extras', 'p_posts') },
+      { error: { code: 'P0001', message: 'no_pilot_access' } },
+      { data: null },
+    ])
+    // The probe: one call with no post.
+    expect(await api.postExtras!([])).toEqual({})
+    expect(calls[0]).toEqual({ fn: 'app_post_extras', args: { p_posts: [] } })
+    // Unknown skins read as Auto, blank stories as none, entries with neither and bad ids are left out.
+    expect(await api.postExtras!([p1, p2, p1, 'nope'])).toEqual({ [p1]: { skin: 'coral', story: 'A long story' } })
+    expect(calls[1].args).toEqual({ p_posts: [p1, p2] })
+    expect(await api.postExtras!(many)).toEqual({ [many[100]]: { skin: null, story: 'Last' } })
+    expect((calls[2].args as { p_posts: string[] }).p_posts).toHaveLength(100)
+    expect(calls[3].args).toEqual({ p_posts: [many[100]] })
+    // Before the migration: null (every post is Auto, nothing offered).
+    expect(await api.postExtras!([p1])).toBeNull()
+    await expect(api.postExtras!([p1])).rejects.toBeInstanceOf(AppApiError)
+    await api.setPostExtras!(p1, 'seafoam', 'Story')
+    expect(calls[6]).toEqual({ fn: 'app_set_post_extras', args: { p_post: p1, p_skin: 'seafoam', p_story: 'Story' } })
+  })
+
   it('referral visibility (20270123000000): reads names and places, and is null when the function is missing', async () => {
     const { api, calls } = fakeClient([
       { data: { has_link: true, state: 'open', places_left_today: 3, per_link_daily: 25, shared_limit: true, joined: ['Ada', 'Ben', ''], joined_count: 2 } },

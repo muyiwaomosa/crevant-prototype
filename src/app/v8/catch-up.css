@@ -1,0 +1,317 @@
+/*
+ * A Clique member's new posts as a story (design_v3; catchUpV8.tsx), then their card and earlier posts. The posts are
+ * Home's own (feed.css), laid out here for one at a time. A person's colour: --pc ring, --pt tint, --pi ink (person.ts).
+ * On phones the shell's header and tab bar step aside (discover.css, [data-v8-push]).
+ */
+:root[data-design-v3] .v8s {
+  display: flex;
+  flex-direction: column;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  margin: 0 -6px;
+  font: 700 16px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8s-lines {
+  display: flex;
+  gap: 5px;
+}
+/* A 4px line in a 28px tall target. */
+:root[data-design-v3] .v8s-lines > button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: -12px 0 -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8s-lines > button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--v8-line);
+}
+:root[data-design-v3] .v8s-lines > button[data-on]::after {
+  background: var(--v8-link);
+}
+:root[data-design-v3] .v8s-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+}
+:root[data-design-v3] .v8s-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+:root[data-design-v3] .v8s-ring {
+  display: block;
+  flex: none;
+  margin-left: 4px;
+  padding: 2px;
+  border: 3px solid var(--pc);
+  border-radius: 50%;
+}
+:root[data-design-v3] .v8s-ring > * {
+  border-radius: 50%;
+}
+:root[data-design-v3] .v8s-names {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+:root[data-design-v3] main .v8s-names h1 {
+  margin: 0;
+  overflow: hidden;
+  font: 700 16px/21px var(--v8-font-body);
+  letter-spacing: 0;
+  color: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8s-names small {
+  font: 400 13.5px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8s-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--v8-ink);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8s-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--v8-link);
+  font: 700 15px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8s :is(.v8s-link, .v8s-x, .v8s-who, .v8s-lines > button):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 1px;
+}
+
+/*
+ * The post, on its own: no name row (it is at the top already; its menu sits beside Close), rounded picture, and the
+ * actions along the bottom, Reply first.
+ */
+:root[data-design-v3] .v8s-post {
+  position: relative;
+}
+:root[data-design-v3] .v8s-post .v8f-post {
+  margin-top: 0;
+}
+:root[data-design-v3] .v8s-post .v8f-card {
+  padding: 0;
+}
+:root[data-design-v3] .v8s-post [data-testid='post'] {
+  display: flex;
+  flex-direction: column;
+}
+:root[data-design-v3] .v8s-post .v8f-head {
+  position: absolute;
+  left: auto;
+  right: 38px;
+  top: -52px;
+  padding: 0;
+  background: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-post .v8f-chip {
+  display: none;
+}
+:root[data-design-v3] .v8s-head .v8s-who {
+  margin-right: 44px;
+}
+:root[data-design-v3] .v8s-post .v8f-cover {
+  margin: 0 12px;
+}
+:root[data-design-v3] .v8s-post .v8f-acts {
+  order: 5;
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  gap: 6px;
+  padding: 12px 12px max(10px, env(safe-area-inset-bottom));
+  background: var(--v8-bg);
+}
+:root[data-design-v3] .v8s-post .v8f-acts [data-testid='comment-toggle'] {
+  flex: 1;
+  order: -1;
+  justify-content: flex-start;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 0;
+  background: var(--v8-surf);
+  color: var(--v8-ink2);
+  font-size: 0;
+}
+:root[data-design-v3] .v8s-post .v8f-acts [data-testid='comment-toggle'] > * {
+  display: none;
+}
+:root[data-design-v3] .v8s-post .v8f-acts [data-testid='comment-toggle']::before {
+  content: var(--v8s-reply);
+  font: 500 15.5px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8s-next {
+  align-self: flex-end;
+}
+
+/* After the last: their card, on their own colour, then the earlier posts. */
+:root[data-design-v3] .v8s-card {
+  padding: 16px;
+  border-radius: 0;
+  background: var(--pt);
+  color: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .v8s-card {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3] main .v8s-card h1 {
+  font: 800 21px/1.2 var(--v8-font-display);
+  font-stretch: 112%;
+  white-space: normal;
+}
+:root[data-design-v3] .v8s-card small {
+  color: inherit;
+}
+:root[data-design-v3] .v8s-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font: 650 14.5px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8s-acts {
+  margin-top: 12px;
+}
+:root[data-design-v3] .v8s-acts [data-testid='signature-relationship-row'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .v8s-acts .sig-btn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  font: 700 15px/1 var(--v8-font-body);
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8s-acts .sig-btn-primary {
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3] .v8s-acts .sig-btn-outline {
+  background: #ffffff;
+  color: #101a36;
+}
+:root[data-design-v3] .v8s-acts .sig-btn:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8s-sec {
+  margin-top: 22px;
+}
+:root[data-design-v3] .v8s-sec > h2 {
+  margin: 0 4px 12px;
+  font: 750 19px/26px var(--v8-font-body);
+  letter-spacing: -0.015em;
+}
+:root[data-design-v3] .v8s-sec > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8s-none,
+:root[data-design-v3] .v8s-caught {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 4px 0;
+  font: 500 14.5px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8s-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 32px 22px 12px;
+  text-align: center;
+  font: 500 14.5px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8s-empty > b {
+  font: 700 18px/24px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-foot {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 24px 0 12px;
+}
+:root[data-design-v3] .v8s-skel {
+  display: block;
+  height: 320px;
+  margin-top: 16px;
+  border-radius: 0;
+  background: var(--v8-surf);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design-v3] .v8s .v8-skel {
+    animation: none;
+  }
+}
+
+/* On a phone the actions stay at the bottom of the screen, under the thumb. */
+@media (max-width: 699.98px) {
+  :root[data-design-v3] .v8s[data-story] {
+    padding-bottom: 84px;
+  }
+  :root[data-design-v3] .v8s-post .v8f-acts {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  }
+}

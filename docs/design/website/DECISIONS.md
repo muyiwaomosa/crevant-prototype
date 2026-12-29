@@ -232,3 +232,47 @@ Nothing was added.
   "Simulated" in the app, and each screen is captioned "illustrative sample
   people and data. Amounts are simulated." No member, pilot, staging or
   Production data, email address or account identifier appears.
+
+## 10. Homepage rebuild (founder decisions of Dec 29)
+
+This section supersedes sections 1 to 9 wherever they describe the homepage's
+sections, copy or pictures. `/join`, the confirmation pages, the pilot
+disclosures and the claims checker are unchanged. Draft reviewed by the
+founder as a private artifact (not in this repository) and approved with
+"Ready to build".
+
+| # | Decision (founder, Dec 29) | How it is implemented |
+|---|---|---|
+| H1 | Framework Hook, Why, Who, Where, How | Sections `hero`, `why`, `who`, `where`, `how`, then `invitation`; each ends with a bridge line, and soft waves join them (`ui/Story.tsx`) |
+| H2 | Hook: "Content creation feels like a job. It's time it paid like one." | `HOMEPAGE_COPY.hero`, repeated as the invitation headline |
+| H3 | Problem: "You work like a professional. You're paid like it's a hobby." | `HOMEPAGE_COPY.why`, three beats: the algorithm (starting "You earned your followers. An algorithm decides if they see you."), the pyramid, reactions |
+| H4 | Creators only: supporters and fans sharing in revenue left out | Not on the page; a test checks there is no fan or supporter revenue wording |
+| H5 | Pyramid wording: "It works like a pyramid scheme" (the founder's choice, not "It's a pyramid scheme") | The pyramid beat's punch line; a test checks the stronger form never appears. Counsel review item (section 5) |
+| H6 | Reactions: views plus coin pictures, no amounts | Illustrative 2.1K views versus 1.4M views, coins drawn, words "Earns nothing" and "Takes the earnings", labelled as illustrative |
+| H7 | 50:50 replaces the provisional allocation as the public long-term vision | WHERE shows "50:50" and "Our long-term plan: when Splitpost earns from your content, we'll split it 50:50 with you." with the pilot disclosure under it. Public copy only: the points engine, reward economics and every switch are unchanged, and the engine still models the earlier allocation. Reconciling them is a separate founder decision |
+| H8 | AI-generated photos of fictional, diverse people | Five photos (Who and the reaction comparison), balanced by gender, age and background; labelled on the page and in the footer; never presented as members |
+| H9 | Pictures hosted in a public Supabase Storage bucket, not the repository | `landing/media.ts` (register with SHA-256), bucket `site-media/v1` in the Production and Staging projects, forwarded by `vercel.json`; see `SITE-MEDIA.md` |
+
+Founder-locked exceptions to the claims checker (counsel review pending):
+"A few creators get paid." (describes other platforms) and "Millions more
+give their work away, told that if they just keep posting, they could be
+next." (no statistic intended). Both are listed in `FOUNDER_LOCKED_EXCEPTIONS`
+and the checker still flags them.
+
+Hosting (H9) without loosening any safeguard: the site requests its pictures
+from itself (`/media/site/v1/<file>.webp`), and `vercel.json` forwards exactly
+that path to the public `site-media` bucket of one project per host:
+`www.splitpost.ca` to the Production (waitlist) project, Previews to Staging,
+`app.splitpost.ca` to neither. The security headers are unchanged
+(`img-src 'self'`), and the public bundle still names no Supabase address
+except the waitlist function (`scripts/check-site-bundle.mjs` unchanged).
+
+## 11. Pictures for both sides of the brain (founder request and approval, Dec 29)
+
+- **The frustration** under "You already do the work.": a creator at her desk late at night, camera and ring light off, tired and deflated (`frustrated`).
+- **WHY is "Why Splitpost"**, no longer "The problem". Under its headline, a creator carefully setting up his studio, working like a professional (`hustle`).
+- **WHO's first card is "Community builders"** (was "Teachers and leaders", which narrowed the audience).
+- **WHERE**: two creators of different generations celebrating together (`together`), for credit and sharing the success.
+- **Footer**: the logo's turquoise (`sp-secondary`, #a8d9cf) with dark text, replacing the royal blue. It appears on every public page.
+
+All three are AI-generated photographs of fictional people under the same rules as section 10 (no text, logos or real people; the page notice says so). They are added to `site-media/v1` (6 new files, 20 in all); the 14 existing files are unchanged.

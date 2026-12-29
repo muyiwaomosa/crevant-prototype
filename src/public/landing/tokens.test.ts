@@ -112,6 +112,35 @@ describe('Splitpost design tokens (Modern Disruptor)', () => {
     expect(contrast(token('sp-accent'), token('sp-bg'))).toBeLessThan(3)
   })
 
+  it('meets WCAG 2.2 AA for every text pair on the homepage (Dec 29 rebuild)', () => {
+    const W = '#ffffff'
+    const t = (n: string) => (n.startsWith('#') ? n : token(n))
+    const pairs: Array<[string, string, string]> = [
+      ['headings and body: ink on white', 'lp-ink', W],
+      ['secondary text on white', 'lp-ink-2', W],
+      ['secondary text on the cobalt tint (hero)', 'lp-ink-2', 'lp-tint-cobalt'],
+      ['secondary text on the saffron tint (Who)', 'lp-ink-2', 'lp-tint-saffron'],
+      ['secondary text on the sea tint (invitation)', 'lp-ink-2', 'lp-tint-sea'],
+      ['ink on the saffron tint', 'lp-ink', 'lp-tint-saffron'],
+      ['cobalt emphasis and links on white', 'sp-primary', W],
+      ['cobalt emphasis on the cobalt tint', 'sp-primary', 'lp-tint-cobalt'],
+      ['the light eyebrow: cobalt on the cobalt tint', 'sp-primary', 'lp-tint-cobalt'],
+      ['white on cobalt buttons', W, 'sp-primary'],
+      ['beat numbers: coral text on white', 'lp-coral-text', W],
+      ['coral text on the coral tint', 'lp-coral-text', 'lp-tint-coral'],
+      ['violet tag', 'lp-violet-text', 'lp-tint-violet'],
+      ['sea tag', 'lp-sea-text', 'lp-tint-sea'],
+      ['Where: white on ink', W, 'lp-ink'],
+      ['Where: soft text on ink', 'lp-on-navy', 'lp-ink'],
+      ['Where: soft text on the navy cards', 'lp-on-navy', 'lp-navy'],
+      ['Where: saffron 50:50 on ink', 'lp-saffron', 'lp-ink'],
+      ['the dark eyebrow: saffron on deep navy', 'lp-saffron', '#24305a'],
+    ]
+    for (const [what, fg, bg] of pairs) expect(contrast(t(fg), t(bg)), `${what}: ${contrast(t(fg), t(bg)).toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
+    // Plain coral is decorative only (arrows, bars): it cannot carry text on white, which is why coral text exists.
+    expect(contrast(token('lp-coral'), W)).toBeLessThan(4.5)
+  })
+
   it('serves its typefaces itself: no Google Fonts link, and the font tokens name the self-hosted families', () => {
     expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
     for (const t of ['font-sans', 'font-sp-body']) expect(css).toMatch(new RegExp(`--${t}: 'Inter Variable'`))

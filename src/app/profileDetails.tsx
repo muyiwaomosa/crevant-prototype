@@ -17,7 +17,8 @@ import {
   type Topic,
   type FollowSource,
 } from './api'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { interestPhoto, withPhotosFirst } from './interestPhotos'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { OfficialFollowNotice } from './official'
@@ -85,6 +86,7 @@ export function TopicPicker({
   legend = 'Your interests',
   hint,
   lifted,
+  tiles = false,
 }: {
   topics: Topic[]
   value: string[]
@@ -99,6 +101,8 @@ export function TopicPicker({
    * limit, and the "suggest 3, up to 5" wording is not shown.
    */
   lifted?: { max: number }
+  /** v8.3 first run (design_v3): photo tiles in colour frames (interestPhotos.ts) instead of pills. Same buttons, same rules. */
+  tiles?: boolean
 }) {
   const id = useId()
   const limit = lifted ? lifted.max : max
@@ -127,8 +131,8 @@ export function TopicPicker({
               ? topicProgress(value.length)
               : `${value.length} of ${max} chosen`}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-describedby={`${id}-hint ${id}-count`}>
-        {topics.map((t) => {
+      <div className={clsx('mt-3 flex flex-wrap gap-2', tiles && 'topic-tiles')} role="group" aria-describedby={`${id}-hint ${id}-count`}>
+        {(tiles ? withPhotosFirst(topics) : topics).map((t) => {
           const on = value.includes(t.slug)
           const disabled = !on && full
           return (
@@ -143,9 +147,24 @@ export function TopicPicker({
                 on ? 'border-brand-700 bg-brand-700 text-white' : 'border-ink-200 bg-white text-ink-800 hover:border-ink-300',
                 disabled && 'cursor-not-allowed opacity-50',
               )}
+              data-tile={tiles || undefined}
             >
-              {on && <Check className="h-4 w-4" aria-hidden="true" />}
-              {t.label}
+              {tiles ? (
+                <>
+                  {interestPhoto(t.slug) ? <img src={interestPhoto(t.slug)} alt="" className="topic-tile-photo" loading="lazy" decoding="async" draggable={false} /> : null}
+                  <span className="topic-tile-bar">
+                    <span className="topic-tile-label">{t.label}</span>
+                    <span className="topic-tile-check" aria-hidden="true">
+                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  {on && <Check className="h-4 w-4" aria-hidden="true" />}
+                  {t.label}
+                </>
+              )}
             </button>
           )
         })}
@@ -240,6 +259,10 @@ export function useTopics() {
 /** The interests step's supporting text (onboarding correction). */
 export const INTERESTS_LATER = 'You can always change these later.'
 
+/** v8.3 (design_v3): the founder's line for Choose interests (concept board, chosen Dec 26) and its rule. */
+export const INTERESTS_V8_INTRO = 'Pick at least three. We use them for Discover and your first Clique ideas.'
+export const INTERESTS_V8_MIN = 3
+
 /** The steps first run always shows a progress bar for; firstRun.tsx adds the optional ones while the switches are on. */
 export const SETUP_STEPS = ['Your name', 'Your interests'] as const
 
@@ -263,6 +286,8 @@ export function InterestsSetup({
   const headingId = useId()
   // SP-PRODUCT-004 (onboarding concept): the new heading and a full-width Continue under design_v2.
   const v2 = useDesignV2On()
+  // v8.3 (design_v3): the concept board's Choose interests (below).
+  const v8 = useDesignV3On()
   // Focus the heading, for keyboards and screen readers.
   useEffect(() => {
     document.getElementById(headingId)?.focus()
@@ -294,6 +319,55 @@ export function InterestsSetup({
       Skip for now
     </button>
   )
+
+  // v8.3 (design_v3): the concept board's Choose interests, exactly: the step, the heading and the founder's line on
+  // the ground, photo tiles, and a sticky "Continue · N picked". The founder's rule (Dec 26): pick at least three
+  // (fewer only when fewer exist), up to the usual limit. "Skip for now" stays, small, at the top right: setup can
+  // always be left, and skipping saves what was picked.
+  if (v8) {
+    const need = topics ? Math.min(INTERESTS_V8_MIN, topics.length) : 0
+    const short = chosen.length < need
+    return (
+      <main id="main" className="interests-v8" data-testid="first-run-interests" data-look="v8">
+        <div className="interests-v8-top">
+          <p className="interests-v8-step">
+            Step {progress.step} of {progress.total}
+            <span className="sr-only">: {SETUP_STEPS[1]}</span>
+          </p>
+          <button type="button" onClick={() => void save(chosen)} disabled={busy} className="interests-v8-skip" data-testid="interests-skip-top">
+            Skip for now
+          </button>
+        </div>
+        <h1 id={headingId} tabIndex={-1} className="interests-v8-title">
+          What are you into?
+        </h1>
+        <p className="interests-v8-intro" data-testid="interests-intro">
+          {INTERESTS_V8_INTRO}
+        </p>
+        {topics === undefined && <Spinner label="Loading interests…" />}
+        {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
+        {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} hint={INTERESTS_LATER} tiles />}
+        {problem && <Message tone="error">{problem}</Message>}
+        <div className="interests-v8-bar">
+          <button
+            type="button"
+            disabled={busy || short}
+            aria-describedby={short ? `${headingId}-need` : undefined}
+            onClick={() => void save(chosen)}
+            className="interests-v8-continue"
+            data-testid="interests-continue"
+          >
+            {busy ? 'Saving…' : `Continue · ${chosen.length} picked`}
+          </button>
+          {short && (
+            <p id={`${headingId}-need`} className="sr-only">
+              Pick {need - chosen.length} more to continue.
+            </p>
+          )}
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main id="main" className="px-4 py-8 sm:py-14" data-testid="first-run-interests">
