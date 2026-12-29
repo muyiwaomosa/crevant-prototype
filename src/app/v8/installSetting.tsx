@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { askToInstall, countInstallVisit, deviceWord, installDone, installOffer, installPlace, justInstalled, onComputer, onInstallChange, openedAsApp, putOffInstall } from '../../install'
+import { askToInstall, deviceWord, installDone, installOffer, installPlace, justInstalled, onComputer, onInstallChange, openedAsApp, putOffInstall, shouldOfferInstall } from '../../install'
 import { useDesignV3On } from '../designV2'
 import { InstallGuide } from './installGuide'
 import './install.css'
@@ -65,7 +65,7 @@ export function InstallSetting() {
   )
 }
 
-/** Home, design_v3, phones and tablets: the offer between Your Clique and the first post, from the third visit. */
+/** Home, design_v3, phones and tablets: the offer between Your Clique and the first post, from the first visit. */
 export function InstallCard() {
   const v3 = useDesignV3On()
   const [show, setShow] = useState(false)
@@ -78,7 +78,7 @@ export function InstallCard() {
   useEffect(() => {
     if (!v3 || onComputer(place)) return
     if (openedAsApp()) return
-    setShow(countInstallVisit())
+    setShow(shouldOfferInstall())
   }, [v3, place])
   if (!show || added) return null
   return (
@@ -86,7 +86,7 @@ export function InstallCard() {
       <img src="/media/brand/app-icon-192.png" alt="" />
       <div>
         <h2 id="install-card-title">Put Splitpost on your {deviceWord(place)}</h2>
-        <p>Open it full screen from your home screen, like any other app.</p>
+        <p>No app store needed. It opens full screen, like any other app.</p>
         <button type="button" className="v8i-yes" onClick={start} data-testid="install-card-add">
           Add it
         </button>
