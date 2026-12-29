@@ -24,6 +24,30 @@ const SECURITY_HEADERS = Object.fromEntries(vercel.headers.find((h) => h.source 
 const MEMBER_SIGN_IN = 'https://app.splitpost.ca/sign-in'
 const MEMBER_PATHS = ['/sign-in', '/sign-in?next=%2Fapp', '/forgot-password', '/auth/confirm', '/auth/confirm#token_hash=abc&type=invite', '/auth/set-password', '/app', '/app/account', '/app/anything']
 
+// The homepage pictures live in the public site-media bucket, never in this
+// repository; on Vercel, vercel.json forwards /media/site/<version>/<file> to it
+// (pinned by scripts/vercel-headers.test.mjs). Here the bucket is stood in for:
+// each registered file name (src/public/landing/media.ts) is answered with a
+// plain picture of exactly its registered size, so layout, loading and
+// sharpness are checked for real. Any other name under /media/site is a 404.
+// The real files are checked against their SHA-256 by scripts/check-site-media.mjs.
+const SITE_MEDIA = (() => {
+  const src = readFileSync(path.join(__dirname, '..', 'src', 'public', 'landing', 'media.ts'), 'utf8')
+  const version = /SITE_MEDIA_VERSION = '([a-z0-9]+)'/.exec(src)[1]
+  const files = new Map([...src.matchAll(/'([a-z0-9-]+\.webp)': \{ width: (\d+), height: (\d+),/g)].map((m) => [m[1], [Number(m[2]), Number(m[3])]]))
+  return { version, files }
+})()
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
+function plainPng(width, height) {
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]) }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2
+  const row = Buffer.alloc(1 + width * 3, 0xb4); row[0] = 0
+  const raw = Buffer.concat(Array.from({ length: height }, () => row))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', require('node:zlib').deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
+const PNG_CACHE = new Map()
+
 let failures = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failures++
@@ -38,13 +62,20 @@ async function newContext(browser, options = {}) {
   const ctx = await browser.newContext(options)
   // Apply the production security headers to every page, so a CSP problem
   // shows up here exactly as it would on Vercel.
+  await ctx.route(`${BASE}/media/site/**`, async (route) => {
+    const m = new URL(route.request().url()).pathname.match(/^\/media\/site\/([a-z0-9]+)\/([a-z0-9-]+\.webp)$/)
+    const size = m && m[1] === SITE_MEDIA.version && SITE_MEDIA.files.get(m[2])
+    if (!size) return route.fulfill({ status: 404, body: 'not found' }).catch(() => {})
+    if (!PNG_CACHE.has(m[2])) PNG_CACHE.set(m[2], plainPng(size[0], size[1]))
+    await route.fulfill({ status: 200, contentType: 'image/png', body: PNG_CACHE.get(m[2]) }).catch(() => {})
+  })
   await ctx.route(`${BASE}/**`, async (route) => {
     // A request can outlive its page (the test moves on while a font is still
     // downloading). Then there's nothing left to answer, so it's ignored
     // rather than crashing the run.
     // Only pages need the headers; scripts, styles, images and fonts pass
     // straight through, so they're never fetched twice.
-    if (route.request().resourceType() !== 'document') return route.continue()
+    if (route.request().resourceType() !== 'document') return route.fallback()
     try {
       const res = await route.fetch()
       const headers = { ...res.headers() }
@@ -203,11 +234,10 @@ async function newContext(browser, options = {}) {
       await ctx.close()
     }
 
-    // 5b. The Splitpost homepage, from the smallest phone to a wide desktop:
-    //     every section in order, no sideways scrolling, the problem points
-    //     reflow (one per row, then two, then one beside the text), the limits
-    //     sit beside the claims they qualify, the founder photo loads, and the
-    //     concept screens can be scrolled on phones.
+    // 5b. The Splitpost homepage (rebuild of Dec 29), from the smallest phone
+    //     to a wide desktop: every section in order, no sideways scrolling, the
+    //     three creator cards reflow, the limits sit beside the claims they
+    //     qualify, every picture loads, and the app screens fit and are labelled.
     for (const width of [320, 390, 768, 1024, 1440]) {
       const label = `${width}px`
       const ctx = await newContext(browser, { viewport: { width, height: 900 } })
@@ -218,7 +248,7 @@ async function newContext(browser, options = {}) {
       await page.goto(`${BASE}/`)
 
       const ids = await page.locator('main section[id]').evaluateAll((els) => els.map((e) => e.id).join(','))
-      check(`${label}: the eight sections in order (final website brief)`, ids === 'hero,why,who,where,use-cases,how,account,invitation', ids)
+      check(`${label}: the six sections in order (Hook, Why, Who, Where, How, the invitation)`, ids === 'hero,why,who,where,how,invitation', ids)
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       check(`${label}: no sideways scrolling on the landing page`, extra <= 0, `${extra}px`)
       {
@@ -228,22 +258,20 @@ async function newContext(browser, options = {}) {
       }
       check(`${label}: no Crevant left on the landing page`, !/Crevant/i.test(await page.locator('body').innerText()))
 
-      // WHO is one unified audience: six pain points, no separate creator and supporter cards.
-      const who = await page.evaluate(() => ({ items: document.querySelectorAll('#who [data-testid="who-pain-points"] > li').length, cards: document.querySelectorAll('#who article').length }))
-      check(`${label}: WHO shows the six pain points as one audience`, who.items === 6 && who.cards === 0, JSON.stringify(who))
-      // The use cases: one row of three from 768px, stacked below.
-      const ucRows = await page.$$eval('#use-cases [data-testid="use-cases"] > li', (els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size)
-      check(`${label}: the three use cases show ${width < 768 ? 'stacked' : 'side by side'}`, width < 768 ? ucRows === 1 : ucRows === 3, `columns=${ucRows}`)
+      // WHO: three kinds of creator, one card each with a photo; one column on phones, three side by side from 768px.
+      const who = await page.$$eval('#who li[data-testid^="who-"]', (els) => ({ cards: els.length, photos: els.filter((e) => e.querySelector('img[data-kind="ai-generated"]')).length, columns: new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size }))
+      check(`${label}: WHO shows three creator cards, each with a photo, ${width < 768 ? 'stacked' : 'side by side'}`, who.cards === 3 && who.photos === 3 && who.columns === (width < 768 ? 1 : 3), JSON.stringify(who))
 
-      // The hero headline is exactly two lines, one sentence each, below 1024px.
-      if (width < 1024) {
-        const lines = await page.evaluate(() => {
-          const h1 = document.querySelector('h1')
-          const lh = parseFloat(getComputedStyle(h1).lineHeight)
-          return [...h1.querySelectorAll('span.block')].map((s) => Math.round(s.getBoundingClientRect().height / lh))
-        })
-        check(`${label}: the hero headline is exactly two lines`, lines.join() === '1,1', lines.join())
-      }
+      // The hero headline: each sentence starts on its own line, and no word is wider than the screen.
+      const headline = await page.evaluate(() => {
+        const h1 = document.querySelector('h1')
+        const [a, b] = ['headline-line', 'headline-emphasis'].map((t) => h1.querySelector(`[data-testid="${t}"]`).getBoundingClientRect())
+        return { ownLines: b.top >= a.bottom - 1, fits: h1.scrollWidth <= h1.clientWidth + 1 }
+      })
+      check(`${label}: the hero headline's two sentences each start a line, and nothing in it is cut off`, headline.ownLines && headline.fits, JSON.stringify(headline))
+      // Every section heading fits the screen (long uppercase words once ran past the edge at 320px).
+      const tooWide = await page.$$eval('main h1, main h2', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 30)))
+      check(`${label}: every heading fits the screen`, tooWide.length === 0, tooWide.join(' | '))
 
       // Load every lazy image, then check each one decoded.
       await page.evaluate(async () => {
@@ -255,64 +283,63 @@ async function newContext(browser, options = {}) {
       const imgs = await page.$$eval('main img', (els) =>
         Promise.all(els.map((img) => (img.complete ? img.naturalWidth : new Promise((ok) => img.addEventListener('load', () => ok(img.naturalWidth), { once: true }))))),
       )
-      check(`${label}: every image loads (the founder photo; no stock photos until approved)`, imgs.length >= 1 && imgs.every((w) => w > 0), imgs.join(','))
+      // Ten pictures from the site-media bucket (the hook's screen, two comparison photos, three creator photos, four app screens) and the founder photo.
+      check(`${label}: every image loads (eleven: ten homepage pictures and the founder photo)`, imgs.length === 11 && imgs.every((w) => w > 0), imgs.join(','))
 
       const disclosures = await Promise.all(
-        ['hero-small-print', 'where-disclosure', 'how-earn-note', 'pilot-details', 'invitation-disclosure'].map((t) => page.getByTestId(t).isVisible()),
+        ['hero-small-print', 'where-disclosure', 'how-screen-label', 'how-reach', 'pilot-details', 'invitation-disclosure', 'people-note'].map((t) => page.getByTestId(t).isVisible()),
       )
       check(`${label}: each limitation is visible beside its claim, and the full pilot details near signup`, disclosures.every(Boolean))
 
-      // HOW: five different screens from the app, each fully on screen, and labelled as sample data.
-      const screens = await page.$$eval('#how li[data-testid^="how-"]', (lis) =>
+      // HOW: four different screens from the app, each fully on screen; the sample data label sits under them.
+      const screens = await page.$$eval('#how ol > li[data-testid^="how-step-"]', (lis) =>
         lis.map((li) => {
           const vw = document.documentElement.clientWidth
-          const fig = li.querySelector('figure')
-          const parts = [fig.querySelector('img')].map((e) => e.getBoundingClientRect())
-          return {
-            id: li.getAttribute('data-testid'),
-            src: fig.querySelector('img').getAttribute('src'),
-            fits: parts.every((r) => r.left >= -0.5 && r.right <= vw + 0.5),
-            labelled: !!fig.querySelector('[data-testid="screen-label"]'),
-          }
+          const img = li.querySelector('img')
+          const r = img.getBoundingClientRect()
+          return { id: li.getAttribute('data-testid'), src: img.getAttribute('src'), kind: img.getAttribute('data-kind'), fits: r.left >= -0.5 && r.right <= vw + 0.5 }
         }),
       )
-      check(`${label}: the five app screens are on the page, all different`, screens.map((x) => x.id).join() === 'how-discover,how-connect,how-create,how-contribute,how-earn' && new Set(screens.map((x) => x.src)).size === 5, screens.map((x) => x.id).join())
-      check(`${label}: each screen fits the screen, and each is labelled as sample data`, screens.every((x) => x.fits && x.labelled), JSON.stringify(screens))
+      check(`${label}: the four app screens are on the page, all different`, screens.map((x) => x.id).join() === 'how-step-seen,how-step-credit,how-step-insights,how-step-split' && new Set(screens.map((x) => x.src)).size === 4, screens.map((x) => x.id).join())
+      check(`${label}: each screen fits the screen and is an app screen with sample data`, screens.every((x) => x.fits && x.kind === 'app-screen'), JSON.stringify(screens))
 
-      // The official logo, the same file everywhere: header, footer, the seven seams and the vision line.
+      // The official logo, the same file everywhere: header and footer (the sections are joined by waves, not logo seams).
       const logos = await page.$$eval('img[data-testid="splitpost-logo"]', (els) => els.map((e) => ({ src: e.getAttribute('src'), w: e.naturalWidth, box: Math.round(e.getBoundingClientRect().width), ratio: e.getBoundingClientRect().width / e.getBoundingClientRect().height })))
-      check(`${label}: one logo file, used in the header, footer and every seam`, logos.length >= 8 && new Set(logos.map((l) => l.src)).size === 1 && logos.every((l) => l.w > 0), `${logos.length} logos, ${new Set(logos.map((l) => l.src)).size} sources`)
+      check(`${label}: one logo file, used in the header and footer`, logos.length >= 2 && new Set(logos.map((l) => l.src)).size === 1 && logos.every((l) => l.w > 0), `${logos.length} logos, ${new Set(logos.map((l) => l.src)).size} sources`)
       check(`${label}: the logo keeps its proportions everywhere`, logos.every((l) => Math.abs(l.ratio - 1) < 0.02), logos.map((l) => l.ratio.toFixed(2)).join())
       await ctx.close()
     }
 
-    // 5b1. The hero's split post on phones: both pieces upright, fully on screen with a margin on each
-    //      side, a clear gap between them, and the apricot line kept within the pieces.
+    // 5b1. The hero on phones (founder decision, Dec 29): the headline, then the app's reaction screen with its two
+    //      labels, then the words, the buttons and the disclosure. The screen and labels stay upright and fully on
+    //      screen with a margin on both sides, and the screen begins within the first screen of a standard phone.
     for (const width of [320, 360, 390, 430]) {
-      const ctx = await newContext(browser, { viewport: { width, height: 900 } })
+      const ctx = await newContext(browser, { viewport: { width, height: 844 } })
       const page = await ctx.newPage()
       await page.goto(`${BASE}/`)
+      await page.evaluate(() => document.fonts.ready)
       const r = await page.evaluate(() => {
         const vw = document.documentElement.clientWidth
         const scene = document.querySelector('[data-testid="hero-scene"]')
         const box = (el) => el.getBoundingClientRect()
-        const creator = box(scene.querySelector('[data-testid="split-creator-piece"]'))
-        const community = box(scene.querySelector('[data-testid="split-community-piece"]'))
-        const line = [...scene.querySelectorAll('[data-testid="gold-seam"] line')].find((l) => getComputedStyle(l).display !== 'none')
-        const lb = box(line)
-        const tilted = [...scene.querySelectorAll('*')].some((el) => { const t = getComputedStyle(el).transform; return t !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(t) })
-        const outside = [...scene.querySelectorAll('*')].filter((el) => { const b = box(el); return b.width > 0 && (b.left < 0 || b.right > vw) }).length
-        const top = (id) => box(document.querySelector(`[data-testid="${id}"]`)).top
-        const order = ['hero-value', 'hero-scene', 'hero-support', 'hero-actions', 'hero-small-print'].map(top)
-        const clips = [...scene.querySelectorAll('[style*="clip-path"]')].map((el) => getComputedStyle(el).clipPath)
-        const diagonal = clips.length === 2 && clips.every((c) => c.startsWith('polygon(')) && lb.height > 8
-        return { vw, tilted, outside, stacked: order.every((y, i) => i === 0 || y > order[i - 1]), diagonal, left: Math.round(Math.min(creator.left, community.left)), right: Math.round(vw - Math.max(creator.right, community.right)), line: [Math.round(lb.left), Math.round(lb.right)], pieces: [Math.round(Math.min(creator.left, community.left)), Math.round(Math.max(creator.right, community.right))] }
+        const parts = [scene.querySelector('img'), ...scene.querySelectorAll('[data-testid^="hero-badge-"]')].map(box)
+        const tilted = [scene, ...scene.querySelectorAll('*')].some((el) => { const t = getComputedStyle(el).transform; return t !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(t) })
+        const top = (sel) => box(document.querySelector(sel)).top
+        const order = ['#hero h1', '[data-testid="hero-scene"]', '[data-testid="hero-value"]', '[data-testid="hero-actions"]', '[data-testid="hero-small-print"]'].map(top)
+        return {
+          vw,
+          tilted,
+          badges: parts.length - 1,
+          left: Math.round(Math.min(...parts.map((p) => p.left))),
+          right: Math.round(vw - Math.max(...parts.map((p) => p.right))),
+          stacked: order.every((y, i) => i === 0 || y > order[i - 1]),
+          sceneTop: Math.round(box(scene).top),
+        }
       })
-      check(`${width}px: the hero's two post pieces stay upright`, !r.tilted, JSON.stringify(r))
-      check(`${width}px: the hero's pieces fit on screen with a margin on both sides`, r.outside === 0 && r.left >= 16 && r.right >= 16, JSON.stringify(r))
-      check(`${width}px: value proposition, picture, supporting message, actions, then the disclosure, top to bottom (SP-BRAND-003)`, r.stacked, JSON.stringify(r))
-      check(`${width}px: the two pieces are cut on the logo's diagonal, not a horizontal divider`, r.diagonal, JSON.stringify(r))
-      check(`${width}px: the apricot line stays within the pieces`, r.line[0] >= r.pieces[0] && r.line[1] <= r.pieces[1], JSON.stringify(r))
+      check(`${width}px: the hero's screen and its two labels stay upright`, !r.tilted && r.badges === 2, JSON.stringify(r))
+      check(`${width}px: the hero's screen and labels fit on screen with a margin on both sides`, r.left >= 16 && r.right >= 16, JSON.stringify(r))
+      check(`${width}px: headline, the split screen, the words, the buttons, then the disclosure, top to bottom`, r.stacked, JSON.stringify(r))
+      check(`${width}px: the split screen begins on the first screen`, r.sceneTop < 844 - 200, JSON.stringify(r))
       await ctx.close()
     }
 

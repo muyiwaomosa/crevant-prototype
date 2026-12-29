@@ -58,7 +58,7 @@ describe('the official Splitpost logo', () => {
     }
   })
 
-  it('renders the same file in the site header, footer and every section seam', () => {
+  it('renders the same file in the site header and footer (the Dec 29 homepage joins sections with waves, not logo seams)', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/']}>
         <PublicRoutes />
@@ -67,7 +67,8 @@ describe('the official Splitpost logo', () => {
     const logos = [...container.querySelectorAll('img[data-testid="splitpost-logo"]')]
     expect(container.querySelector('header img[data-testid="splitpost-logo"]')).toBeTruthy()
     expect(container.querySelector('footer img[data-testid="splitpost-logo"]')).toBeTruthy()
-    expect(container.querySelectorAll('[data-testid="seam"] img[data-testid="splitpost-logo"]')).toHaveLength(7)
+    expect(container.querySelectorAll('[data-testid="seam"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-testid="wave"]')).toHaveLength(5)
     expect(new Set(logos.map((l) => l.getAttribute('src')))).toEqual(new Set([SPLITPOST_LOGO_SRC]))
     // Decorative beside the wordmark, so screen readers hear "Splitpost" once.
     for (const l of logos) expect(l.getAttribute('alt')).toBe('')

@@ -1,102 +1,92 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { DISCOVER_PATH } from '../../../entry'
 import { useMemberLinks } from '../../member-links'
 import { HOMEPAGE_COPY } from '../copy'
 import { JOIN_PATH, waitlistCta } from '../../waitlist/status'
-import { SplitThePost } from '../ui/SplitThePost'
+import { Phone } from '../ui/SitePicture'
+import { Bridge } from '../ui/Story'
 
 const copy = HOMEPAGE_COPY.hero
+const bridge = HOMEPAGE_COPY.bridges.hero
 
-const focusRing = 'focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white'
+export const focusRing = 'focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-sp-primary'
 
 /**
- * Section 1, HOOK (SP-BRAND-002): the signature line is the headline,
- * "Don't just post." then "Get your split." in the apricot accent. Two
- * sentences, both calls to action and the pilot small print (simulated, not
- * guaranteed). The picture is one post split in two, with an apricot line in
- * the gap: what the creator made and what her community grew, the shared
- * value, not money.
- *
- * Phones (SP-BRAND-003): headline, the primary value proposition, the
- * picture with room around it, the supporting message, the calls to action,
- * then the pilot disclosure right under them. From lg up: text left,
- * picture right.
+ * HOOK (Dec 29 rebuild): "Content creation feels like a job. It's time it
+ * paid like one." The picture is the app's reaction screen, which is itself
+ * a split: the reaction on top, the original underneath, both on screen,
+ * with two labels (the 50:50 split and the credited original). Then the
+ * bridge line into WHY.
  */
 export function Hero() {
   const memberLinks = useMemberLinks()
-  const headline = (
-    <h1
-      id="hero-title"
-      className="font-sp-display text-[length:min(calc((100vw_-_2rem)/7.6),5.4rem)] font-black leading-[0.98] tracking-[-0.025em] [font-stretch:100%] sm:text-[length:min(calc((100vw_-_3rem)/7.6),6rem)] lg:text-[length:clamp(3rem,4.5vw,4.6rem)] lg:leading-[0.95] lg:[font-stretch:108%]"
-    >
-      <span data-testid="headline-line" className="block whitespace-nowrap">
-        {copy.headlineLines[0]}
-      </span>{' '}
-      {/* The approved highlight: apricot on Cobalt (4.8:1). */}
-      <span data-testid="headline-emphasis" className="block whitespace-nowrap text-sp-accent">
-        {copy.headlineLines[1]}
-      </span>
-    </h1>
-  )
-  // The primary value proposition sits straight under the headline; the
-  // supporting message follows the picture (SP-BRAND-003 mobile hierarchy).
-  const value = (
-    <p data-testid="hero-value" className="mt-5 max-w-[34rem] text-[1.15rem] font-semibold leading-relaxed text-sp-bg sm:text-lg">
-      {copy.body[0]}
-    </p>
-  )
-  const rest = (
-    <>
-      <p data-testid="hero-support" className="max-w-[34rem] text-[1.05rem] leading-relaxed text-sp-muted-on-dark sm:text-lg">
-        {copy.body[1]}
-      </p>
-
-      <div data-testid="hero-actions" className="mt-7 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
-        <Link
-          to={JOIN_PATH}
-          className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-sp-secondary px-7 text-base font-bold text-sp-ink transition-[background-color,color,box-shadow,transform] hover:bg-[#bde3db] active:scale-[0.98] motion-reduce:transition-none ${focusRing}`}
-        >
-          {waitlistCta()} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-        {/* The homepage's introduction to Splitpost, which leads on to Join the Waitlist. */}
-        <Link
-          to={DISCOVER_PATH}
-          className={`inline-flex min-h-13 items-center justify-center rounded-full px-7 text-base font-semibold text-white ring-1 ring-white/35 transition-[background-color,color,box-shadow,transform] hover:bg-white/10 hover:ring-white/60 motion-reduce:transition-none ${focusRing}`}
-        >
-          {copy.secondaryCta}
-        </Link>
-      </div>
-
-      <p data-testid="hero-small-print" className="mt-5 text-sm leading-relaxed text-sp-muted-on-dark">
-        {copy.smallPrint}
-      </p>
-
-      {import.meta.env.MODE !== 'site' && memberLinks && (
-        <p className="mt-2 text-sm text-sp-muted-on-dark">
-          Already invited?{' '}
-          <Link to="/sign-in" className={`font-semibold text-white underline underline-offset-4 hover:text-sp-secondary-on-dark ${focusRing}`}>
-            Sign in
-          </Link>
-        </p>
-      )}
-    </>
-  )
   return (
-    <section id="hero" aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-sp-primary text-sp-bg">
-      {/* The split: one diagonal cut across the whole band. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(118deg,transparent_0_62%,rgb(255_255_255/0.035)_62%_100%)]"
-      />
-      <div className="mx-auto grid max-w-6xl px-4 pb-12 pt-5 [grid-template-areas:'title'_'value'_'scene'_'rest'] sm:px-6 sm:pb-20 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-[1fr_auto_auto_auto_1fr] lg:gap-x-14 lg:pb-24 lg:pt-16 lg:[grid-template-areas:'top_scene'_'title_scene'_'value_scene'_'rest_scene'_'end_scene']">
-        <div className="min-w-0 [grid-area:title]">{headline}</div>
-        <div className="min-w-0 [grid-area:value]">{value}</div>
-        <div className="mt-7 min-w-0 [grid-area:scene] sm:mt-12 lg:mt-0 lg:self-center">
-          <SplitThePost />
+    <section id="hero" aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-[linear-gradient(180deg,#fff_0%,var(--color-lp-tint-cobalt)_100%)] text-lp-ink">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-10 -z-10 h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgb(255_194_51/0.33),transparent_70%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-[20rem] -z-10 hidden h-[22rem] w-[22rem] rounded-full bg-[radial-gradient(circle,rgb(255_107_74/0.2),transparent_70%)] lg:block" />
+      {/* Phones: headline, then the split screen, then the words and buttons (founder decision, Dec 29),
+          so the picture is on the first screen. Desktop: words on the left, the screen on the right. */}
+      <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-8 px-5 pb-6 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1.2fr_0.8fr] lg:grid-rows-[auto_auto] lg:gap-y-0 lg:pt-20">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
+          <h1 id="hero-title" className="font-sp-display text-[clamp(2.2rem,4.1vw,3.4rem)] font-black uppercase leading-[1.02] tracking-[-0.01em] [font-stretch:115%]">
+            <span data-testid="headline-line" className="block">{copy.headlineLines[0]}</span>{' '}
+            <span data-testid="headline-emphasis" className="block text-sp-primary">{copy.headlineLines[1]}</span>
+          </h1>
         </div>
-        <div className="mt-12 min-w-0 [grid-area:rest] sm:mt-14 lg:mt-5">{rest}</div>
+        <div data-testid="hero-scene" className="relative mx-auto w-full max-w-[230px] sm:max-w-[300px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <Phone id="screenReaction" sizes="300px" eager />
+          <HeroBadge id="split" className="-right-6 top-12 min-[400px]:-right-12 sm:top-16" mark={<span className="grid h-11 w-11 place-items-center rounded-full bg-[conic-gradient(var(--color-lp-saffron)_0_50%,#a8d9cf_0)]"><span className="grid h-8 w-8 place-items-center rounded-full bg-white font-sp-display text-sm font-black text-lp-ink">50</span></span>} />
+          <HeroBadge id="credit" className="-left-6 bottom-28 min-[400px]:-left-12 sm:bottom-40" mark={<span className="grid h-9 w-9 place-items-center rounded-full bg-sp-primary text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>} />
+          <p className="sr-only">{HOMEPAGE_COPY.how.screenLabel}</p>
+        </div>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
+          <p data-testid="hero-value" className="lg:mt-6 max-w-[34rem] text-[1.1rem] leading-relaxed text-lp-ink-2 sm:text-xl">
+            {copy.body[0]}
+          </p>
+          <div data-testid="hero-actions" className="mt-7 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
+            <Link
+              to={JOIN_PATH}
+              className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-sp-primary px-7 text-base font-bold text-white transition-[background-color,transform] hover:bg-sp-primary-raised active:scale-[0.98] motion-reduce:transition-none ${focusRing}`}
+            >
+              {waitlistCta()} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to={DISCOVER_PATH}
+              className={`inline-flex min-h-13 items-center justify-center rounded-full bg-white px-7 text-base font-semibold text-lp-ink ring-1 ring-lp-line transition-[box-shadow] hover:ring-lp-ink-2/40 motion-reduce:transition-none ${focusRing}`}
+            >
+              {copy.secondaryCta}
+            </Link>
+          </div>
+          <p data-testid="hero-small-print" className="mt-4 text-sm leading-relaxed text-lp-ink-2">
+            {copy.smallPrint}
+          </p>
+          {import.meta.env.MODE !== 'site' && memberLinks && (
+            <p className="mt-2 text-sm text-lp-ink-2">
+              Already invited?{' '}
+              <Link to="/sign-in" className={`font-semibold text-sp-primary underline underline-offset-4 ${focusRing}`}>
+                Sign in
+              </Link>
+            </p>
+          )}
+        </div>
       </div>
+      <Bridge line={bridge.line} sub={bridge.sub} />
+      <div className="h-10" />
     </section>
+  )
+}
+
+function HeroBadge({ id, className, mark }: { id: 'split' | 'credit'; className: string; mark: ReactNode }) {
+  const b = copy.badges.find((x) => x.id === id)!
+  return (
+    <div data-testid={`hero-badge-${id}`} className={`absolute z-10 flex max-w-[236px] items-center gap-3 rounded-[20px] min-[400px]:max-w-none bg-white py-2.5 pl-2.5 pr-4 shadow-[0_18px_36px_-20px_rgb(16_26_54/0.45)] motion-safe:animate-[lp-bob_6s_ease-in-out_infinite] ${className}`}>
+      {mark}
+      <span className="grid leading-tight">
+        <span className="whitespace-nowrap text-[13.5px] font-extrabold text-lp-ink sm:text-[15px]">{b.title}</span>
+        <span className="text-[11.5px] font-medium text-lp-ink-2 min-[400px]:whitespace-nowrap sm:text-[12.5px]">{b.body}</span>
+      </span>
+    </div>
   )
 }

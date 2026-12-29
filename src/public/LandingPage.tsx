@@ -4,37 +4,33 @@ import { Hero } from './landing/sections/Hero'
 import { Why } from './landing/sections/Why'
 import { Who } from './landing/sections/Who'
 import { Where } from './landing/sections/Where'
-import { UseCases } from './landing/sections/UseCases'
 import { How } from './landing/sections/How'
-import { OneAccount } from './landing/sections/OneAccount'
 import { Invitation } from './landing/sections/Invitation'
 import { MobileWaitlistBar } from './landing/sections/MobileWaitlistBar'
-import { Seam } from './landing/ui/Story'
+import { Wave } from './landing/ui/Story'
 
-// The Splitpost homepage (final website brief, founder-approved Nov 29),
-// following the influence framework Hook, Why, Who, Where, How, Invitation:
+// The Splitpost homepage (rebuild of Dec 29, founder-approved draft),
+// following the framework Hook, Why, Who, Where, How, then the invitation:
 //
-//  HOOK         Don't just post. Get your split.
-//  WHY          You do the work. Who gets the reward? (BR-001, locked)
-//  WHO          Your value shouldn't be determined by an algorithm. (one audience)
-//  WHERE        Imagine what you could build if social media worked for you.
-//  USE CASES    Whatever your passion, there's value in sharing it. (BR-004)
-//  HOW          A better experience. By design. (the app, principle by principle)
-//  ONE ACCOUNT  You don't have to choose a side.
-//  INVITATION   The future of social media should benefit all of us. (with the pilot disclosures)
+//  HOOK    Content creation feels like a job. It's time it paid like one.
+//  WHY     You work like a professional. You're paid like it's a hobby.
+//  WHO     For people with something worth sharing.
+//  WHERE   Create with a plan, not a guess. (the 50:50 vision)
+//  HOW     Simple, fair, predictable.
+//  JOIN    the invitation, with the pilot disclosures
 //
-// Every call to action goes to the same place (JOIN_PATH): one account and
-// one sign up for everyone. Every word comes from landing/copy.ts and
-// landing/claims.ts. Rules (enforced by src/public/public-site.test.tsx): no
-// promise of money, earnings or reach; Connection Points are never money;
-// every amount is labelled simulated; app screens are labelled as sample
-// data; no statistics; the waitlist never secures a place.
+// Each section ends with a bridge line into the next, and soft waves join
+// the bands of colour, so the page reads as one story. Every call to action
+// goes to the same place (JOIN_PATH). Every word comes from landing/copy.ts.
+// Rules (enforced by src/public/public-site.test.tsx): no promise of money,
+// earnings or reach; Connection Points are never money; revenue sharing is
+// always a plan; app screens are labelled as sample data; AI-generated
+// photos are labelled; the waitlist never secures a place.
 
 export function LandingPage() {
-  // Links such as /#building: scroll to the section once rendered, and again
-  // on every click, even when the address already ends in that #section
-  // (each click is a new navigation with its own key, though the hash is the
-  // same). Without the key, a second "Discover Splitpost" did nothing.
+  // Links such as /#how: scroll to the section once rendered, and again on
+  // every click, even when the address already ends in that #section (each
+  // click is a new navigation with its own key, though the hash is the same).
   const { hash, key } = useLocation()
   useEffect(() => {
     if (!hash) return
@@ -45,19 +41,15 @@ export function LandingPage() {
   return (
     <>
       <Hero />
-      <Seam />
+      <Wave from="bg-lp-tint-cobalt" to="fill-white" shape="a" />
       <Why />
-      <Seam />
+      <Wave from="bg-white" to="fill-lp-tint-saffron" shape="b" />
       <Who />
-      <Seam />
+      <Wave from="bg-lp-tint-saffron" to="fill-lp-ink" shape="c" />
       <Where />
-      <Seam />
-      <UseCases />
-      <Seam />
+      <Wave from="bg-lp-ink" to="fill-white" shape="d" />
       <How />
-      <Seam />
-      <OneAccount />
-      <Seam />
+      <Wave from="bg-white" to="fill-lp-tint-sea" shape="a" />
       <Invitation />
       <MobileWaitlistBar />
     </>

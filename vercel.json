@@ -4,6 +4,30 @@
     {
       "source": "/((?!media/|assets/|favicon).*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/media/site/:version(v\\d{1,3})/:file([a-z0-9-]{1,60}\\.webp)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.splitpost.ca"
+        }
+      ],
+      "destination": "https://hmrliwoychnqrbbydorg.supabase.co/storage/v1/object/public/site-media/:version/:file"
+    },
+    {
+      "source": "/media/site/:version(v\\d{1,3})/:file([a-z0-9-]{1,60}\\.webp)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "www.splitpost.ca"
+        },
+        {
+          "type": "host",
+          "value": "app.splitpost.ca"
+        }
+      ],
+      "destination": "https://kpudeppgokpjhvaqrprn.supabase.co/storage/v1/object/public/site-media/:version/:file"
     }
   ],
   "headers": [
