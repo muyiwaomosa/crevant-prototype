@@ -29,7 +29,7 @@ export function insertMention(text: string, caret: number, username: string): { 
  * People to offer for the handle being written, connected people first. Asked a moment after typing pauses; shows
  * nothing when there is no one to offer, the server can't answer, or the function is missing.
  */
-export function MentionSuggestions({ query, onChoose }: { query: string; onChoose: (username: string) => void }) {
+export function MentionSuggestions({ query, onChoose, faces = false }: { query: string; onChoose: (username: string) => void; /** Create (design_v3): people as a row of faces, and a line saying what to do when there is no one to show. */ faces?: boolean }) {
   const api = useAppApi()
   const [found, setFound] = useState<{ query: string; people: MentionSuggestion[] } | null>(null)
   useEffect(() => {
@@ -47,6 +47,28 @@ export function MentionSuggestions({ query, onChoose }: { query: string; onChoos
     }
   }, [api, query])
   const people = found?.query === query ? found.people : []
+  if (faces) {
+    if (!api.mentionSuggestions || found === null) return null
+    const waiting = found.query !== query
+    return (
+      <div className="v8n-people" data-testid="mention-people">
+        <p role="status">{people.length > 0 || waiting ? 'Tap someone to mention them and let them know. Or keep typing a name.' : query ? `No one found for “${query}”. Try their username.` : 'Type a name or username.'}</p>
+        {people.length > 0 && (
+          <ul aria-label="People to mention" data-testid="mention-suggestions">
+            {people.map((m) => (
+              <li key={m.id}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onChoose(m.username)} data-testid="mention-suggestion">
+                  <PictureAvatar id={m.id} name={m.displayName} size={52} />
+                  <b>{m.displayName}</b>
+                  <small>@{m.username}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
   if (people.length === 0) return null
   return (
     <ul role="listbox" aria-label="People to mention" className="mt-1 overflow-hidden rounded-card border border-hairline bg-card shadow-sm" data-testid="mention-suggestions">

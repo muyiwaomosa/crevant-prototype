@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, ChevronRight, Clapperboard, Eye, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, ChevronRight, Clapperboard, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -42,11 +42,8 @@ import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, t
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
 import { QuickPickTiles } from "./quickPicks";
 // v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
-import { V8ComposePreview, V8ComposeRows, V8QuickPicks, V8SkinPicker, V8StoryField } from "./v8/createV8";
-import { personStyle } from "./v8/person";
-// Splitpost v8.1 (design_v3, 20270131600000): the post's colour skin and long-form story, where the server keeps them.
-import { STORY_LIMIT, usePostExtrasAvailable } from "./postExtras";
-import type { PostSkinChoice } from "./postSkins";
+import { V8QuickPicks } from "./v8/createV8";
+import { V8TopicField } from "./v8/topicField";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -556,13 +553,10 @@ function PhotoComposer({
   const mediaRequired = reactionTo ? true : !allowText && features?.visualFirst === true;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
   // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
-  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
+  // Not on design_v3's Create: a post there is a picture and a caption, with no backgrounds to choose (founder, Dec 29).
+  const v3Create = porcelain && features?.designV3 === true;
+  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired && !v3Create;
   const [style, setStyle] = useState<TextStyle>(PLAIN);
-  // Splitpost v8.1: the colour skin (null: Auto) and the story, on v8 Create only, and only once the server keeps them.
-  const extrasReady = usePostExtrasAvailable();
-  const [postSkin, setPostSkin] = useState<PostSkinChoice>(null);
-  const [story, setStory] = useState("");
-  const extrasOn = extrasReady && porcelain && features?.designV3 === true;
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
   // Founder decision (Dec 14): Camera opens the live camera here (rear first for a post, front for a take); Library is separate.
@@ -602,8 +596,7 @@ function PhotoComposer({
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
   // SP-PRODUCT-004: leaving Create asks first only when there is work to lose.
-  const storyLength = [...story.trim()].length;
-  const dirty = length > 0 || photo !== null || video !== null || storyLength > 0;
+  const dirty = length > 0 || photo !== null || video !== null;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
   const createSignal = useCreateCameraSignal();
@@ -642,8 +635,7 @@ function PhotoComposer({
     // In place, a video must be ready first (as before); on Create it can still be on its way.
     (withVideo && (held ? videoFailed : !videoReady)) ||
     (length === 0 && !photo && !withVideo) ||
-    (mediaRequired && !photo && !withVideo) ||
-    storyLength > STORY_LIMIT;
+    (mediaRequired && !photo && !withVideo);
 
   useEffect(
     () => () => {
@@ -689,8 +681,6 @@ function PhotoComposer({
     uploaded.current = null;
     setText("");
     setStyle(PLAIN);
-    setPostSkin(null);
-    setStory("");
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
@@ -767,7 +757,7 @@ function PhotoComposer({
   // stays tappable and asks for it (askTopic) rather than sitting greyed out with no reason. Never for a reaction (it
   // follows its original), and never when the topics couldn't be read: nobody is kept from posting by a failed read.
   const topicPicked = topic !== "" || category.labels.subject !== null || category.labels.topics.length > 0;
-  const topicMissing = porcelain && features?.designV3 === true && Boolean(topics && topics.length > 0) && !topicPicked;
+  const topicMissing = v3Create && Boolean(topics && topics.length > 0) && !topicPicked;
   const [topicAsks, setTopicAsks] = useState(0);
 
   function submit(e: FormEvent) {
@@ -793,7 +783,6 @@ function PhotoComposer({
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
       ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
-      ...(extrasOn && (postSkin || story.trim()) ? { extras: { skin: postSkin, story: story.trim() || null } } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {
@@ -936,7 +925,6 @@ function PhotoComposer({
           if (failed) dropJob();
         }}
         styling={stylingOn && photo === null && !withVideo ? { style, setStyle } : null}
-        extras={extrasOn ? { skin: postSkin, setSkin: setPostSkin, story, setStory } : null}
         length={length}
         over={over}
         dirty={dirty}
@@ -1022,11 +1010,20 @@ function PhotoComposer({
             : null
         }
         topicPicker={
-          hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} startOpen={topicAsks > 0 && topicMissing} /> : null
+          !hasTopics ? null : v3Create ? (
+            <V8TopicField
+              value={category}
+              onChange={setCategory}
+              topics={topics!}
+              options={labelOptions}
+              ask={topicAsks > 0 && topicMissing ? <TopicAsk /> : null}
+              disabled={publishing}
+            />
+          ) : <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} />
         }
         topicAsks={topicMissing ? topicAsks : 0}
-        topicChosen={topicPicked || (!(porcelain && features?.designV3 === true) && hasLabels(category.labels))}
-        topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? null}
+        topicChosen={topicPicked || (!v3Create && hasLabels(category.labels))}
+        topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? labelOptions?.subjects.find((x) => x.id === category.labels.subject)?.label ?? null}
         status={
           <>
             {snap && snap.phase !== "live" && (
@@ -1265,8 +1262,6 @@ function SimpleComposer(p: {
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
-  /** Splitpost v8.1: the colour skin and the story (v8 Create, the migration applied); null hides both. */
-  extras?: { skin: PostSkinChoice; setSkin: (s: PostSkinChoice) => void; story: string; setStory: (s: string) => void } | null;
   /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
   porcelain?: PorcelainCreate | null;
   /** v8 (design_v3): the server's video limit for the Video tile's line (app_video_status max_seconds). */
@@ -1388,14 +1383,14 @@ function SimpleComposer(p: {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
         readOnly={p.publishing}
         rows={pc && p.hasMedia ? 2 : 3}
-        placeholder={p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
+        placeholder={v8 ? (p.textAllowed && !p.hasMedia ? "What would you like to share?" : "Write a caption…") : p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
         className={clsx(
           "block w-full resize-none overflow-hidden bg-transparent px-1 py-1 leading-relaxed text-ink-900 outline-none placeholder:text-ink-400",
-          pc && p.hasMedia ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
+          pc && p.hasMedia && !v8 ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
         )}
         data-testid="composer-text"
       />
-      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
+      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} faces={v8} />}
       {(near || p.over) && (
         <p className="text-right">
           <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
@@ -1427,6 +1422,27 @@ function SimpleComposer(p: {
       )}
     </div>
   );
+  // design_v3: the caption with its one tool, Mention (type @ or tap it; people to choose show right under the words).
+  const v8Caption = v8 && (
+    <>
+      <div className="v8n-cap">{textField}</div>
+      {p.mentionsOn && typing === null && (
+        <button type="button" className="v8n-tag" onClick={mention} disabled={p.publishing} data-testid="composer-mention">
+          <AtSign aria-hidden="true" />
+          Mention someone
+        </button>
+      )}
+    </>
+  );
+  const v8Who = v8 && (
+    <div className="v8n-who" data-composer-section="identity">
+      <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
+      <span className="min-w-0">
+        <b className="truncate">{p.profile.displayName}</b>
+        <span data-testid="composer-meta">{p.topicChosen && p.topicLabel ? `Now · ${p.topicLabel}` : "Now"}</span>
+      </span>
+    </div>
+  );
   const backupNote = p.hasMedia && (
     <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
       Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
@@ -1441,6 +1457,8 @@ function SimpleComposer(p: {
         publishWord={publishWord}
         textField={textField}
         topicSection={topicSection}
+        v8Who={v8Who}
+        v8Caption={v8Caption}
         backupNote={backupNote}
         fileInput={fileInput}
         inset={inset}
@@ -1523,48 +1541,28 @@ function SimpleComposer(p: {
       </div>}
       {p.media}
       {p.reading && <Spinner label="Getting your photo ready…" />}
+      {/* design_v3: while a post needs a photo or video, Create starts with that alone; the caption and the topic come with
+          it (or stay, once something was written). */}
       {v8 ? (
-        <div className="v8c-card" style={personStyle(p.profile.id)}>
-          {textField}
-        </div>
+        (p.textAllowed || p.text !== "") && (
+          <div className="v8n-post">
+            {v8Who}
+            {v8Caption}
+          </div>
+        )
       ) : (
         textField
       )}
       {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
-      {topicSection}
-      {/* Splitpost v8.1: the post's colour and its story (v8 Create, once the server keeps them). */}
-      {v8 && p.extras && (
-        <>
-          <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} disabled={p.publishing} />
-          <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
-        </>
-      )}
+      {v8 ? (p.textAllowed || p.text !== "") && p.topicPicker : topicSection}
       {p.styling && styleOpen && (
         <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
       )}
       {backupNote}
       {fileInput}
-      {/* v8 (design_v3): the same tools as chips under the caption; Post stays at the top, and above the keyboard. */}
+      {/* v8 (design_v3): Post stays at the top, and shows above the keyboard. */}
       {v8 ? (
         <div data-testid="composer-toolbar" data-design="v8">
-          <ul className="v8c-tools m-0 list-none p-0" data-testid="composer-actions">
-            {actions.map((a) => (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  onClick={a.onClick}
-                  disabled={a.disabled}
-                  aria-pressed={a.pressed}
-                  aria-label={a.id === "topic" ? (p.topicChosen ? "Topic: change your topic" : "Topic: add a topic") : a.name}
-                  className="v8c-chip"
-                  data-testid={a.testId}
-                >
-                  <a.Icon aria-hidden="true" />
-                  {a.short}
-                </button>
-              </li>
-            ))}
-          </ul>
           {inset > 0 && (
             <div className="sticky z-50 flex justify-end py-2" style={{ bottom: inset }}>
               <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
@@ -1722,6 +1720,8 @@ function ReviewLayer({
   publishWord,
   textField,
   topicSection,
+  v8Who,
+  v8Caption,
   backupNote,
   fileInput,
   inset,
@@ -1735,6 +1735,9 @@ function ReviewLayer({
   publishWord: string;
   textField: ReactNode;
   topicSection: ReactNode;
+  /** design_v3: who is posting, and the caption with Mention under it. */
+  v8Who: ReactNode;
+  v8Caption: ReactNode;
   backupNote: ReactNode;
   fileInput: ReactNode;
   inset: number;
@@ -1772,12 +1775,6 @@ function ReviewLayer({
       pc.openCapture(video ? "video" : "photo");
     } else p.openLibrary();
   }
-  // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
-  const [preview, setPreview] = useState(false);
-  // Post on the preview with no topic: back to the post, where the picker is open.
-  useEffect(() => {
-    if (p.topicAsks > 0) setPreview(false);
-  }, [p.topicAsks]);
   // v8.3: the Thumbnail sheet, for a video.
   const [coverOpen, setCoverOpen] = useState(false);
   const cover = video ? pc.cover ?? null : null;
@@ -1822,7 +1819,8 @@ function ReviewLayer({
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-1 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
             {p.status}
-            <div className="v8c-card" style={personStyle(p.profile.id)}>
+            <div className="v8n-post">
+            {v8Who}
             <div className="v8c-media">
               {p.media}
               {!p.reading && (
@@ -1843,27 +1841,11 @@ function ReviewLayer({
               )}
             </div>
             {p.reading && <Spinner label="Getting your photo ready…" />}
-            {textField}
+            {v8Caption}
             </div>
-            <V8ComposeRows
-              topic={p.topicPicker ? { chosen: p.topicChosen, label: p.topicLabel, open: topicOpen, onToggle: toggleTopic } : null}
-              onMention={p.mentionsOn ? mention : undefined}
-              disabled={p.publishing}
-            />
-            {topicOpen && p.topicPicker && (
-              <div className="space-y-2" data-testid="composer-topic-panel">
-                {p.topicAsks > 0 && <TopicAsk />}
-                {p.topicPicker}
-              </div>
-            )}
-            {p.extras && (
-              <>
-                <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} photoSrc={pc.previewSrc ?? null} disabled={p.publishing} />
-                <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
-              </>
-            )}
-            <div className="v8c-list">
-              {cover && pc.videoFile && (
+            {p.topicPicker}
+            {cover && pc.videoFile && (
+              <div className="v8c-list" data-quiet="">
                 <button type="button" onClick={() => setCoverOpen(true)} disabled={p.publishing} className="v8c-row" data-testid="cover-open" aria-haspopup="dialog">
                   <span className="v8c-row-ic" aria-hidden="true" data-cover={cover.url ? "" : undefined}>
                     {cover.url ? <img src={cover.url} alt="" /> : <ImageIcon className="size-5" />}
@@ -1874,18 +1856,8 @@ function ReviewLayer({
                   </span>
                   <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
                 </button>
-              )}
-              <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
-                <span className="v8c-row-ic" aria-hidden="true">
-                  <Eye className="size-5" />
-                </span>
-                <span className="v8c-row-tx">
-                  <b>Preview</b>
-                  <span>See it as it will look in the feed</span>
-                </span>
-                <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
+              </div>
+            )}
             {backupNote}
             {fileInput}
           </div>
@@ -1896,19 +1868,6 @@ function ReviewLayer({
               </button>
             </div>
           )}
-          <V8ComposePreview
-            open={preview}
-            onEdit={() => setPreview(false)}
-            profile={p.profile}
-            caption={p.text}
-            topicLabel={p.topicChosen ? p.topicLabel : null}
-            photoSrc={pc.previewSrc ?? null}
-            videoFile={pc.videoFile ?? null}
-            postWord={publishWord}
-            cannotPost={p.cannotPost}
-            postSkin={p.extras?.skin ?? null}
-            coverSrc={cover?.url ?? null}
-          />
           {cover && pc.videoFile && (
             <CoverPicker
               open={coverOpen}

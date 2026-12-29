@@ -3629,7 +3629,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
-  it('v8.1 (design_v3, 20270131600000): editing your own post edits its colour skin and story too; without the read, neither is offered', async () => {
+  it('v8.1 (design_v3, 20270131600000): a post that has a story can edit it and keeps its colour; no colour is offered, and no story where there is none', async () => {
     const fake = fakeApi()
     const { api } = fake
     const features = api.features.bind(api)
@@ -3646,23 +3646,27 @@ describe('feed and posting', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const extras = within(await screen.findByTestId('post-editor-extras'))
-    expect(extras.getByTestId('v8-skin-coral').getAttribute('aria-checked')).toBe('true')
+    expect(extras.queryByTestId('v8-skin-coral')).toBeNull()
     expect((extras.getByTestId('v8-story-text') as HTMLTextAreaElement).value).toBe('It was hot.')
-    fireEvent.click(extras.getByTestId('v8-skin-midnight'))
     fireEvent.change(extras.getByTestId('v8-story-text'), { target: { value: 'It was seven times hotter.\n\n> Not a hair singed.' } })
     fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
-    expect(setExtras).toHaveBeenCalledWith(id, 'midnight', 'It was seven times hotter.\n\n> Not a hair singed.')
+    expect(setExtras).toHaveBeenCalledWith(id, 'coral', 'It was seven times hotter.\n\n> Not a hair singed.')
     // The page shows the new story at once.
     await waitFor(() => expect(screen.getByTestId('v8-post-story').textContent).toContain('Not a hair singed.'))
-    // Removing the story and going back to Auto saves nulls.
+    // Emptying the story removes it; the colour stays.
     fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
     const again = within(await screen.findByTestId('post-editor-extras'))
-    fireEvent.click(again.getByTestId('v8-skin-auto'))
     fireEvent.change(again.getByTestId('v8-story-text'), { target: { value: '   ' } })
     fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(setExtras).toHaveBeenLastCalledWith(id, null, null))
+    await waitFor(() => expect(setExtras).toHaveBeenLastCalledWith(id, 'coral', null))
+    // With no story, the editor offers none.
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await screen.findByTestId('post-editor')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(screen.queryByTestId('post-editor-extras')).toBeNull()
     cleanup()
     // Without the read (null, before the migration): no skin picker or story field; nothing saved.
     const fake2 = fakeApi()

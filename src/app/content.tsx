@@ -31,7 +31,8 @@ import { useDesignV2On, useDesignV3On } from './designV2'
 import { rememberPostExtras, usePostExtras, usePostExtrasAvailable } from './postExtras'
 import { isPostSkinId, type PostSkinChoice } from './postSkins'
 import { usePostReaction } from './reactions'
-import { V8SkinPicker, V8StoryField } from './v8/createV8'
+import { V8StoryField } from './v8/createV8'
+import { V8TopicField } from './v8/topicField'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
@@ -300,7 +301,7 @@ export function SubjectPicker(props: SubjectPickerProps) {
   // SP-UX-002 v1.3 S4: while ux13_three_topics is on (and the creator labels are there), up to 3 topics from any
   // categories; otherwise exactly today's picker.
   const three = useFeaturesState()?.ux13ThreeTopics === true
-  return three && props.options ? <ThreeTopicPicker value={props.value} onChange={props.onChange} options={props.options} describedBy={props.describedBy} startOpen={props.startOpen} /> : <LabelSubjectPicker {...props} />
+  return three && props.options ? <ThreeTopicPicker value={props.value} onChange={props.onChange} options={props.options} describedBy={props.describedBy} /> : <LabelSubjectPicker {...props} />
 }
 type SubjectPickerProps = {
   value: PostCategory
@@ -309,8 +310,6 @@ type SubjectPickerProps = {
   topics: Topic[]
   options: PostLabelOptions | null
   describedBy?: string
-  /** Show the topics to choose from straight away (Post was tapped with none chosen). */
-  startOpen?: boolean
 }
 
 /**
@@ -323,18 +322,13 @@ export function ThreeTopicPicker({
   onChange,
   options,
   describedBy,
-  startOpen = false,
 }: {
   value: PostCategory
   onChange: (v: PostCategory) => void
   options: PostLabelOptions
   describedBy?: string
-  startOpen?: boolean
 }) {
-  const [picker, setPicker] = useState(startOpen)
-  useEffect(() => {
-    if (startOpen) setPicker(true)
-  }, [startOpen])
+  const [picker, setPicker] = useState(false)
   const [query, setQuery] = useState('')
   const inputId = useId()
   const { labels } = value
@@ -707,7 +701,8 @@ export function EditPost({
   // SP-PRODUCT-005 B3: @ offers people here too, as when the post was written.
   const mentionsOn = useFeaturesState()?.mentions === true
   const mention = useMentionField(body, setBody, mentionsOn && !busy)
-  // Splitpost v8.1 (design_v3, 20270131600000): an original post's colour skin and story are edited here too.
+  // Splitpost v8.1 (design_v3, 20270131600000): a post that has a story can edit it here. Neither a colour nor a story
+  // is offered any more (founder, Dec 29, 2026); a post that has a colour keeps it.
   const extras = usePostExtras(post.id)
   const isTake = !!usePostReaction(post.id)?.reaction
   const extrasReady = usePostExtrasAvailable()
@@ -715,6 +710,11 @@ export function EditPost({
   const extrasOn = extrasReady && v3 && !isTake
   const [postSkin, setPostSkin] = useState<PostSkinChoice>(null)
   const [story, setStory] = useState('')
+  // The editor can open below the fold (under an opened reaction's two videos): bring it into view.
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open) editorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [open])
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
     if (controlled && meta) start()
@@ -787,7 +787,7 @@ export function EditPost({
     }
   }
   return (
-    <div className="post-editor mt-3 w-full space-y-2" data-testid="post-editor">
+    <div ref={editorRef} className="post-editor mt-3 w-full space-y-2" data-testid="post-editor">
       <label htmlFor={textId} className="sr-only">
         Edit your post
       </label>
@@ -809,10 +809,9 @@ export function EditPost({
           {length}/{LIMITS.post}
         </span>
       </div>
-      {topics && <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />}
-      {extrasOn && (
+      {topics && (v3 ? <V8TopicField value={category} onChange={setCategory} topics={topics} options={labelOptions} disabled={busy} /> : <SubjectPicker value={category} onChange={setCategory} topics={topics} options={labelOptions} />)}
+      {extrasOn && !!extras?.story && (
         <div className="space-y-3" data-v8-compose="" data-testid="post-editor-extras">
-          <V8SkinPicker value={postSkin} onChange={setPostSkin} caption={body} disabled={busy} />
           <V8StoryField value={story} onChange={setStory} disabled={busy} />
         </div>
       )}

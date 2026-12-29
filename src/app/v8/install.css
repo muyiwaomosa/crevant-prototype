@@ -1,0 +1,83 @@
+/* Settings, "Add to home screen" (design_v3): the row with the icon as it will look, and the steps. */
+:root[data-design-v3] .v8i-row {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--v8-card);
+  box-shadow: var(--v8-cardline);
+  color: var(--v8-ink);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] p.v8i-row {
+  cursor: default;
+}
+/* An app icon is rounded by the phone, so it is here too. */
+:root[data-design-v3] .v8i-row img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 11px;
+}
+:root[data-design-v3] .v8i-row:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8i {
+  padding: 4px 0 10px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8i ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8i li {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--v8-line-solid, var(--v8-line));
+  font: 500 16px/22px var(--v8-font-body);
+}
+:root[data-design-v3] .v8i li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-design-v3] .v8i li b {
+  font-weight: 750;
+}
+:root[data-design-v3] .v8i-n {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font: 800 14px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8i-ic {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  background: var(--v8-btn);
+}
+:root[data-design-v3] .v8i-ic svg {
+  width: 22px;
+  height: 22px;
+}
+:root[data-design-v3] .v8i p {
+  margin: 14px 0 0;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}

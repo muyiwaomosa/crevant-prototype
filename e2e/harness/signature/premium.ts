@@ -3,6 +3,7 @@
 // with full-width photo cards, a Clique of four (two with something new) and three reactions from the Clique to
 // Marcus's photo (gathered into the reactions rail). &v3=0 shows the same Home with design_v3 off. Sample people and
 // photos only; nothing is sent anywhere.
+import TAXONOMY from '../../../docs/sp-ux-002/v1.3/taxonomy/content-taxonomy.v0.3.json'
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
 import { v8OtherOverrides } from './v8other'
@@ -154,7 +155,17 @@ export function premiumOverrides(o: {
   const v81 = withV8Discover(v8, { post, photo, priya: o.priya, marcus: o.marcus, noor: o.noor, lena: o.lena })
   // v8.3 photos in comments (&cp=1, v83commentPhotos.ts): comment_photos on and photo comments on Priya's market haul.
   const v83 = withV83CommentPhotos(v81, { leadId: lead.id, me: o.me, lena: o.lena, marcus: o.marcus, noor: o.noor, ago: o.ago })
-  return { ...v83, ...premiumSplitOverrides(v83, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
+  // Create: the taxonomy's own categories and topics, and people to mention.
+  const create: Partial<AppApi> = {
+    postLabelOptions: async () => ({
+      subjects: TAXONOMY.interests.map((i) => ({ id: i.id, label: i.label, legacySlug: i.id.replace('int.', ''), sensitivity: i.sensitivity })),
+      topics: TAXONOMY.topics.filter((t) => t.status !== 'deprecated').map((t) => ({ id: t.id, label: t.label, subject: t.interest, sensitivity: t.sensitivity })),
+      purposes: [],
+      suggested: { subjects: ['int.food', 'int.travel'], topics: [], purposes: [] },
+    }),
+    mentionSuggestions: async (text: string) => [o.priya, o.noor, o.hana, o.lena, o.theo, o.marcus].filter((m) => `${m.username} ${m.displayName}`.toLowerCase().includes(text)).map((m) => ({ ...m, connected: true })) as never,
+  }
+  return { ...v83, ...create, ...premiumSplitOverrides(v83, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
