@@ -1,0 +1,154 @@
+/* Phone notifications (design_v3): the offer after a post, the row in Settings and its page. */
+:root[data-design-v3] .v8n-up {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px;
+  font: 650 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8n-up svg {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #a8d9cf;
+  color: #101a36;
+}
+:root[data-design-v3] .v8n-ask {
+  padding: 4px 0 8px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8n-sample {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 18px;
+  padding: 14px;
+  background: var(--v8-btn);
+}
+:root[data-design-v3] :is(.v8n-sample, .v8n-link) img {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  /* An app icon is rounded by the phone, so it is here too. */
+  border-radius: 11px;
+}
+:root[data-design-v3] .v8n-sample :is(b, span) {
+  display: block;
+}
+:root[data-design-v3] .v8n-sample b {
+  font: 700 15px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8n-sample span span {
+  font: 500 14px/19px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] :is(.v8n-yes, .v8n-no) {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font: 750 16px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8n-no {
+  min-height: 46px;
+  margin-top: 4px;
+  background: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8n-yes:disabled {
+  opacity: 0.7;
+}
+:root[data-design-v3] .v8n-ask > p {
+  margin: 4px 0 0;
+  text-align: center;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] :is(.v8n-yes, .v8n-no, .v8n-link):focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8n-box {
+  background: var(--v8-card);
+  box-shadow: var(--v8-cardline);
+}
+:root[data-design-v3] .v8n-first {
+  margin-top: 8px;
+}
+:root[data-design-v3] .v8n-row {
+  cursor: pointer;
+}
+:root[data-design-v3] .v8n-row + .v8n-row {
+  border-top: 1px solid var(--v8-line-solid, var(--v8-line));
+}
+:root[data-design-v3] .v8n-row:has(input:disabled) {
+  cursor: default;
+}
+:root[data-design-v3] .v8n-link {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--v8-card);
+  box-shadow: var(--v8-cardline);
+  color: var(--v8-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8n-bell {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffc233;
+  color: #101a36;
+}
+:root[data-design-v3] .v8n-blocked {
+  margin-top: 8px;
+  padding: 16px;
+  background: #ffc233;
+  color: #101a36;
+}
+:root[data-design-v3][data-design='v2'] main .v8n-blocked h2 {
+  margin: 0;
+  color: #101a36;
+  font: 750 16px/22px var(--v8-font-body);
+  letter-spacing: 0;
+}
+:root[data-design-v3] .v8n-blocked p {
+  margin: 4px 0 0;
+  font: 500 14px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8n-blocked ol {
+  margin: 10px 0 0;
+  padding: 0 0 0 20px;
+  list-style: decimal;
+  font: 600 14px/22px var(--v8-font-body);
+}
+:root[data-design-v3] :is(.v8n-note, .v8n-error) {
+  margin: 14px 8px 0;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8n-error {
+  font-weight: 700;
+  color: var(--v8-ink);
+}
+/* The offer speaks quietly: its title in sentence case, as approved. */
+:root[data-design-v3] [data-testid='push-ask'] [data-sheet-part='title'] {
+  font: 850 27px/32px var(--v8-font-display, 'Archivo Variable', sans-serif);
+  letter-spacing: -0.01em;
+  text-transform: none;
+}

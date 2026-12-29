@@ -97,6 +97,10 @@ begin
       -- Premium redesign v8 (20270131300000): Activity's "New posts" reads the same read state to mark items unread,
       -- and writes nothing (checked in 146).
       and p.oid is distinct from to_regprocedure('public.app_activity_new_posts(timestamptz, integer)')
+      -- Phone notifications (20270131990000): the worker's claim leaves out what was already read, and writes no read
+      -- state (checked in 158).
+      and p.oid is distinct from to_regprocedure('public.svc_push_claim(text, integer)')
+      and p.oid is distinct from to_regprocedure('ops.push_item_ok(uuid, text, timestamptz, uuid, uuid, uuid)')
       and p.prosrc ~ 'social\.activity_(item_reads|read)\M') then
     bad := bad || 'another function uses the Activity read state'::text;
   end if;

@@ -502,6 +502,31 @@ test('classify-posts: deployed to staging only (stand-in provider, no key); neve
   } finally { t.cleanup() }
 })
 
+test('push-notifications: staging; member Production only once pushNotificationsFunctionApproved is true on main', () => {
+  for (const approved of [false, true]) {
+    const t = setup()
+    try {
+      if (!existsSync(join(t.repo, 'supabase/functions/push-notifications/index.ts'))) {
+        mkdirSync(join(t.repo, 'supabase/functions/push-notifications'), { recursive: true })
+        writeFileSync(join(t.repo, 'supabase/functions/push-notifications/index.ts'), "import { BUILD_HEADER } from '../_shared/policy.ts'\nDeno.serve(() => new Response(null, { status: 404, headers: { [BUILD_HEADER]: 'x' } }))\n")
+      }
+      const f = join(t.repo, 'config/member-production.json')
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), pushNotificationsFunctionApproved: approved }, null, 2) + '\n')
+      t.g('add', '-A'); t.g('commit', '-q', '--allow-empty', '-m', 'push-notifications'); t.g('push', '-q', 'origin', 'main')
+      const c = t.head()
+      t.state()
+      const r = t.run(deployArgs('push-notifications', MEMBER, c))
+      if (approved) {
+        assert.equal(r.code, 0, r.out); assert.equal(r.deploys.length, 1); assert.equal(r.deploys[0][3], 'push-notifications')
+      } else {
+        assert.equal(r.code, 1); assert.match(r.out, /pushNotificationsFunctionApproved is false on main/); assert.equal(r.deploys.length, 0)
+        const s = t.run(deployArgs('push-notifications', STAGING, c))
+        assert.equal(s.code, 0, s.out)
+      }
+    } finally { t.cleanup() }
+  }
+})
+
 test('unit: the ledger records classify-posts on staging only; rollbacks verified on the staging branch count for staging only', () => {
   const c = 'a'.repeat(40)
   const e = { target: 'staging', ref: STAGING, function: 'classify-posts', commit: c, version: 1, build: `${c}.${'b'.repeat(64)}`, approvedBy: 'founder', approvedAt: '2026-12-03', verifyRunId: 9 }

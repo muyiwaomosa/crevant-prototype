@@ -1,3 +1,5 @@
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -76,6 +78,10 @@ function publicSiteBuild(): Plugin[] {
         if (!out.includes('/src/site/main.tsx')) throw new Error('public site build: could not switch index.html to the site entry')
         return out
       },
+    },
+    // public/sw.js is the members' notification listener: no part of the public site.
+    writeBundle(options) {
+      if (site && options.dir) rmSync(join(options.dir, 'sw.js'), { force: true })
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(flags.allowIndexing) })

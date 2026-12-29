@@ -122,6 +122,10 @@ begin
       -- R1.6: the caller's own state only; grants nothing.
       if position('auth.uid()' in r.prosrc) = 0 or position('t.user_id = v_uid' in r.prosrc) = 0 or position('a.user_id = v_uid' in r.prosrc) = 0
          or r.prosrc ~* '\m(insert|update|delete)\M' then bad := bad || r.proname; end if;
+    elsif r.proname = 'app_push_device_remove' then
+      -- Phone notifications (20270131990000): turning them off works for any signed-in account, its own browser only.
+      if position('v_uid uuid := auth.uid()' in r.prosrc) = 0 or position('where d.member_id = v_uid and (p_endpoint is null or d.endpoint = p_endpoint)' in r.prosrc) = 0
+         or r.prosrc ~* '\m(insert|update)\M' then bad := bad || r.proname; end if;
     elsif r.proname = 'app_registration_link_status' then
       -- R1.7: visitors, one coarse word from the registration check; no counts, reads nothing else.
       if position('ops.registration_check(v_code)' in r.prosrc) = 0 or r.prosrc ~* '\mcount\(|\mfrom\M' then bad := bad || r.proname; end if;

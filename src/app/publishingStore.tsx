@@ -14,6 +14,7 @@ import { rememberPostExtras } from './postExtras'
 import { isPlain, type TextStyle } from './textStyle'
 import { rememberPublished } from './recentPosts'
 import { UploadBadge } from './uploadBadge'
+import { notePublished } from '../push'
 
 /**
  * Publishing that doesn't hold the member on the composer (SP-UX-002
@@ -167,6 +168,8 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
           forgetPostLists()
           // Verified creator progress, read back from the server (as Create always did).
           publishedRef.current()
+          // Phone notifications: the one moment they are offered (v8/pushV8.tsx).
+          notePublished()
         }
         sync()
       })

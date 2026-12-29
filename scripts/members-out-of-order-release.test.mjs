@@ -57,7 +57,9 @@ const laterHeld = (root) => [
       // v8.3 video-only reactions (20270131970000), never held either.
       '20270131970000 released later without ever being held (v8.3 video-only reactions; older test copies only)',
       // Splitpost v8.3 photos in comments (20270131980000), independent from the start: older copies keep it held.
-      '20270131980000 independent from the start (v8.3 photos in comments; older test copies only)'])
+      '20270131980000 independent from the start (v8.3 photos in comments; older test copies only)',
+      // Phone notifications (20270131990000), the same.
+      '20270131990000 independent from the start (phone notifications; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

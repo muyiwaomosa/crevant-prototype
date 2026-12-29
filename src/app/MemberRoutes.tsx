@@ -27,6 +27,7 @@ import { FollowListPage } from './followLists'
 import { AboutSampleCreatorsPage } from './sampleCreators'
 import { TopReactionsPage } from './v8/topReactions'
 import { CatchUpRoute } from './v8/catchUpV8'
+import { PushSettingsPage } from './v8/pushV8'
 import type { AppApi } from './api'
 import { AccountPage } from '../public/auth/AccountPage'
 
@@ -90,6 +91,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
           <Route path="settings/discover" element={<DiscoverSettingsPage />} />
+          {/* Phone notifications: only while this member can have them (not found otherwise). */}
+          <Route path="settings/notifications" element={<PushSettingsPage fallback={<AppNotFound />} />} />
           <Route path="interests" element={<MyInterestsRoute />} />
           {/* SP-MVP-EXT-001 (08 revision 3, screen 13a): only linked while creator_profiles and the preference switches are on. */}
           <Route path="settings/sharing" element={<WhatYouSharePage />} />

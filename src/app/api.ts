@@ -1226,6 +1226,8 @@ export type Features = {
    * in the comment bar and replies. Photos already in comments show whatever the switch (they are read separately).
    */
   commentPhotos?: boolean
+  /** Phone notifications (push_notifications, 20270131990000; created off, absent means off). pushState then says whether this member can have them. */
+  pushNotifications?: boolean
   /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
@@ -1653,6 +1655,7 @@ export type SwitchFeature =
   | 'design_v3'
   /** Splitpost v8.3 (20270131980000): one photo in a comment or reply (created off; on only after privacy notice 1.6). */
   | 'comment_photos'
+  | 'push_notifications'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1991,6 +1994,10 @@ export function impersonatesOfficial(name: string): boolean {
   return s.includes('splitpost')
 }
 
+/** Phone notifications: what a member hears about, and how. */
+export type PushChoices = { reactions: boolean; comments: boolean; mentions: boolean; likes: boolean; follows: boolean; posts: boolean; quietHours: boolean; showWords: boolean }
+export type PushState = { publicKey: string; thisDevice: boolean; choices: PushChoices }
+
 export interface AppApi {
   /** The signed-in account's own pilot membership state (needs no membership itself). */
   accessState(): Promise<AccessState>
@@ -2200,6 +2207,15 @@ export interface AppApi {
   activityFeed?(before?: string | null, limit?: number): Promise<ActivityFeedPage | null>
   markActivityRead?(keys: string[]): Promise<void>
   markAllActivityRead?(): Promise<void>
+  /**
+   * Phone notifications (20270131990000, awaiting its own member Production release). pushState: null when the database
+   * doesn't have them, the switch is off, or this member can't have them yet; the caller's choices otherwise, and whether
+   * the given browser address is registered to them. The others throw not_available when missing.
+   */
+  pushState?(endpoint: string | null): Promise<PushState | null>
+  savePush?(choices: Partial<PushChoices>): Promise<void>
+  addPushDevice?(device: { endpoint: string; p256dh: string; auth: string }, timeZone: string | null): Promise<void>
+  removePushDevice?(endpoint: string): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -6234,6 +6250,41 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toInsightsTotals(data)
     },
+    async pushState(endpoint) {
+      const { data, error } = await client.rpc('app_push_state', { p_endpoint: endpoint })
+      if (error) {
+        if (isMissingFunction(error, 'app_push_state')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      if (r.available !== true || typeof r.public_key !== 'string') return null
+      return {
+        publicKey: r.public_key,
+        thisDevice: r.this_device === true,
+        choices: { reactions: r.reactions === true, comments: r.comments === true, mentions: r.mentions === true, likes: r.likes === true, follows: r.follows === true, posts: r.posts === true, quietHours: r.quiet_hours === true, showWords: r.show_words === true },
+      }
+    },
+    async savePush(c) {
+      const { error } = await client.rpc('app_push_save', {
+        p_reactions: c.reactions ?? null,
+        p_comments: c.comments ?? null,
+        p_mentions: c.mentions ?? null,
+        p_likes: c.likes ?? null,
+        p_follows: c.follows ?? null,
+        p_posts: c.posts ?? null,
+        p_quiet_hours: c.quietHours ?? null,
+        p_show_words: c.showWords ?? null,
+      })
+      if (error) throw isMissingFunction(error, 'app_push_save') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async addPushDevice(d, timeZone) {
+      const { error } = await client.rpc('app_push_device_add', { p_endpoint: d.endpoint, p_p256dh: d.p256dh, p_auth: d.auth, p_time_zone: timeZone })
+      if (error) throw isMissingFunction(error, 'app_push_device_add') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async removePushDevice(endpoint) {
+      const { error } = await client.rpc('app_push_device_remove', { p_endpoint: endpoint })
+      if (error) throw isMissingFunction(error, 'app_push_device_remove') ? new AppApiError('not_available') : toAppError(error)
+    },
     async activityNewPosts(before = null, limit = 30) {
       const { data, error } = await client.rpc('app_activity_new_posts', { p_before: before, p_limit: limit })
       if (error) {
@@ -7500,7 +7551,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

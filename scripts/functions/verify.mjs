@@ -81,6 +81,9 @@ export function platformNote(r, text) {
   return parts.join(', ')
 }
 
+/** The worker functions (started by a schedule, never by a browser), and the header each expects its key in. */
+const WORKERS = { 'classify-posts': 'x-classify-worker-key', 'push-notifications': 'x-push-worker-key' }
+
 export async function verify(o, fetchImpl = fetch) {
   const failures = []
   const passes = []
@@ -89,7 +92,7 @@ export async function verify(o, fetchImpl = fetch) {
   if (testMode && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o['base-url'] ?? '')) throw new Error('--base-url, --config-root and --skip-absence are for local tests only (a local --base-url is required)')
   if (!['staging', 'member-production'].includes(o.target)) throw new Error('--target must be staging or member-production')
   if (!['deployed', 'removed'].includes(o.mode)) throw new Error('--mode must be deployed or removed')
-  const fns = o.mode === 'removed' ? ['avatar', 'post-media', 'classify-posts', 'join-waitlist'] : ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts']
+  const fns = o.mode === 'removed' ? ['avatar', 'post-media', 'classify-posts', 'push-notifications', 'join-waitlist'] : ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'push-notifications']
   if (!fns.includes(o.function)) throw new Error(`--function must be one of ${fns.join(', ')} in ${o.mode} mode`)
   if (o.function === 'join-waitlist' && o.target !== 'member-production') throw new Error('join-waitlist is verified absent on member Production only')
   if (o.function === 'classify-posts' && o.mode === 'deployed' && o.target !== 'staging') throw new Error('classify-posts is never deployed to member Production (AI classification is not authorized there), so it is not verified as deployed')
@@ -124,6 +127,9 @@ export async function verify(o, fetchImpl = fetch) {
   if (o.target === 'member-production' && o.function === 'post-media' && approvals.postMediaFunctionApproved !== true) {
     throw new Error('post-media is not approved for member Production (postMediaFunctionApproved is false): it must not be deployed, so it is not verified as deployed')
   }
+  if (o.target === 'member-production' && o.function === 'push-notifications' && approvals.pushNotificationsFunctionApproved !== true) {
+    throw new Error('push-notifications is not approved for member Production (pushNotificationsFunctionApproved is false): it must not be deployed, so it is not verified as deployed')
+  }
   if (!o['source-root']) throw new Error('--source-root (an export of the expected commit) is required')
   const expectedBuild = `${o.commit}.${sourceDigest(o['source-root'], o.function)}`
   const { approved, disallowed } = originsFor(o.target)
@@ -145,9 +151,10 @@ export async function verify(o, fetchImpl = fetch) {
     check(present.length === 0, 'cors', `${what}: no CORS grant (found ${present.join(', ') || 'none'})`)
   }
 
-  if (o.function === 'classify-posts') {
+  const workerKeyHeader = WORKERS[o.function]
+  if (workerKeyHeader) {
     // A worker, not a browser function: no CORS for any origin, the worker key or nothing.
-    const path = 'classify-posts/run'
+    const path = `${o.function}/run`
     for (const origin of [approved, ...disallowed]) {
       let r = await call(path, { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' } })
       await r.body?.cancel?.()
@@ -157,14 +164,14 @@ export async function verify(o, fetchImpl = fetch) {
       noCors(r, `run POST from ${origin}`)
       check(r.status === 401, 'auth', `run POST from ${origin} without the worker key is refused (got ${r.status})`)
     }
-    for (const [what, headers] of [['no worker key', {}], ['a wrong worker key', { 'x-classify-worker-key': 'x'.repeat(40) }], ['a member bearer token', { Authorization: 'Bearer not.a.token' }]]) {
+    for (const [what, headers] of [['no worker key', {}], ['a wrong worker key', { [workerKeyHeader]: 'x'.repeat(40) }], ['a member bearer token', { Authorization: 'Bearer not.a.token' }]]) {
       const r = await call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' })
       const text = await r.text()
       check(r.status === 401, 'auth', `run: ${what} is refused (got ${r.status})`)
       check(/not_signed_in/.test(text), 'auth', `run: ${what} says not_signed_in`)
       common(r, `run (${what})`, text)
     }
-    for (const [what, p, method] of [['GET /run', path, 'GET'], ['another route', 'classify-posts/other', 'POST']]) {
+    for (const [what, p, method] of [['GET /run', path, 'GET'], ['another route', `${o.function}/other`, 'POST']]) {
       const r = await call(p, { method, headers: { 'Content-Type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) })
       await r.body?.cancel?.()
       check(r.status === 404 || r.status === 405, 'auth', `${what} is refused (got ${r.status})`)
@@ -172,7 +179,7 @@ export async function verify(o, fetchImpl = fetch) {
     }
   }
 
-  for (const route of o.function === 'classify-posts' ? [] : ROUTES[o.function]) {
+  for (const route of workerKeyHeader ? [] : ROUTES[o.function]) {
     const path = `${o.function}/${route}`
     // CORS: the approved origin, exactly.
     let r = await call(path, { method: 'OPTIONS', headers: { Origin: approved, 'Access-Control-Request-Method': 'POST' } })
@@ -214,6 +221,7 @@ export async function verify(o, fetchImpl = fetch) {
   if (o.target === 'member-production' && !o.skipAbsence) {
     const absent = ['join-waitlist', 'classify-posts']
     if (approvals.postMediaFunctionApproved !== true) absent.push('post-media')
+    if (approvals.pushNotificationsFunctionApproved !== true) absent.push('push-notifications')
     for (const fn of absent) {
       const r = await call(`${fn}/verify-absent`, { method: 'POST' })
       await r.body?.cancel?.()

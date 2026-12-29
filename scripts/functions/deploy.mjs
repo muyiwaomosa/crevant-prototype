@@ -9,9 +9,10 @@
 //
 // Targets: staging, member-production (never the waitlist project).
 // Functions: avatar, post-media, waitlist-bridge (BL-009), classify-posts
-// (staging only). On member Production, avatar only, unless
-// postMediaFunctionApproved (post-media) or waitlistBridgeFunctionApproved
-// (waitlist-bridge) is true in config/member-production.json on main.
+// (staging only), push-notifications. On member Production, avatar only, unless
+// postMediaFunctionApproved (post-media), waitlistBridgeFunctionApproved
+// (waitlist-bridge) or pushNotificationsFunctionApproved (push-notifications)
+// is true in config/member-production.json on main.
 // classify-posts is NEVER deployed to member Production by this script, whatever
 // any approval says, while AI classification is unauthorized there: on staging
 // it runs only the stand-in provider (no provider key; the real provider
@@ -89,7 +90,7 @@ const VERIFY_WORKFLOW = '.github/workflows/verify-functions.yml'
 const DB_STEP = 'Verify the database identity marker (the first connection; read only)'
 const DAY_MS = 24 * 3600 * 1000
 // The route an unauthenticated POST is sent to after a deploy, to read the served build (refused, changes nothing).
-const SERVED_ROUTE = { avatar: 'upload', 'post-media': 'photo', 'waitlist-bridge': 'photo', 'classify-posts': 'run' }
+const SERVED_ROUTE = { avatar: 'upload', 'post-media': 'photo', 'waitlist-bridge': 'photo', 'classify-posts': 'run', 'push-notifications': 'run' }
 
 class Refused extends Error {}
 const refuse = (m) => { throw new Refused(m) }
@@ -173,9 +174,11 @@ export const releaseBranch = (target) => (target === 'staging' ? STAGING_BRANCH 
 export function allowedFunctions(target, memberApprovals) {
   // BL-009: staging also holds waitlist-handoff (deployed with the waitlist's own procedure, like join-waitlist).
   // classify-posts: staging only (the stand-in provider; it does nothing while content_classification is off).
-  if (target === 'staging') return { deployable: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts'], expected: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'join-waitlist', 'waitlist-handoff'] }
+  if (target === 'staging') return { deployable: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'push-notifications'], expected: ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'push-notifications', 'join-waitlist', 'waitlist-handoff'] }
   const deployable = memberApprovals?.postMediaFunctionApproved === true ? ['avatar', 'post-media'] : ['avatar']
   if (memberApprovals?.waitlistBridgeFunctionApproved === true) deployable.push('waitlist-bridge')
+  // Phone notifications: the worker does nothing while the push_notifications switch is off.
+  if (memberApprovals?.pushNotificationsFunctionApproved === true) deployable.push('push-notifications')
   return { deployable, expected: deployable }
 }
 
@@ -415,7 +418,7 @@ export async function main(argv) {
   const operator = label(o.operator, '--operator')
   if (o.action !== 'deploy' && (typeof o.reason !== 'string' || o.reason.trim().length < 5 || o.reason.length > 300)) refuse('--reason (5 to 300 characters) is required')
   const fn = o.function
-  if (!['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'join-waitlist'].includes(fn)) refuse('--function must be avatar, post-media, waitlist-bridge or classify-posts (join-waitlist: delete from member Production only)')
+  if (!['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'push-notifications', 'join-waitlist'].includes(fn)) refuse('--function must be avatar, post-media, waitlist-bridge, classify-posts or push-notifications (join-waitlist: delete from member Production only)')
   if (STAGING_ONLY_FUNCTIONS.includes(fn) && o.action !== 'delete' && o.target !== 'staging') refuse(`${fn} is deployed to staging only: AI classification is not authorized on member Production`)
   if (fn === 'join-waitlist' && !(o.action === 'delete' && o.target === 'member-production')) refuse('join-waitlist is never deployed or rolled back by this script; it may only be deleted from member Production')
 
@@ -439,7 +442,8 @@ export async function main(argv) {
   if (o.action !== 'delete') {
     if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) refuse('--commit must be a full 40 character commit SHA')
     if (!allowed.deployable.includes(fn)) refuse(fn === 'post-media' ? 'post-media may not be deployed to member Production: postMediaFunctionApproved is false on main (a separate founder approval)'
-      : fn === 'waitlist-bridge' ? 'waitlist-bridge may not be deployed to member Production: waitlistBridgeFunctionApproved is false on main (a separate founder approval)' : `${fn} may not be deployed to ${o.target}`)
+      : fn === 'waitlist-bridge' ? 'waitlist-bridge may not be deployed to member Production: waitlistBridgeFunctionApproved is false on main (a separate founder approval)'
+        : fn === 'push-notifications' ? 'push-notifications may not be deployed to member Production: pushNotificationsFunctionApproved is false on main (a separate founder approval)' : `${fn} may not be deployed to ${o.target}`)
   }
   const phrase = phraseFor(o.action, fn, p.ref, commit ?? '')
   if (o.confirm !== phrase) refuse(`the confirmation phrase must be exactly: ${phrase}`)
