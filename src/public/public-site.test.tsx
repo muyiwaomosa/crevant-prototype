@@ -120,6 +120,12 @@ describe('HOOK', () => {
       ['Discover Splitpost', '/#why'],
     ])
   })
+  it('puts the split screen right under the headline, before the words and buttons (phones see it first)', () => {
+    const order = [...hero().querySelectorAll('h1, [data-testid="hero-scene"], [data-testid="hero-value"], [data-testid="hero-actions"]')].map(
+      (e) => e.getAttribute('data-testid') ?? e.tagName.toLowerCase(),
+    )
+    expect(order).toEqual(['h1', 'hero-scene', 'hero-value', 'hero-actions'])
+  })
   it("pictures the split: the app's reaction screen with the two approved labels, labelled as sample data", () => {
     const scene = hero().querySelector('[data-testid="hero-scene"]')!
     const img = scene.querySelector('img')!
