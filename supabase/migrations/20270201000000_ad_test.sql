@@ -235,7 +235,7 @@ create table ops.ad_test_members (
   primary key (round, member_id)
 );
 create index ad_test_members_by_member on ops.ad_test_members (member_id);
-comment on table ops.ad_test_members is 'Test ads (20270201000000): the group each member was drawn into, by chance, on their first visit of a comparison (round). control: shown no test ads. Kept for the whole comparison; deleted with the account.';
+comment on table ops.ad_test_members is 'Test ads (20270201000000): the group each member was drawn into, by chance, on their first visit of a comparison (round). control: shown none. Kept for the whole comparison; deleted with the account.';
 alter table ops.ad_test_members enable row level security;
 revoke all on table ops.ad_test_members from public, anon, authenticated, service_role;
 
