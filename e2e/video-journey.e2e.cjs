@@ -123,7 +123,8 @@ async function newContext(browser, opts = {}) {
   await ctx.route(`${APP}/**`, async (route) => {
     if (route.request().resourceType() !== 'document') return route.continue()
     try {
-      const res = await route.fetch()
+      // The preview server closes idle connections; only a connection it reset is tried again (never an answer or a check).
+      const res = await route.fetch({ maxRetries: 2 })
       const headers = { ...res.headers() }
       if ((headers['content-type'] || '').includes('text/html')) Object.assign(headers, SECURITY_HEADERS)
       await route.fulfill({ response: res, headers })
