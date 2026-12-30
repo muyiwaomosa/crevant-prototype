@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -38,6 +38,8 @@ import { GuideMoments } from './guideV2'
 import { OfficialProvider } from './officialContext'
 import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
+import { usePageRefreshKey } from './pageRefresh'
+import { PullToRefresh } from './pullToRefresh'
 import { REGISTRATION_MESSAGES } from './registrationMessages'
 import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
 import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
@@ -795,6 +797,7 @@ const HEADER_TOOLS = [
  * Send feedback lives in Help & getting started (founder decision, Dec 1).
  */
 function MemberLayout() {
+  const refreshKey = usePageRefreshKey()
   usePageFocus()
   // Your account lives under Profile: Profile keeps its capsule there (without claiming to be the page).
   const underProfile = useOnAccountPage()
@@ -863,6 +866,7 @@ function MemberLayout() {
               <ScrollRestoration />
             </>
           )}
+          {!chromeHidden && <PullToRefresh />}
           <a
             href="#main"
             hidden={chromeHidden}
@@ -1027,7 +1031,10 @@ function MemberLayout() {
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
                 {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
                 {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}
-                <Outlet />
+                {/* A new key starts the open page over with fresh data (pull to refresh; after accepting an update). */}
+                <Fragment key={refreshKey}>
+                  <Outlet />
+                </Fragment>
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
                 {/* SP-PRODUCT-005E (guide_v2): milestone celebrations, once each, in the polite toast. Nothing while off. */}

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { clearLoadCache } from './loadCache'
+import { notePolicyRefusal } from './policyRefusal'
+import { PULL_DISTANCE } from './pullToRefresh'
 import { clearHandoffs } from './playbackHandoff'
 import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
@@ -14347,6 +14349,75 @@ describe('updated policies: existing members accept a later required version (20
     expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
   })
 
+  it('a document that becomes required while the app is open: the step comes up over the app, and accepting refreshes the page', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    const home = vi.spyOn(api, 'homeFeed')
+    const { container } = renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await waitFor(() => expect(home).toHaveBeenCalled())
+    policy.status = { required: appVersions(), outstanding: ['privacy'] }
+    home.mockImplementationOnce(async () => {
+      notePolicyRefusal()
+      throw new AppApiError('policies_not_accepted')
+    })
+    await act(async () => void (await api.homeFeed(undefined, 'all').catch(() => null)))
+    const layer = await screen.findByRole('dialog', { name: 'Updated Splitpost policies' })
+    // The app is still there, out of reach.
+    expect(container.querySelector('[data-testid="member-shell"]')).toBeTruthy()
+    expect(container.hasAttribute('inert')).toBe(true)
+    const calls = home.mock.calls.length
+    fireEvent.click(within(layer).getByLabelText(/I have read and agree to the updated/))
+    fireEvent.click(within(layer).getByRole('button', { name: 'Accept and continue' }))
+    await waitFor(() => expect(screen.queryByTestId('policy-update')).toBeNull())
+    expect(container.hasAttribute('inert')).toBe(false)
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
+    await waitFor(() => expect(home.mock.calls.length).toBeGreaterThan(calls))
+    // A late refusal of something asked before accepting doesn't bring it back.
+    await act(async () => notePolicyRefusal())
+    expect(screen.queryByTestId('policy-update')).toBeNull()
+  })
+
+  it('what the member is writing is still there after they accept an update that came up over it', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    const { container } = renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    const home = vi.spyOn(api, 'homeFeed')
+    const draft = document.createElement('textarea')
+    draft.value = 'half a thought'
+    container.querySelector('#main')!.append(draft)
+    policy.status = { required: appVersions(), outstanding: ['privacy'] }
+    await act(async () => notePolicyRefusal())
+    fireEvent.click(await screen.findByLabelText(/I have read and agree to the updated/))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    await waitFor(() => expect(screen.queryByTestId('policy-update')).toBeNull())
+    expect(draft.isConnected).toBe(true)
+    expect(home).not.toHaveBeenCalled()
+  })
+
+  it('a refusal while nothing is outstanding, or an unreadable status, changes nothing', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await act(async () => notePolicyRefusal())
+    vi.spyOn(api, 'myPolicyStatus').mockRejectedValue(new AppApiError('network'))
+    await act(async () => notePolicyRefusal())
+    expect(screen.queryByTestId('policy-update')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy()
+  })
+
+  it('a version this build doesn\'t carry offers Reload; the link to the account page works', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: { ...appVersions(), rewards: '9.9-interim' }, outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'your account settings' }))
+    expect(await screen.findByTestId('account-actions')).toBeTruthy()
+    expect(screen.queryByTestId('policy-update')).toBeNull()
+  })
+
   it('shows the bullet points of a text\'s "What changed" section', () => {
     const text = ['# Rules', '', '## What changed in version 1.1', '', '* There is now **one kind** of point.', '* Likes earn nothing.', '', '## 1. Points', '* Not this one.'].join('\n')
     expect(whatChanged(text)).toEqual(['There is now one kind of point.', 'Likes earn nothing.'])
@@ -17399,5 +17470,60 @@ describe('design_v3 (premium redesign, PR A)', () => {
     for (const el of lower) expect(page.contains(el)).toBe(true)
     expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
     expect(within(screen.getByTestId('split-snapshot')).getByText(/No cash value/)).toBeTruthy()
+  })
+})
+
+describe('pull to refresh in an app opened from an iPhone home screen', () => {
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  afterEach(() => {
+    delete nav.standalone
+  })
+  const pull = (el: Element, dx: number, dy: number) => {
+    fireEvent.touchStart(el, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: 100 + dx / 2, clientY: 100 + dy / 2 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: 100 + dx, clientY: 100 + dy }] })
+  }
+  const open = async (standalone: boolean) => {
+    if (standalone) Object.defineProperty(nav, 'standalone', { value: true, configurable: true })
+    const { api } = fakeApi()
+    const home = vi.spyOn(api, 'homeFeed')
+    renderApp('/app', api)
+    const heading = await screen.findByRole('heading', { name: 'Home' })
+    await waitFor(() => expect(home).toHaveBeenCalled())
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))))
+    return { home, heading, calls: home.mock.calls.length }
+  }
+
+  it('pulling far enough and letting go asks for the page again', async () => {
+    const { home, heading, calls } = await open(true)
+    pull(heading, 0, PULL_DISTANCE + 10)
+    expect(screen.getByTestId('pull-to-refresh').getAttribute('data-state')).toBe('ready')
+    expect(home.mock.calls.length).toBe(calls)
+    fireEvent.touchEnd(heading)
+    await waitFor(() => expect(home.mock.calls.length).toBeGreaterThan(calls))
+    expect(screen.getByTestId('pull-to-refresh').getAttribute('data-state')).toBe('refreshing')
+    await waitFor(() => expect(screen.queryByTestId('pull-to-refresh')).toBeNull(), { timeout: 3000 })
+  })
+
+  it('a short pull, a sideways swipe, or a pull with something typed refreshes nothing', async () => {
+    const { home, heading, calls } = await open(true)
+    pull(heading, 0, PULL_DISTANCE - 20)
+    fireEvent.touchEnd(heading)
+    pull(heading, 200, 90)
+    fireEvent.touchEnd(heading)
+    const draft = document.createElement('textarea')
+    draft.value = 'half a thought'
+    document.querySelector('#main')!.append(draft)
+    pull(heading, 0, PULL_DISTANCE + 50)
+    fireEvent.touchEnd(heading)
+    expect(screen.queryByTestId('pull-to-refresh')).toBeNull()
+    expect(home.mock.calls.length).toBe(calls)
+  })
+
+  it('in a browser, which has its own, there is none', async () => {
+    const { home, heading, calls } = await open(false)
+    pull(heading, 0, PULL_DISTANCE + 50)
+    fireEvent.touchEnd(heading)
+    expect(home.mock.calls.length).toBe(calls)
   })
 })

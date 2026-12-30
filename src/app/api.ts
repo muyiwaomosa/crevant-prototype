@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { notePolicyRefusal } from './policyRefusal'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
 import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
@@ -3128,6 +3129,8 @@ export function toAppError(err: PgError): AppApiError {
   const text = `${msg} ${err.details ?? ''}`
   if (err.code === '23505' && /username/.test(text)) return new AppApiError('username_taken')
   // The app functions raise their code as the whole message.
+  // A document became required while the app was open: PolicyGate asks again and shows it (policyRefusal.ts).
+  if (msg === 'policies_not_accepted') notePolicyRefusal()
   if (Object.prototype.hasOwnProperty.call(MESSAGES, msg)) return new AppApiError(msg)
   // Table rules report the constraint's name.
   if (/posts_body_valid/.test(text)) return new AppApiError('posts_body_valid')
