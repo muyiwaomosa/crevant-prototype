@@ -70,6 +70,14 @@ describe('the member app address (app.splitpost.ca)', () => {
     expect(resolveEntry({ hostname: 'APP.SPLITPOST.CA', pathname: '/app', search: '', hash: '' })).toEqual({ kind: 'member' })
   })
 
+  it('serves each member document there, and each at one version (what an earlier required version is linked at)', () => {
+    for (const doc of ['/terms', '/member-privacy', '/community-standards', '/rewards-rules'])
+      for (const p of [doc, `${doc}/`, `${doc}/1.0-interim`, `${doc}/1.6-interim`, `${doc}/2.0`, `${doc}/1.6-interim/`]) expect(app(p), p).toEqual({ kind: 'member' })
+    // Only a published version's form, one level deep, and only under a member document.
+    for (const p of ['/member-privacy/latest', '/member-privacy/0.9', '/member-privacy/1.6-interim/extra', '/member-privacy/1.6-INTERIM', '/member-privacy//evil.example', '/member-privacy1.6-interim', '/privacy/1.6-interim', '/anything/1.6-interim'])
+      expect(app(p), p).toEqual({ kind: 'member', redirectTo: '/app' })
+  })
+
   it('sends everything else (landing page, waitlist, sample tour, old prototype paths) to /app', () => {
     for (const p of [
       '/',
