@@ -4,6 +4,6 @@
   "invitationsApproved": true,
   "postMediaFunctionApproved": true,
   "waitlistBridgeFunctionApproved": false,
-  "pushNotificationsFunctionApproved": false,
+  "pushNotificationsFunctionApproved": true,
   "adsApproved": false
 }
