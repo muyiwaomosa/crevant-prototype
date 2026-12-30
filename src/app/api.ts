@@ -1660,18 +1660,46 @@ export type SwitchFeature =
   | 'push_notifications'
   /** Test ads in the feed (20270201000000): made up ads, counted (created off; on only after privacy notice 1.8). */
   | 'ad_test'
-/** Test ads in the feed, in totals (genuine members only; per ad only from 10 members). */
+/** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
+export type AdTestState = { show: boolean; every: number; hidden: string[] }
+/** What the founder sets: how often, the ad free group, and the assumptions of the simulation (money in cents, shares in percent). */
+export type AdTestSettings = { every: number; control: number; cpmCents: number; cpcCents: number; creator: number; fanPool: number }
+export type AdTestGroup = {
+  members: number
+  visits: number
+  seconds: number
+  /** Likes, comments, reposts and saves. */
+  actions: number
+  views: number
+  day1Due: number
+  day1Back: number
+  day7Due: number
+  day7Back: number
+}
+/** Test ads in the feed, in totals (genuine members only; per ad and per group only from 10 members). */
 export type AdTestReport = {
   on: boolean
   since: string | null
+  /** Members who had at least one in view. */
   members: number
-  seen: number
+  /** Impressions: some of it came on screen. */
+  shown: number
+  /** Viewable impressions: half of it on screen for a second. */
+  viewed: number
   clicks: number
   passed: number
   hidden: number
-  /** First views of posts since the first test ad, by members who can be shown one. */
-  postViews: number
-  byAd: Array<{ ad: string; seen: number; clicks: number; hidden: number }> | null
+  /** Viewable ones over 30 minutes old, and those after which nothing more happened. */
+  settled: number
+  abandoned: number
+  /** First views of posts during visits counted here: everyone's, and those of members who are shown ads. */
+  contentViews: number
+  contentViewsAds: number
+  byAd: Array<{ ad: string; shown: number; viewed: number; clicks: number; hidden: number }> | null
+  groups: { ads: AdTestGroup; control: AdTestGroup } | null
+  settings: AdTestSettings
+  everySince: string | null
+  controlSince: string | null
 }
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
@@ -2235,14 +2263,17 @@ export interface AppApi {
   removePushDevice?(endpoint: string): Promise<void>
   /**
    * Test ads in the feed (20270201000000, awaiting its own member Production release). adTest: null when the database
-   * doesn't have them, the switch is off or this member hasn't accepted a notice that covers them; the ads they hid
+   * doesn't have them, the switch is off or this member hasn't accepted a notice that covers them; what they are shown
    * otherwise. Recording one never throws: a count that is lost is lost, Home is not disturbed.
    */
-  adTest?(): Promise<{ hidden: string[] } | null>
-  adTestSeen?(id: string, ad: string, slot: number): Promise<void>
-  adTestMark?(id: string, what: 'click' | 'pass' | 'hide'): Promise<void>
+  adTest?(): Promise<AdTestState | null>
+  adTestShown?(id: string, ad: string, slot: number): Promise<void>
+  adTestMark?(id: string, what: 'view' | 'click' | 'pass' | 'stay' | 'hide'): Promise<void>
+  /** Splitpost is open: how many seconds of this visit so far. */
+  adTestVisit?(id: string, seconds: number): Promise<void>
   /** Founder: what happened to the test ads, in totals. Null when the database doesn't have them. */
   founderAdTest?(days: number): Promise<AdTestReport | null>
+  founderAdTestSave?(s: AdTestSettings): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -6283,14 +6314,30 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_ad_test')) return null
         throw toAppError(error)
       }
-      const r = (data ?? {}) as { available?: unknown; hidden?: unknown }
-      return r.available === true ? { hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [] } : null
+      const r = (data ?? {}) as { available?: unknown; show?: unknown; every?: unknown; hidden?: unknown }
+      if (r.available !== true) return null
+      const every = Number(r.every)
+      return { show: r.show === true, every: every >= 3 ? every : 5, hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [] }
     },
-    async adTestSeen(id, ad, slot) {
-      await client.rpc('app_ad_test_seen', { p_id: id, p_ad: ad, p_slot: slot }).then(undefined, () => undefined)
+    async adTestShown(id, ad, slot) {
+      await client.rpc('app_ad_test_shown', { p_id: id, p_ad: ad, p_slot: slot }).then(undefined, () => undefined)
     },
     async adTestMark(id, what) {
       await client.rpc('app_ad_test_mark', { p_id: id, p_what: what }).then(undefined, () => undefined)
+    },
+    async adTestVisit(id, seconds) {
+      await client.rpc('app_ad_test_visit', { p_id: id, p_seconds: seconds }).then(undefined, () => undefined)
+    },
+    async founderAdTestSave(s) {
+      const { error } = await client.rpc('app_founder_ad_test_save', {
+        p_every: s.every,
+        p_control: s.control,
+        p_cpm_cents: s.cpmCents,
+        p_cpc_cents: s.cpcCents,
+        p_creator: s.creator,
+        p_fan_pool: s.fanPool,
+      })
+      if (error) throw toAppError(error)
     },
     async founderAdTest(days) {
       const { data, error } = await client.rpc('app_founder_ad_test', { p_days: days })
@@ -6298,18 +6345,40 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_founder_ad_test')) return null
         throw toAppError(error)
       }
-      const r = (data ?? {}) as Record<string, unknown>
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
       const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const groups = r.groups as { ads?: Rec; control?: Rec } | null | undefined
+      const set = (r.settings ?? {}) as Rec
+      const group = (g: Rec): AdTestGroup => ({
+        members: n(g.members),
+        visits: n(g.visits),
+        seconds: n(g.seconds),
+        actions: n(g.actions),
+        views: n(g.views),
+        day1Due: n(g.day1_due),
+        day1Back: n(g.day1_back),
+        day7Due: n(g.day7_due),
+        day7Back: n(g.day7_back),
+      })
       return {
         on: r.on === true,
         since: typeof r.since === 'string' ? r.since : null,
         members: n(r.members),
-        seen: n(r.seen),
+        shown: n(r.shown),
+        viewed: n(r.viewed),
         clicks: n(r.clicks),
         passed: n(r.passed),
         hidden: n(r.hidden),
-        postViews: n(r.post_views),
-        byAd: Array.isArray(r.by_ad) ? (r.by_ad as Array<Record<string, unknown>>).map((a) => ({ ad: String(a.ad), seen: n(a.seen), clicks: n(a.clicks), hidden: n(a.hidden) })) : null,
+        settled: n(r.settled),
+        abandoned: n(r.abandoned),
+        contentViews: n(r.content_views),
+        contentViewsAds: n(r.content_views_ads),
+        byAd: Array.isArray(r.by_ad) ? (r.by_ad as Rec[]).map((a) => ({ ad: String(a.ad), shown: n(a.shown), viewed: n(a.viewed), clicks: n(a.clicks), hidden: n(a.hidden) })) : null,
+        groups: groups?.ads && groups.control ? { ads: group(groups.ads), control: group(groups.control) } : null,
+        settings: { every: n(set.every), control: n(set.control), cpmCents: n(set.cpm_cents), cpcCents: n(set.cpc_cents), creator: n(set.creator), fanPool: n(set.fan_pool) },
+        everySince: typeof r.every_since === 'string' ? r.every_since : null,
+        controlSince: typeof r.control_since === 'string' ? r.control_since : null,
       }
     },
     async pushState(endpoint) {

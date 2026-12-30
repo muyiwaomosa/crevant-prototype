@@ -22,13 +22,15 @@ refuses_with "another function using the table" "create function public.zz_uses_
 refuses_with "the founder's totals missing" "drop function public.app_founder_ad_test(integer);" "expected objects are missing"
 
 q "insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at) values ('$U', 'adtest-rollback@example.test', now(), '{}', now());
-   insert into ops.ad_test_views (id, member_id, ad, slot) values (gen_random_uuid(), '$U', 'coffee', 1);" >/dev/null \
+   insert into ops.ad_test_views (id, member_id, ad, slot) values (gen_random_uuid(), '$U', 'coffee', 1);
+   insert into ops.ad_test_members (round, member_id, grp) values (1, '$U', 'ads');
+   insert into ops.ad_test_visits (id, member_id, round, grp) values (gen_random_uuid(), '$U', 1, 'ads');" >/dev/null \
   || { bad "the test rows could not be added"; finish; }
 others() { q "select concat_ws('|', (select count(*) from public.profiles), (select count(*) from social.posts), (select count(*) from social.post_views),
                                   (select count(*) from sim.points_ledger), (select count(*) from ads.impressions),
                                   (select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches where feature <> 'ad_test'))"; }
 OTHERS_BEFORE=$(others)
-check_then_apply "select to_regclass('ops.ad_test_views') is null
+check_then_apply "select not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'ops' and c.relname like 'ad\_test\_%')
                     and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                     where (n.nspname = 'ops' and p.proname like 'ad\_test\_%') or (n.nspname = 'public' and p.proname ~ '^app_(founder_)?ad_test'))
                     and not exists (select 1 from ops.feature_switches where feature = 'ad_test')

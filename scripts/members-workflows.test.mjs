@@ -2221,9 +2221,9 @@ test('the test ads member Production release: 20270201000000, never held, last o
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > PUSH_RELEASE[0]), AD_TEST_RELEASE)
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
-  // Exactly the four functions the app calls, each with what the app does without it.
+  // Exactly the six functions the app calls, each with what the app does without it.
   const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
-  assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_seen', 'app_founder_ad_test'])
+  assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
   // Created off; nothing economic, no policy requirement, nobody's Clique, no real advertising, no schedule and no request.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`)).replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')
   assert.match(code, /'ad_test'\s*,\s*false/i, 'ad_test is created off')

@@ -762,7 +762,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   ad_test: {
     title: 'Test ads in the feed',
-    body: "Shows a made up ad after every 5 posts on Home, always labelled Test ad, and counts how often it is seen, tapped, scrolled past and hidden. No real advertiser, no money and no points, and nothing about a member chooses which ad they see. The results are in Control Center, Ad test. Only members who accepted the privacy notice that covers them (1.8) are shown any. Real advertising stays apart, behind Ads. Off: no test ad is shown or counted; the results so far stay.",
+    body: "Shows made up ads between posts on Home, always labelled Test ad, and counts how often they are seen, tapped, scrolled past and hidden, and how long visits last. No real advertiser, no money and no points, and nothing about a member chooses which ad they see. The results, how often ads show and the optional ad free group are in Control Center, Ad test. Only members who accepted the privacy notice that covers them (1.8) are shown any. Real advertising stays apart, behind Ads. Off: no test ad is shown or counted; the results so far stay.",
   },
 }
 

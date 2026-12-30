@@ -10,7 +10,7 @@ import { AuthProvider } from '../../auth/AuthProvider'
 import MemberRoutes from '../MemberRoutes'
 import { clearLoadCache } from '../loadCache'
 import { clearSessionCaches } from '../sessionCaches'
-import type { AdTestReport, AppApi, Features, Post } from '../api'
+import type { AdTestReport, AdTestState, AppApi, Features, Post } from '../api'
 import { TEST_ADS } from '../testAds'
 
 const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
@@ -32,9 +32,10 @@ function makeApi(switches: Partial<Features>, extra: Partial<AppApi> = {}, found
     myNotices: async () => [], relationships: async () => [], unseenCreators: async () => [], following: async () => [], homePriority: async () => [],
     homeFeed: async (before?: unknown) => (before ? [] : posts),
     avatarLinks: async () => ({}), photoLinks: async () => ({}), videoLinks: async () => ({}),
-    adTest: vi.fn(async (): Promise<{ hidden: string[] } | null> => ({ hidden: [] })),
-    adTestSeen: vi.fn(async (_id: string, _ad: string, _slot: number) => {}),
-    adTestMark: vi.fn(async (_id: string, _what: 'click' | 'pass' | 'hide') => {}),
+    adTest: vi.fn(async (): Promise<AdTestState | null> => ({ show: true, every: 5, hidden: [] })),
+    adTestVisit: vi.fn(async (_id: string, _s: number) => {}),
+    adTestShown: vi.fn(async (_id: string, _ad: string, _slot: number) => {}),
+    adTestMark: vi.fn(async (_id: string, _what: 'view' | 'click' | 'pass' | 'stay' | 'hide') => {}),
     ...extra,
   }
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof typeof t] : async () => null) }) as unknown as AppApi & typeof known
@@ -109,26 +110,55 @@ describe('test ads on Home', () => {
     expect(r.violations.map((v) => v.id)).toEqual([])
   })
 
-  it('counts one as seen after half of it was up for a second, once, then as passed when they scroll on', async () => {
+  it('an impression as soon as it is on screen, viewable after half of it was up for a second, each once, then passed when they scroll on', async () => {
     const api = makeApi(ON)
     await open(api)
     await home()
     const [ad] = await screen.findAllByTestId('test-ad')
+    expect(api.adTestShown).not.toHaveBeenCalled()
     await show(ad, 0.6)
     await wait(300)
     await show(ad, 0.2)
     await wait(1000)
-    expect(api.adTestSeen).not.toHaveBeenCalled()
+    expect(vi.mocked(api.adTestShown).mock.calls).toEqual([[expect.stringMatching(/^[0-9a-f-]{36}$/), TEST_ADS[0].id, 1]])
     await over(ad)
     expect(api.adTestMark).not.toHaveBeenCalled()
     await show(ad, 0.6)
     await wait(1100)
     await show(ad, 0.9)
     await wait(1100)
-    expect(vi.mocked(api.adTestSeen).mock.calls).toEqual([[expect.stringMatching(/^[0-9a-f-]{36}$/), TEST_ADS[0].id, 1]])
     await over(ad)
     await over(ad)
-    expect(vi.mocked(api.adTestMark).mock.calls).toEqual([[vi.mocked(api.adTestSeen).mock.calls[0][0], 'pass']])
+    const id = vi.mocked(api.adTestShown).mock.calls[0][0]
+    expect(vi.mocked(api.adTestMark).mock.calls).toEqual([[id, 'view'], [id, 'pass']])
+    expect(api.adTestShown).toHaveBeenCalledTimes(1)
+  })
+
+  it('going to another screen from an ad in view is carrying on, not leaving', async () => {
+    const api = makeApi(ON)
+    await open(api)
+    await home()
+    const [ad] = await screen.findAllByTestId('test-ad')
+    await show(ad, 0.6)
+    await wait(1100)
+    cleanup()
+    await wait(0)
+    expect(vi.mocked(api.adTestMark).mock.calls.map((c) => c[1])).toEqual(['view', 'stay'])
+  })
+
+  it('follows how often the founder set', async () => {
+    await open(makeApi(ON, { adTest: async () => ({ show: true, every: 3, hidden: [] }) }))
+    await home()
+    expect(await screen.findAllByTestId('test-ad')).toHaveLength(3)
+  })
+
+  it('the ad free group sees none, and its visits are counted like everyone\'s', async () => {
+    const api = makeApi(ON, { adTest: async () => ({ show: false, every: 5, hidden: [] }) })
+    await open(api)
+    await home()
+    await wait(50)
+    expect(screen.queryByTestId('test-ad')).toBeNull()
+    expect(vi.mocked(api.adTestVisit).mock.calls).toEqual([[expect.stringMatching(/^[0-9a-f-]{36}$/), 0]])
   })
 
   it('a tap counts, says it was a test, and goes nowhere', async () => {
@@ -142,8 +172,8 @@ describe('test ads on Home', () => {
     expect(sheet.textContent).toContain('Nothing is for sale')
     expect(ad.querySelector('a')).toBeNull()
     await wait(0)
-    expect(api.adTestSeen).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(api.adTestMark).mock.calls).toEqual([[vi.mocked(api.adTestSeen).mock.calls[0][0], 'click']])
+    expect(api.adTestShown).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(api.adTestMark).mock.calls).toEqual([[vi.mocked(api.adTestShown).mock.calls[0][0], 'click']])
   })
 
   it('"Why am I seeing this?" explains and is not a tap', async () => {
@@ -151,7 +181,7 @@ describe('test ads on Home', () => {
     await open(api)
     await home()
     fireEvent.click(within((await screen.findAllByTestId('test-ad'))[0]).getByRole('button', { name: 'Why am I seeing this?' }))
-    expect((await screen.findByTestId('test-ad-about')).textContent).toContain('nothing about you chooses them')
+    expect((await screen.findByTestId('test-ad-about')).textContent).toContain('Nothing about you chooses the ads')
     await wait(0)
     expect(api.adTestMark).not.toHaveBeenCalled()
   })
@@ -163,11 +193,11 @@ describe('test ads on Home', () => {
     const [ad] = await screen.findAllByTestId('test-ad')
     fireEvent.click(within(ad).getByRole('button', { name: /^Hide/ }))
     await wait(0)
-    expect(vi.mocked(api.adTestMark).mock.calls[0][1]).toBe('hide')
+    expect(vi.mocked(api.adTestMark).mock.calls.map((c) => c[1])).toEqual(['hide'])
     expect(screen.getAllByTestId('test-ad').map((a) => a.dataset.ad)).toEqual([TEST_ADS[1].id])
     cleanup()
     clearLoadCache()
-    await open(makeApi(ON, { adTest: async () => ({ hidden: [TEST_ADS[0].id] }) }))
+    await open(makeApi(ON, { adTest: async () => ({ show: true, every: 5, hidden: [TEST_ADS[0].id] }) }))
     await home()
     expect((await screen.findAllByTestId('test-ad')).map((a) => a.dataset.ad)).not.toContain(TEST_ADS[0].id)
   })
@@ -176,35 +206,90 @@ describe('test ads on Home', () => {
     ['the switch is off', { ...ON, adTest: false }, {}],
     ['the database lacks them, or this member can\'t be shown them', ON, { adTest: async () => null }],
     ['the look they were drawn for is off', { adTest: true }, {}],
-    ['all of them were hidden', ON, { adTest: async () => ({ hidden: TEST_ADS.map((a) => a.id) }) }],
+    ['all of them were hidden', ON, { adTest: async () => ({ show: true, every: 5, hidden: TEST_ADS.map((a) => a.id) }) }],
   ])('nothing shows when %s', async (_w, switches, extra) => {
     const api = makeApi(switches, extra)
     await open(api)
     await home()
     await wait(50)
     expect(screen.queryByTestId('test-ad')).toBeNull()
-    expect(api.adTestSeen).not.toHaveBeenCalled()
+    if (_w !== 'all of them were hidden' && _w !== 'the look they were drawn for is off') expect(api.adTestVisit).not.toHaveBeenCalled()
+    expect(api.adTestShown).not.toHaveBeenCalled()
   })
 })
 
 describe('the founder\'s results', () => {
-  const report: AdTestReport = { on: true, since: at, members: 14, seen: 4000, clicks: 36, passed: 3520, hidden: 80, postViews: 20000, byAd: [{ ad: 'baking', seen: 4000, clicks: 36, hidden: 80 }] }
-  it('shows what people did and what real ads would bring in', async () => {
+  const g = { members: 20, visits: 60, seconds: 14700, actions: 30, views: 400, day1Due: 20, day1Back: 9, day7Due: 10, day7Back: 3 }
+  const report: AdTestReport = {
+    on: true, since: at, members: 20, shown: 4600, viewed: 4000, clicks: 40, passed: 3520, hidden: 80, settled: 3900, abandoned: 195, contentViews: 22000, contentViewsAds: 20000,
+    byAd: [{ ad: 'baking', shown: 4600, viewed: 4000, clicks: 40, hidden: 80 }], groups: { ads: g, control: { ...g, seconds: 18000, day1Back: 12 } },
+    settings: { every: 5, control: 10, cpmCents: 600, cpcCents: 50, creator: 50, fanPool: 0 }, everySince: at, controlSince: at,
+  }
+  const text = (id: string) => screen.getByTestId(id).textContent
+  it('keeps what was measured apart from what is simulated', async () => {
     await open(makeApi(ON, { founderAdTest: async () => report }, true), '/app/control/ad-test')
-    expect((await screen.findByTestId('ad-test-totals')).textContent).toBe('Ads seen4,000Clicks36Rate0.9%')
-    expect(screen.getByTestId('ad-test-money').textContent).toContain('$10.00$2.00$1.00')
-    expect(screen.getByTestId('ad-test-target').textContent).toBe('$50.00$10.00$5.00')
-    expect(screen.getByTestId('ad-test-away').textContent).toBe('Kept scrolling after an ad88.0%Hid an ad2.0%')
-    expect(screen.getByTestId('ad-test-each').textContent).toContain('Nettlewood Bakes')
+    await screen.findByTestId('ad-test-totals')
+    for (const id of ['ad-test-totals', 'ad-test-each', 'ad-test-away', 'ad-test-views', 'ad-test-groups']) expect(text(id)).toMatch(/^Measured/)
+    expect(text('ad-test-money')).toMatch(/^Simulated/)
+    expect(text('ad-test-totals')).toContain('screen4,600')
+    expect(text('ad-test-totals')).toContain('for a second4,000')
+    expect(text('ad-test-totals')).toContain('each member reached200.0')
+    expect(text('ad-test-totals')).toContain('viewable impressions1.0%')
+    expect(text('ad-test-each')).toContain('Nettlewood Bakes4,000401.0%2.0%')
+    expect(text('ad-test-away')).toContain('Hid the ad2.0%')
+    expect(text('ad-test-away')).toContain('of seeing the ad5.0%')
+    expect(text('ad-test-views')).toContain('someone else22,000')
+    expect(text('ad-test-groups')).toContain('Average visit4m 05s5m 00s')
+    expect(text('ad-test-groups')).toContain('Came back the next day45.0%60.0%')
     const r = await axe.run(screen.getByTestId('ad-test-results'), { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
     expect(r.violations.map((v) => v.id)).toEqual([])
   })
-  it('says so when it is early, off or empty', async () => {
-    await open(makeApi(ON, { founderAdTest: async () => ({ ...report, on: false, members: 2, seen: 12, clicks: 1, byAd: null }) }, true), '/app/control/ad-test')
-    const page = await screen.findByTestId('ad-test-totals').then(() => screen.getByTestId('ad-test-results').textContent)
-    expect(page).toContain('Early days')
-    expect(page).toContain('Test ads are switched off')
-    expect(page).toContain('at least 10 members')
+  it('each price and the split move on their own, and are kept only when saved', async () => {
+    const founderAdTestSave = vi.fn(async () => {})
+    await open(makeApi(ON, { founderAdTest: async () => report, founderAdTestSave }, true), '/app/control/ad-test')
+    const row = async (name: string) => (await within(await screen.findByTestId('ad-test-table')).findByRole('rowheader', { name })).closest('tr')!.textContent
+    expect(await row('1,000 content views bring in')).toBe('1,000 content views bring inCA$1.20CA$1.00')
+    expect(await row('Price needed for CA$10.00')).toBe('Price needed for CA$10.00CA$50.00CA$5.00')
+    fireEvent.change(screen.getByLabelText('Per 1,000 ads (CPM)'), { target: { value: '10' } })
+    expect(await row('1,000 content views bring in')).toBe('1,000 content views bring inCA$2.00CA$1.00')
+    fireEvent.change(screen.getByLabelText('Creators, %'), { target: { value: '40' } })
+    fireEvent.change(screen.getByLabelText('Fan pool, %'), { target: { value: '20' } })
+    expect(await row('Fan pool, 20%')).toBe('Fan pool, 20%CA$0.40CA$0.20')
+    expect(await row('Splitpost, 40%')).toBe('Splitpost, 40%CA$0.80CA$0.40')
+    expect(founderAdTestSave).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep these numbers' }))
+    await wait(0)
+    expect(founderAdTestSave).toHaveBeenCalledWith({ ...report.settings, cpmCents: 1000, creator: 40, fanPool: 20 })
+    fireEvent.change(screen.getByLabelText('Fan pool, %'), { target: { value: '70' } })
+    expect(screen.getByRole('alert').textContent).toContain('more than 100%')
+    expect(screen.queryByTestId('ad-test-table')).toBeNull()
+  })
+  it('how often and the ad free group are set here, within bounds', async () => {
+    const founderAdTestSave = vi.fn(async () => {})
+    await open(makeApi(ON, { founderAdTest: async () => report, founderAdTestSave }, true), '/app/control/ad-test')
+    const form = within(await screen.findByTestId('ad-test-settings'))
+    const save = form.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    fireEvent.change(form.getByLabelText('One ad after this many posts'), { target: { value: '2' } })
+    expect(save.disabled).toBe(true)
+    fireEvent.change(form.getByLabelText('One ad after this many posts'), { target: { value: '8' } })
+    fireEvent.change(form.getByLabelText('Members kept ad free, %'), { target: { value: '20' } })
+    expect(form.getByRole('status').textContent).toContain('new comparison')
+    fireEvent.click(save)
+    await wait(0)
+    expect(founderAdTestSave).toHaveBeenCalledWith({ ...report.settings, every: 8, control: 20 })
+  })
+  it('says so when it is early, off, without groups or empty', async () => {
+    await open(makeApi(ON, { founderAdTest: async () => ({ ...report, on: false, members: 2, viewed: 12, clicks: 0, byAd: null, groups: null }) }, true), '/app/control/ad-test')
+    await screen.findByTestId('ad-test-totals')
+    expect(text('ad-test-results')).toContain('Early days')
+    expect(text('ad-test-results')).toContain('Test ads are switched off')
+    expect(text('ad-test-each')).toContain('at least 10 members')
+    expect(text('ad-test-groups')).toContain('both groups have at least 10')
+    cleanup()
+    await open(makeApi(ON, { founderAdTest: async () => ({ ...report, contentViewsAds: 0, groups: null, settings: { ...report.settings, control: 0 } }) }, true), '/app/control/ad-test')
+    await screen.findByTestId('ad-test-totals')
+    expect(text('ad-test-groups')).toContain('no ad free group')
+    expect(text('ad-test-money')).toContain('fills in once')
     cleanup()
     await open(makeApi(ON, { founderAdTest: async () => null }, true), '/app/control/ad-test')
     expect(await screen.findByText(/isn.t ready here yet/)).toBeTruthy()

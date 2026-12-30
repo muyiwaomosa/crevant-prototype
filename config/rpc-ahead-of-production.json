@@ -81,10 +81,6 @@
       "migration": "20270201000000_ad_test.sql",
       "note": "Behind ad_test (off). adTest returns null when missing, so Home shows no test ad. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
     },
-    "app_ad_test_seen": {
-      "migration": "20270201000000_ad_test.sql",
-      "note": "Behind ad_test (off). Called only for a test ad on screen, which needs app_ad_test; a failed call is ignored. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
-    },
     "app_ad_test_mark": {
       "migration": "20270201000000_ad_test.sql",
       "note": "Behind ad_test (off). Called only for a test ad on screen, which needs app_ad_test; a failed call is ignored. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
@@ -92,6 +88,18 @@
     "app_founder_ad_test": {
       "migration": "20270201000000_ad_test.sql",
       "note": "Founder only. founderAdTest returns null when missing: Control Center shows no way to the results and the page says the test is not ready. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
+    },
+    "app_ad_test_shown": {
+      "migration": "20270201000000_ad_test.sql",
+      "note": "Behind ad_test (off). Called only for a test ad on screen, which needs app_ad_test; a failed call is ignored. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
+    },
+    "app_ad_test_visit": {
+      "migration": "20270201000000_ad_test.sql",
+      "note": "Behind ad_test (off). Called only once app_ad_test says the test is on for the member; a failed call is ignored. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
+    },
+    "app_founder_ad_test_save": {
+      "migration": "20270201000000_ad_test.sql",
+      "note": "Founder only. Called only from the results page, which needs app_founder_ad_test; a failure is shown and nothing is saved. Tests: src/app/v8/testAds.test.tsx; src/app/api.adTest.test.ts."
     }
   }
 }

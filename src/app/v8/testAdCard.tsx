@@ -8,8 +8,10 @@ import { adPlaces, TEST_ADS, type TestAdCopy } from '../testAds'
 import './testAd.css'
 
 /**
- * Test ads in the feed (ad_test; founder, Dec 30, 2026; docs/AD-TEST.md): one after every 5 posts on Home, always labelled
- * "Test ad". What is counted: seen (half of it on screen for a second), tapped, scrolled on past, hidden. Each once.
+ * Test ads in the feed (ad_test; founder, Dec 30, 2026; docs/AD-TEST.md): one after every few posts on Home (5 unless the founder
+ * changes it), always labelled "Test ad". What is counted: shown (some of it on screen), in view (half of it for a second),
+ * tapped, scrolled on past, left some other way, hidden. Each once. The ad free group is shown none (useAdTestVisit counts
+ * the visits of both groups).
  * Nothing shows until the switch is on and the database says this member can be shown them (app_ad_test).
  */
 export type TestAdPlace = { ad: TestAdCopy; slot: number; reached: () => void; hide: () => void }
@@ -21,8 +23,9 @@ const NOBODY: ReadonlyMap<string, TestAdPlace> = new Map()
 export function useTestAds(before: number): TestAdPlaces | null {
   const api = useAppApi()
   const v3 = useDesignV3On()
-  const on = useFeaturesState()?.adTest === true && v3 && !!api.adTest && !!api.adTestSeen && !!api.adTestMark
+  const on = useFeaturesState()?.adTest === true && v3 && !!api.adTest && !!api.adTestShown && !!api.adTestMark
   const [pool, setPool] = useState<readonly TestAdCopy[] | null>(null)
+  const [every, setEvery] = useState(5)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
   // A different first ad each visit, so none of them is always the one people see first.
   const [turn] = useState(() => Math.floor(Math.random() * TEST_ADS.length))
@@ -31,7 +34,11 @@ export function useTestAds(before: number): TestAdPlaces | null {
     if (!on) return setPool(null)
     let live = true
     api.adTest!().then(
-      (s) => live && setPool(s && TEST_ADS.filter((a) => !s.hidden.includes(a.id))),
+      (s) => {
+        if (!live) return
+        setEvery(s?.every ?? 5)
+        setPool(s?.show ? TEST_ADS.filter((a) => !s.hidden.includes(a.id)) : null)
+      },
       () => {},
     )
     return () => {
@@ -41,7 +48,7 @@ export function useTestAds(before: number): TestAdPlaces | null {
   if (!on || !pool || pool.length === 0) return null
   return {
     place(ids, more) {
-      const places = adPlaces(ids, before, kept.current, more)
+      const places = adPlaces(ids, before, kept.current, more, every)
       if (places.length === 0) return NOBODY
       const out = new Map<string, TestAdPlace>()
       places.forEach((id, i) => {
@@ -61,14 +68,21 @@ export function TestAd({ place }: { place: TestAdPlace }) {
   const ref = useRef<HTMLElement>(null)
   const [id] = useState(() => crypto.randomUUID())
   const [open, setOpen] = useState<'tapped' | 'why' | null>(null)
-  const seen = useRef<Promise<void> | null>(null)
-  const passed = useRef(false)
+  // Each step waits for the one before, so nothing is marked on a row that isn't there yet.
+  const line = useRef<Promise<void> | null>(null)
+  const viewed = useRef(false)
+  const went = useRef(false)
   const reached = useRef(place.reached)
   reached.current = place.reached
 
-  const markSeen = useCallback(() => (seen.current ??= api.adTestSeen!(id, ad.id, slot)), [api, id, ad.id, slot])
-  // Tapping or hiding one means it was seen, however quickly.
-  const mark = (what: 'click' | 'hide') => void markSeen().then(() => api.adTestMark!(id, what))
+  const shown = useCallback(() => (line.current ??= api.adTestShown!(id, ad.id, slot)), [api, id, ad.id, slot])
+  const mark = useCallback(
+    (what: 'view' | 'click' | 'pass' | 'stay' | 'hide') => {
+      if (what === 'view') viewed.current = true
+      line.current = shown().then(() => api.adTestMark!(id, what))
+    },
+    [api, id, shown],
+  )
 
   useEffect(() => {
     const el = ref.current
@@ -78,19 +92,22 @@ export function TestAd({ place }: { place: TestAdPlace }) {
     let done = false
     const clock = () => {
       clearTimeout(timer)
-      if (!done && half && !seen.current && document.visibilityState === 'visible') timer = setTimeout(() => void markSeen(), 1000)
+      if (!done && half && !viewed.current && document.visibilityState === 'visible') timer = setTimeout(() => mark('view'), 1000)
     }
     const io = new IntersectionObserver(
       (entries) => {
         const e = entries[entries.length - 1]
         if (done || !e) return
-        if (e.isIntersecting) reached.current()
+        if (e.isIntersecting) {
+          reached.current()
+          void shown()
+        }
         half = e.isIntersecting && e.intersectionRatio >= 0.5
         clock()
-        // Left over the top after being seen: they scrolled on.
-        if (!e.isIntersecting && e.boundingClientRect.height > 0 && e.boundingClientRect.bottom <= 0 && seen.current && !passed.current) {
-          passed.current = true
-          void seen.current.then(() => api.adTestMark!(id, 'pass'))
+        // Off screen after being in view: over the top means they scrolled on; under the bottom, that they went back up.
+        if (!e.isIntersecting && e.boundingClientRect.height > 0 && viewed.current && !went.current && document.visibilityState === 'visible') {
+          went.current = true
+          mark(e.boundingClientRect.bottom <= 0 ? 'pass' : 'stay')
         }
       },
       { threshold: [0, 0.5] },
@@ -102,8 +119,13 @@ export function TestAd({ place }: { place: TestAdPlace }) {
       clearTimeout(timer)
       io.disconnect()
       document.removeEventListener('visibilitychange', clock)
+      // Gone while the app is still open: they went to another screen. (Closing the app never gets here.)
+      if (viewed.current && !went.current) {
+        went.current = true
+        mark('stay')
+      }
     }
-  }, [api, id, markSeen])
+  }, [mark, shown])
 
   return (
     <aside ref={ref} className="v8ta" aria-label={`Test ad: ${ad.name}`} data-testid="test-ad" data-ad={ad.id} data-slot={slot}>
@@ -132,6 +154,7 @@ export function TestAd({ place }: { place: TestAdPlace }) {
         <button
           type="button"
           onClick={() => {
+            went.current = true
             mark('hide')
             place.hide()
           }}
@@ -145,8 +168,8 @@ export function TestAd({ place }: { place: TestAdPlace }) {
             Nothing is for sale here, and {ad.name} is made up. We&apos;re finding out how ads feel on Splitpost before we show any real ones.
           </p>
           <p>
-            We count how often test ads are seen, tapped, scrolled past and hidden. Everyone gets the same ads: nothing about you chooses them. They never earn or
-            cost points.
+            We count how often test ads are seen, tapped, scrolled past and hidden, and how long Splitpost is open. Nothing about you chooses the ads. They never
+            earn or cost points.
           </p>
           <button type="button" className="v8ta-go" onClick={() => setOpen(null)}>
             Back to Home
@@ -155,4 +178,64 @@ export function TestAd({ place }: { place: TestAdPlace }) {
       </Sheet>
     </aside>
   )
+}
+
+/** How often an open visit is reported, and how long away makes the next one new. */
+export const VISIT_EVERY_MS = 30_000
+export const VISIT_GAP_MS = 30 * 60_000
+
+/**
+ * While the test is on for this member (in either group): how long Splitpost is open on screen, so the ad free group can be
+ * compared. Seconds only, never what was looked at. Nothing at all is counted otherwise.
+ */
+export function useAdTestVisit() {
+  const api = useAppApi()
+  const on = useFeaturesState()?.adTest === true && !!api.adTest && !!api.adTestVisit
+  useEffect(() => {
+    if (!on) return
+    let stop = () => {}
+    let live = true
+    api.adTest!().then(
+      (s) => {
+        if (!live || !s) return
+        let id = crypto.randomUUID()
+        let sum = 0
+        let from = document.visibilityState === 'visible' ? Date.now() : 0
+        let left = Date.now()
+        const send = () => void api.adTestVisit!(id, Math.round((sum + (from ? Date.now() - from : 0)) / 1000))
+        const change = () => {
+          if (document.visibilityState === 'visible') {
+            if (from) return
+            if (Date.now() - left >= VISIT_GAP_MS) {
+              id = crypto.randomUUID()
+              sum = 0
+            }
+            from = Date.now()
+          } else if (from) {
+            left = Date.now()
+            sum += left - from
+            from = 0
+          }
+          send()
+        }
+        if (from) send()
+        const tick = setInterval(() => from && send(), VISIT_EVERY_MS)
+        document.addEventListener('visibilitychange', change)
+        stop = () => {
+          clearInterval(tick)
+          document.removeEventListener('visibilitychange', change)
+        }
+      },
+      () => {},
+    )
+    return () => {
+      live = false
+      stop()
+    }
+  }, [api, on])
+}
+
+export function AdTestVisit() {
+  useAdTestVisit()
+  return null
 }

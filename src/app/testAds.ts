@@ -13,23 +13,24 @@ export const TEST_ADS: readonly TestAdCopy[] = [
 ]
 export const testAdName = (id: string) => TEST_ADS.find((a) => a.id === id)?.name ?? id
 
-/** One ad after this many posts. */
-export const POSTS_PER_AD = 5
+/** How often the founder can have one show (ops.ad_test_settings has the same bounds). */
+export const EVERY_MIN = 3
+export const EVERY_MAX = 30
 
 /**
- * The posts an ad goes after (pure). `ids` are the posts on Home in order, without folded ones; `before` is how many the
+ * The posts an ad goes after (pure): one after `every` posts. `ids` are the posts on Home in order, without folded ones; `before` is how many the
  * member already passed above them (the Clique's new posts, which are never split by an ad). Places in `kept` are ones the
  * member has already reached: they stay where they are even when posts above fold away. Never after the last post.
  */
-export function adPlaces(ids: readonly string[], before: number, kept: ReadonlySet<string>, more: boolean): string[] {
+export function adPlaces(ids: readonly string[], before: number, kept: ReadonlySet<string>, more: boolean, every: number): string[] {
   const out: string[] = []
   // However many came first, at least one post of the list itself goes before an ad.
-  let since = Math.min(before, POSTS_PER_AD - 1)
+  let since = Math.min(before, every - 1)
   const lastKept = ids.reduce((at, id, i) => (kept.has(id) ? i : at), -1)
   ids.forEach((id, i) => {
     since += 1
     const last = i === ids.length - 1 && !more
-    if (kept.has(id) || (i > lastKept && since >= POSTS_PER_AD && !last)) {
+    if (kept.has(id) || (i > lastKept && since >= every && !last)) {
       out.push(id)
       since = 0
     }

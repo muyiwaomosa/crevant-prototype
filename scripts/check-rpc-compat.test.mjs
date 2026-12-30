@@ -622,5 +622,5 @@ test('recording the phone notifications apply makes exactly its entries stale; e
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_PUSH || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
-  assert.deepEqual(Object.keys(AFTER_PUSH).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_seen', 'app_founder_ad_test'])
+  assert.deepEqual(Object.keys(AFTER_PUSH).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
 })

@@ -7,8 +7,8 @@
 -- The everyday way back needs no database change: switch ad_test off in Control Center. No test ad is shown or counted
 -- then, and the totals so far stay readable.
 --
--- The recorded test ad views are deleted, and with them the results: copy the figures first. public.app_features is
--- restored exactly as 20270131990000 wrote it; the functions, the table, the ad_test switch (its change history in
+-- The recorded test ad views, visits, groups and settings are deleted, and with them the results: copy the figures first. public.app_features is
+-- restored exactly as 20270131990000 wrote it; the functions, the tables, the ad_test switch (its change history in
 -- ops.feature_switch_events is kept) and the migration record are removed.
 --
 -- Refuses, changing nothing, if the record or an object is missing, a later migration is recorded, ad_test is on (switch
@@ -39,10 +39,17 @@ begin
   if not exists (select 1 from supabase_migrations.schema_migrations where version = '20270201000000')
      or not exists (select 1 from ops.feature_switches where feature = 'ad_test')
      or to_regclass('ops.ad_test_views') is null
+     or to_regclass('ops.ad_test_settings') is null
+     or to_regclass('ops.ad_test_members') is null
+     or to_regclass('ops.ad_test_visits') is null
      or to_regprocedure('public.app_ad_test()') is null
-     or to_regprocedure('public.app_ad_test_seen(uuid, text, integer)') is null
+     or to_regprocedure('public.app_ad_test_shown(uuid, text, integer)') is null
      or to_regprocedure('public.app_ad_test_mark(uuid, text)') is null
+     or to_regprocedure('public.app_ad_test_visit(uuid, integer)') is null
      or to_regprocedure('public.app_founder_ad_test(integer)') is null
+     or to_regprocedure('public.app_founder_ad_test_save(integer, integer, integer, integer, integer, integer)') is null
+     or to_regprocedure('ops.ad_test_setting()') is null
+     or to_regprocedure('ops.ad_test_group(uuid)') is null
      or to_regprocedure('ops.ad_test_report(integer)') is null
      or to_regprocedure('ops.ad_test_counted(uuid)') is null
      or to_regprocedure('ops.ad_test_notice_accepted(uuid)') is null
@@ -59,9 +66,13 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema')
       and p.oid not in ('public.app_ad_test()'::regprocedure,
-                        'public.app_ad_test_seen(uuid, text, integer)'::regprocedure,
+                        'public.app_ad_test_shown(uuid, text, integer)'::regprocedure,
                         'public.app_ad_test_mark(uuid, text)'::regprocedure,
+                        'public.app_ad_test_visit(uuid, integer)'::regprocedure,
                         'public.app_founder_ad_test(integer)'::regprocedure,
+                        'public.app_founder_ad_test_save(integer, integer, integer, integer, integer, integer)'::regprocedure,
+                        'ops.ad_test_setting()'::regprocedure,
+                        'ops.ad_test_group(uuid)'::regprocedure,
                         'ops.ad_test_report(integer)'::regprocedure,
                         'ops.ad_test_counted(uuid)'::regprocedure,
                         'ops.ad_test_notice_accepted(uuid)'::regprocedure,
@@ -200,13 +211,20 @@ end;
 $$;
 
 drop function public.app_ad_test();
-drop function public.app_ad_test_seen(uuid, text, integer);
+drop function public.app_ad_test_shown(uuid, text, integer);
 drop function public.app_ad_test_mark(uuid, text);
+drop function public.app_ad_test_visit(uuid, integer);
 drop function public.app_founder_ad_test(integer);
+drop function public.app_founder_ad_test_save(integer, integer, integer, integer, integer, integer);
 drop function ops.ad_test_report(integer);
+drop function ops.ad_test_group(uuid);
+drop function ops.ad_test_setting();
 drop function ops.ad_test_counted(uuid);
 drop function ops.ad_test_notice_accepted(uuid);
 drop table ops.ad_test_views;
+drop table ops.ad_test_visits;
+drop table ops.ad_test_members;
+drop table ops.ad_test_settings;
 
 -- The switch, and the switch list without it (every other switch kept, in order; its history is kept).
 delete from ops.feature_switches where feature = 'ad_test';
@@ -232,7 +250,7 @@ delete from supabase_migrations.schema_migrations where version = '2027020100000
 select current_setting('crevant.rollback_mode') = 'apply' as apply \gset
 \if :apply
   commit;
-  \echo 'Applied: test ads are removed (the recorded test ad views deleted), app_features is as before; every member, post, comment, ledger row and other switch was kept, and the migration record was removed.'
+  \echo 'Applied: test ads are removed (the recorded views, visits, groups and settings deleted), app_features is as before; every member, post, comment, ledger row and other switch was kept, and the migration record was removed.'
 \else
   rollback;
   \echo 'Check only: every check and the removal succeeded inside the transaction, and all of it was rolled back. Nothing changed.'
