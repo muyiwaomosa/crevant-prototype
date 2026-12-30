@@ -110,7 +110,7 @@ function Results() {
 
 /** The part a figure belongs to, said on every card: what happened, or what would. */
 const Kind = ({ simulated = false }: { simulated?: boolean }) => (
-  <span className={`inline-block px-2 py-0.5 text-xs font-bold ${simulated ? 'bg-[#ffd166] text-[#101a36]' : 'bg-[#a8d9cf] text-[#101a36]'}`}>{simulated ? 'Simulated' : 'Measured'}</span>
+  <span className={`inline-block px-2 py-0.5 text-xs font-bold ${simulated ? 'bg-spark-400 text-on-accent-2' : 'bg-accent-2 text-on-accent-2'}`}>{simulated ? 'Simulated' : 'Measured'}</span>
 )
 function Section({ title, simulated, testId, children }: { title: string; simulated?: boolean; testId: string; children: ReactNode }) {
   return (
