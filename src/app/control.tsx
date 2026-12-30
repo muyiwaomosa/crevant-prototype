@@ -756,6 +756,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Photos in comments',
     body: "Members can add one photo to a comment or a reply, with or without words, up to 20 a day; each also counts toward the shared 30 photo uploads a day (and none after 10 photo posts in a day). Photos are re-encoded with no location or camera details kept, follow the photo switch and audience, show only to people who can see the comment, and can be reported; a photo never earns points. Needs Conversations and Photos on. Keep this off until Production requires privacy notice 1.6 (the founder's policy requirement run is confirmed). Off: nobody can add a photo to a comment; photos already in comments still show.",
   },
+  push_notifications: {
+    title: 'Phone notifications',
+    body: "Members who turn it on get notifications on their phone or computer: reactions, comments and mentions right away; likes and new followers in one summary a day; quiet from 10 pm to 8 am. Each member chooses which, and whether names and words show on the lock screen. They are offered once, after a post goes up, and always in Settings. Only members who accepted the privacy notice that covers them (1.7) are offered or sent anything, nobody's Clique is ever mentioned, and they never carry points. Needs the notifications worker deployed and scheduled (docs/PUSH-NOTIFICATIONS.md). Off: nothing is offered or sent; every choice is kept.",
+  },
 }
 
 export function SwitchesPanel() {

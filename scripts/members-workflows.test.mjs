@@ -55,9 +55,13 @@ const BEFORE_V83_RELEASE = 'scripts/fixtures/members-before-v83-release'
 // comment_photos, is created off and stays off until the founder's privacy notice 1.6 requirement run is confirmed.
 // Awaiting its own member Production apply: every older copy keeps it held, as for CHAMPIONS_RELEASE.
 const V83_PHOTOS_RELEASE = ['20270131980000']
+// Phone notifications ("Build notifications", Dec 29, 2026; the screens approved, the Production release not yet): one new
+// forward migration, 20270131990000, appended after 20270131980000 as a reviewed independent migration without ever being
+// held. Its switch, push_notifications, is created off. Awaiting its own member Production apply.
+const PUSH_RELEASE = ['20270131990000']
 // Never held, so every older copy (which predates them) keeps them held, as held lines of their own.
-const NEVER_HELD_RELEASES = [...CHAMPIONS_RELEASE, ...V83_RELEASE, ...V83_PHOTOS_RELEASE]
-const championsHeldInCopies = () => NEVER_HELD_RELEASES.map((v) => `${v} released later without ever being held (${CHAMPIONS_RELEASE.includes(v) ? 'CHAMPIONS_RELEASE' : V83_RELEASE.includes(v) ? 'V83_RELEASE' : 'V83_PHOTOS_RELEASE'}; older test copies only)`)
+const NEVER_HELD_RELEASES = [...CHAMPIONS_RELEASE, ...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE]
+const championsHeldInCopies = () => NEVER_HELD_RELEASES.map((v) => `${v} released later without ever being held (${CHAMPIONS_RELEASE.includes(v) ? 'CHAMPIONS_RELEASE' : V83_RELEASE.includes(v) ? 'V83_RELEASE' : V83_PHOTOS_RELEASE.includes(v) ? 'V83_PHOTOS_RELEASE' : 'PUSH_RELEASE'}; older test copies only)`)
 const newHeldLines = (root) => [...new Map([join(BEFORE_SP_UX_003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP_ACT_001_RELEASE, 'members-held-migrations.txt'), join(BEFORE_REFERRAL_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SAMPLE_MEDIA_RELEASE, 'members-held-migrations.txt'), join(BEFORE_UX13_RELEASE, 'members-held-migrations.txt'), join(BEFORE_PRODUCT003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP004A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP005A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP007_RELEASE, 'members-held-migrations.txt'), join(BEFORE_DESIGN_V3_RELEASE, 'members-held-migrations.txt'), join(BEFORE_V81_RELEASE, 'members-held-migrations.txt'), join(BEFORE_CHAMPIONS_RELEASE, 'members-held-migrations.txt'), 'supabase/members-held-migrations.txt']
   .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
   .concat(championsHeldInCopies()).sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14))).map((l) => [l.slice(0, 14), l])).values()]
@@ -307,9 +311,11 @@ test('founder-only photos are approved, invitations are approved for controlled 
   assert.equal(approvals.postMediaFunctionApproved, true, 'post-media may be deployed to member Production (founder-only photos)')
   // BL-009: the waitlist bridge stays off member Production until separately approved.
   assert.equal(approvals.waitlistBridgeFunctionApproved, false, 'waitlist-bridge is not deployed to member Production yet')
+  // Phone notifications: the worker stays off member Production until separately approved.
+  assert.equal(approvals.pushNotificationsFunctionApproved, false, 'push-notifications is not deployed to member Production yet')
   // SP-UX-002 UX-47: advertising stays off member Production (no switch, no live campaign) until approved.
   assert.equal(approvals.adsApproved, false, 'advertising is not approved for member Production')
-  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['adsApproved', 'invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'waitlistBridgeFunctionApproved'])
+  assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['adsApproved', 'invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'pushNotificationsFunctionApproved', 'waitlistBridgeFunctionApproved'])
   // The member check enforces it: the ads switch on, or a live campaign, fails while adsApproved is false (the default).
   const check001 = read('supabase/tests-members/001_member_production.sql')
   assert.match(check001, /\\if :\{\?ads_approved\}\n\\else\n  \\set ads_approved false\n\\endif/)
@@ -1933,7 +1939,7 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
   const allow = JSON.parse(read('scripts/fixtures/members-before-v81-ledger/rpc-ahead-of-production.json'))
   const now = JSON.parse(read('config/rpc-ahead-of-production.json'))
   // (Entries of migrations written after it, awaiting their own release, aside: V83_PHOTOS_RELEASE.)
-  for (const k of Object.keys(now.rpcs)) if (!V83_PHOTOS_RELEASE.includes(now.rpcs[k].migration.slice(0, 14))) assert.deepEqual(now.rpcs[k], allow.rpcs[k], k)
+  for (const k of Object.keys(now.rpcs)) if (![...V83_PHOTOS_RELEASE, ...PUSH_RELEASE].includes(now.rpcs[k].migration.slice(0, 14))) assert.deepEqual(now.rpcs[k], allow.rpcs[k], k)
   for (const k of ['app_champions', 'app_champions_opt_in', 'app_champions_set_show', 'app_reactions_feed', 'app_top_reactions']) assert.ok(!(k in now.rpcs), `${k}: its apply is recorded`)
   const was = JSON.parse(read(`${BEFORE_CHAMPIONS_RELEASE}/rpc-ahead-of-production.json`))
   const moved = { app_champions: '20270131700000_v81_champions_member.sql', app_champions_opt_in: '20270131700000_v81_champions_member.sql',
@@ -2082,11 +2088,11 @@ test('the v8.3 video-only reactions member Production release: 20270131970000, n
   }
   // Appended as a reviewed independent migration, last (the migrations written after it, awaiting their own release,
   // aside: V83_PHOTOS_RELEASE, appended after it).
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !V83_RELEASE.includes(l.slice(0, 14)) && !V83_PHOTOS_RELEASE.includes(l.slice(0, 14))), lines(`${BEFORE_V83_RELEASE}/members-independent-migrations.txt`))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !V83_PHOTOS_RELEASE.includes(l.slice(0, 14))).slice(-V83_RELEASE.length).map((l) => l.slice(0, 14)), V83_RELEASE)
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => ![...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE].includes(l.slice(0, 14))), lines(`${BEFORE_V83_RELEASE}/members-independent-migrations.txt`))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => ![...V83_PHOTOS_RELEASE, ...PUSH_RELEASE].includes(l.slice(0, 14))).slice(-V83_RELEASE.length).map((l) => l.slice(0, 14)), V83_RELEASE)
   // No new RPC: the allowlist is unchanged (the entries of migrations written after it aside: V83_PHOTOS_RELEASE).
   const allowNow = JSON.parse(read('config/rpc-ahead-of-production.json'))
-  assert.deepEqual({ ...allowNow, rpcs: Object.fromEntries(Object.entries(allowNow.rpcs).filter(([, e]) => !V83_PHOTOS_RELEASE.includes(e.migration.slice(0, 14)))) },
+  assert.deepEqual({ ...allowNow, rpcs: Object.fromEntries(Object.entries(allowNow.rpcs).filter(([, e]) => ![...V83_PHOTOS_RELEASE, ...PUSH_RELEASE].includes(e.migration.slice(0, 14)))) },
     JSON.parse(read(`${BEFORE_V83_RELEASE}/rpc-ahead-of-production.json`)))
   // What it replaces: exactly the two take functions, each last defined by a released (independent) migration.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith('20270131970000_'))}`))
@@ -2119,14 +2125,15 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
     assert.ok(lines('supabase/members-held-migrations.txt').every((l) => l.slice(0, 14) < v), `${v} is newer than every held migration`)
   }
   // Appended as reviewed independent migrations, in order: the video-only reactions, then photos in comments, last.
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !V83_RELEASE.includes(l.slice(0, 14)) && !V83_PHOTOS_RELEASE.includes(l.slice(0, 14))), lines(`${BEFORE_V83_RELEASE}/members-independent-migrations.txt`))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-2).map((l) => l.slice(0, 14)), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => ![...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE].includes(l.slice(0, 14))), lines(`${BEFORE_V83_RELEASE}/members-independent-migrations.txt`))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !PUSH_RELEASE.includes(l.slice(0, 14))).slice(-2).map((l) => l.slice(0, 14)), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
   // The release plan from main: member Production was applied through 20270131800000, so the member subset after it is
   // exactly the two v8.3 migrations, oldest first (only 20270131980000 once 20270131970000's apply is recorded). Both
   // were applied together by release run 52185436939 (Dec 27, 2026; plan run 52183131888 listed exactly the two), and
   // that apply is recorded (appliedThrough 20270131980000): nothing after it is left to release.
   const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
-  const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
+  // (Written after it and awaiting its own release: PUSH_RELEASE, aside here, below in its own test.)
+  const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n').filter((v) => !PUSH_RELEASE.includes(v))
   assert.deepEqual(unheld.filter((v) => v > '20270131800000'), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
   assert.deepEqual(unheld.filter((v) => v > V83_RELEASE[0]), V83_PHOTOS_RELEASE)
   assert.equal(applied, V83_PHOTOS_RELEASE[0], 'the v8.3 apply is recorded: member Production is applied through 20270131980000')
@@ -2142,7 +2149,7 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
   // entries of the applied migration, app_add_comment_photo (scripts/check-rpc-compat.test.mjs).
   const allowNow = JSON.parse(read('scripts/fixtures/members-before-v83-ledger/rpc-ahead-of-production.json'))
   const now = JSON.parse(read('config/rpc-ahead-of-production.json'))
-  for (const k of Object.keys(now.rpcs)) assert.deepEqual(now.rpcs[k], allowNow.rpcs[k], k)
+  for (const k of Object.keys(now.rpcs)) if (!PUSH_RELEASE.includes(now.rpcs[k].migration.slice(0, 14))) assert.deepEqual(now.rpcs[k], allowNow.rpcs[k], k)
   assert.deepEqual(Object.keys(allowNow.rpcs).filter((k) => !(k in now.rpcs)), ['app_add_comment_photo'], 'app_add_comment_photo: its apply is recorded')
   const was = JSON.parse(read(`${BEFORE_V83_RELEASE}/rpc-ahead-of-production.json`))
   for (const k of Object.keys(was.rpcs)) assert.deepEqual(allowNow.rpcs[k], was.rpcs[k], k)
@@ -2160,9 +2167,35 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
     const c = checks.find((l) => l.endsWith(` ${v}`))
     assert.ok(c && existsSync(`supabase/tests/${c.split(' ')[0]}`), `${v} has its own member check`)
   }
-  assert.deepEqual(checks.slice(-2).map((l) => l.split(' ')[1]), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
+  assert.deepEqual(checks.filter((l) => !PUSH_RELEASE.includes(l.split(' ')[1])).slice(-2).map((l) => l.split(' ')[1]), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
   assert.ok(existsSync('scripts/db/staging-rollback-v83-comment-photos.sql') && existsSync('scripts/db/rollback-v83-comment-photos-test.sh'), 'its rollback and the rollback test')
   const rollbackTest = read('scripts/db/rollback-test.sh')
   const photosAt = rollbackTest.indexOf('"20270131980000|scripts/db/staging-rollback-v83-comment-photos.sql|scripts/db/rollback-v83-comment-photos-test.sh|')
   assert.ok(photosAt >= 0 && photosAt < rollbackTest.indexOf('"20270131970000|'), 'the rollback test runs newest first')
+})
+
+test('the phone notifications member Production release: 20270131990000, never held, last of the reviewed independent migrations; every held migration stays held, push_notifications is created off, and the release plan from today lists exactly it', () => {
+  const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
+  const [v] = PUSH_RELEASE
+  assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
+  assert.equal(lines('supabase/members-independent-migrations.txt').at(-1).slice(0, 14), v)
+  const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
+  const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
+  assert.deepEqual(unheld.filter((u) => u > applied), PUSH_RELEASE)
+  assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
+  // The allowlist: exactly the four functions the app calls, each with what the app does without it.
+  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'])
+  // Created off; nothing economic, no policy requirement, nobody's Clique, no schedule and no request from the database.
+  const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`))
+  assert.match(code, /'push_notifications'\s*,\s*false/i, 'push_notifications is created off')
+  assert.ok(!/(insert\s+into|update|delete\s+from|truncate)\s+sim\./i.test(code), 'writes nothing in sim')
+  assert.ok(!/ops\.set_policy_requirements/i.test(code), 'changes no policy requirement')
+  assert.ok(!/clique_(members|choices)|social\.clique/i.test(code.replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')), 'reads nobody\'s Clique')
+  assert.ok(!/cron\.schedule|net\.http|extensions\.http/i.test(code), 'schedules and requests nothing')
+  const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
+  assert.equal(checks.at(-1), `158_push_notifications.sql ${v}`)
+  const rollbackTest = read('scripts/db/rollback-test.sh')
+  const at = rollbackTest.indexOf(`"${v}|scripts/db/staging-rollback-push-notifications.sql|scripts/db/rollback-push-notifications-test.sh|`)
+  assert.ok(at >= 0 && at < rollbackTest.indexOf('"20270131980000|'), 'the rollback test runs newest first')
 })

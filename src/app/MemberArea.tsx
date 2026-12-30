@@ -23,6 +23,8 @@ import { FeedbackProvider } from './feedback'
 import { MediaProvider, usePhotosEnabled } from './media'
 import { VideoProvider, useVideoStatus } from './video'
 import { PublishingIndicator, PublishingProvider } from './publishingStore'
+import { PushMoments } from './v8/pushV8'
+import { leavePush } from '../push'
 import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
@@ -313,6 +315,7 @@ export function NoPilotAccess({
   async function signOut() {
     if (!client || signingOut) return
     setSigningOut(true)
+    await leavePush((endpoint) => client.rpc('app_push_device_remove', { p_endpoint: endpoint }))
     await client.auth.signOut({ scope: 'local' })
     navigate('/sign-in', { replace: true })
   }
@@ -459,6 +462,7 @@ export function FinishJoining({
   }
   async function signOut() {
     if (!client) return
+    await leavePush((endpoint) => client.rpc('app_push_device_remove', { p_endpoint: endpoint }))
     await client.auth.signOut({ scope: 'local' })
     navigate('/sign-in', { replace: true })
   }
@@ -1016,6 +1020,8 @@ function MemberLayout() {
               >
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
+                {/* Phone notifications (push_notifications): offered once a post is up; nothing while off. */}
+                <PushMoments />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
                 {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
                 {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}

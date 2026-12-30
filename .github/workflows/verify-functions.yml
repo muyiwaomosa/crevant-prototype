@@ -48,6 +48,7 @@ on:
           - post-media
           - waitlist-bridge
           - classify-posts
+          - push-notifications
           - join-waitlist
         required: true
       mode:

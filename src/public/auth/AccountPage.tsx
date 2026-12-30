@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../../components/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import { AuthCard, Message, noteChosenSignOut } from './AuthUi'
+import { leavePush } from '../../push'
 
 /**
  * Account details and sign-out. Signed-in members only, at /app/account.
@@ -32,6 +33,8 @@ export function useSignOut(beforeLeave?: () => void) {
     setBusy(scope)
     setError(null)
     noteChosenSignOut()
+    // Phone notifications stop here first (everywhere, when signing out everywhere): it needs the session.
+    await leavePush((endpoint) => client.rpc('app_push_device_remove', { p_endpoint: endpoint }), scope === 'global')
     const { error: err } = await client.auth.signOut({ scope })
     setBusy(null)
     if (err && scope === 'global') {

@@ -414,10 +414,18 @@ describe('signed-in pages', () => {
 
   it('the no-access screen signs out on this device and goes to sign in', async () => {
     const client = makeClient({ session: SESSION, access: 'revoked' })
+    // As the real client does: signing out ends the session. Without it, sign in sends the member straight back to /app.
+    client.auth.signOut.mockImplementation(async () => {
+      client.emit('SIGNED_OUT', null)
+      return { error: null }
+    })
     renderAt('/app', client)
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' }))
     await waitFor(() => expect(where.startsWith('/sign-in')).toBe(true))
+    // And stays there.
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(where.startsWith('/sign-in')).toBe(true)
   })
 
   it('home explains when the profile is not there yet', async () => {

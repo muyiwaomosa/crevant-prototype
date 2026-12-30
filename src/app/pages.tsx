@@ -49,6 +49,7 @@ import { V8BackBar } from './v8/otherShared'
 import { V8Appearance } from './v8/otherSettings'
 import { ConversationSection, useConversationsOn } from './conversations'
 import { commentText } from './commentPhotos'
+import { PushSetting } from './v8/pushV8'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { ProfileGrid, tileLabel } from './profileGrid'
@@ -2540,6 +2541,7 @@ export function SettingsPage() {
         <h1 className="sr-only">Settings</h1>
         <V8Appearance />
         <InstallSetting />
+        <PushSetting />
         {videoAutoplay && <VideoSoundSetting />}
         <h2 className="v8o-lhead">Account</h2>
         {list}

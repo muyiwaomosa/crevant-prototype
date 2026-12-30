@@ -2,7 +2,7 @@
 // Validation is strict: one malformed entry makes the whole ledger unusable
 // (rollback then refuses), never silently skipped.
 export const TARGETS = ['staging', 'member-production']
-export const FUNCTIONS = ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts']
+export const FUNCTIONS = ['avatar', 'post-media', 'waitlist-bridge', 'classify-posts', 'push-notifications']
 // Recorded on staging only: AI classification is not authorized on member Production.
 export const STAGING_ONLY = ['classify-posts']
 const SHA = /^[0-9a-f]{40}$/

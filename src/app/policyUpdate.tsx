@@ -1,3 +1,4 @@
+import { leavePush } from '../push'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { buttonClass } from '../components/ui'
@@ -130,6 +131,7 @@ function PolicyUpdate({
   }
   async function signOut() {
     if (!client) return
+    await leavePush((endpoint) => client.rpc('app_push_device_remove', { p_endpoint: endpoint }))
     await client.auth.signOut({ scope: 'local' })
     navigate('/sign-in', { replace: true })
   }

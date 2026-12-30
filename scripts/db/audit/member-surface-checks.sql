@@ -684,6 +684,12 @@ begin
     expected := expected || array['public.app_add_comment_photo(uuid,text,uuid,uuid,uuid,text)', 'public.app_comment_photo_ready()',
                                   'public.app_comment_photos(uuid[])'];
   end if;
+  -- Phone notifications (20270131990000): the caller's own choices and browsers (members only; everything but removing a browser
+  -- needs push_notifications); tested in 99999_push_notifications, checked in 158.
+  if to_regprocedure('public.app_push_state(text)') is not null then
+    expected := expected || array['public.app_push_state(text)', 'public.app_push_save(boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)',
+                                  'public.app_push_device_add(text,text,text,text)', 'public.app_push_device_remove(text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
@@ -781,6 +787,12 @@ begin
       if position('auth.uid()' in r.prosrc) = 0 or position('public.app_claim_access(p_code' in r.prosrc) = 0
          or position('email_confirmed_at' in r.prosrc) = 0 or position('p_adult_attested is not true' in r.prosrc) = 0 then
         bad := bad || (r.proname || ': does not join only through the claim');
+      end if;
+    elsif r.proname = 'app_push_device_remove' then
+      -- 20270131990000: turning notifications off works for any signed-in account, on its own browsers only.
+      if position('where d.member_id = v_uid and (p_endpoint is null or d.endpoint = p_endpoint)' in r.prosrc) = 0 or position('v_uid uuid := auth.uid()' in r.prosrc) = 0
+         or position('not_signed_in' in r.prosrc) = 0 or r.prosrc ~* '\m(insert|update)\M' then
+        bad := bad || (r.proname || ': does not remove only the caller''s own browser');
       end if;
     elsif r.proname = 'app_joining_status' then
       -- R1.6: the caller's own state only, read only.
