@@ -289,6 +289,7 @@ read the board.
 Champions disclosures, and 1.6-interim (photos in comments, published December 27, 2026) keeps that section unchanged,
 so the versions that disclose Champions are **1.5-interim and 1.6-interim**. The founder's member Production step,
 with both in the list, is in `docs/MEMBER-PRODUCTION.md` (Pending founder step: Member Privacy Notice 1.6-interim).
+1.7-interim (phone notifications, December 30, 2026) keeps the section unchanged too and joins the list (same document).
 The `array['1.6-interim']` above is the example as written on Dec 18; no migration or function changes.
 
 **Still to do before any release:** the notice text in §10 (now with approximate points) must be folded into the

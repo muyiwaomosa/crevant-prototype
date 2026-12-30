@@ -1,16 +1,16 @@
-> **Interim Early Access Policy v1.6. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.7. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.6-interim | Effective date: December 27, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.7-interim | Effective date: December 30, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.6
+## What changed in version 1.7
 
-* **Photos in comments:** you can add one photo to a comment or a reply. It's handled like a photo in a post: our server keeps only a copy it makes, without location (GPS) or camera details, it's stored privately, and it's seen by the members who can see the comment (sections 2, 5 and 10).
+* **Phone notifications (off unless you turn them on):** Splitpost can send notifications to your phone or computer. To do that we keep your browser's notification address, and your browser's maker delivers the message (sections 2, 3, 5, 6, 7, 8 and 10).
 
-The changes made in versions 1.1 to 1.5 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1 to 1.6 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -33,6 +33,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 **Camera and microphone:** With your permission, Splitpost uses your camera to capture photos and videos and your microphone to record audio. Photos and reactions remain on your device until you choose to share them. Videos added to a new post begin uploading immediately to make publishing faster. Unpublished videos remain private and are automatically queued for deletion after 24 hours.
 
 **Mentions:** when you write @ and a member's username in a post or comment, we record that you mentioned that member, in which post or comment, and when. We record up to 10 members for each post or comment. We never record you mentioning yourself, a member you have blocked or who has blocked you, or an account that isn't active. The record points to the member, not the username, so if someone changes their username later, your mention still belongs to the person you meant. If you edit the text, we add anyone you newly mention and remove anyone you no longer mention.
+
+**Notifications on your devices (only if you turn them on):** for each device, the address your browser gives us for notifications and the two keys used to encrypt them, and when it was added and last used. Also what you chose to hear about, quiet hours, whether names and words show, your time zone (for example "America/Toronto"), and up to what time we've already told you. We don't keep a copy of the notifications.
 
 **Viewing signals for Clique points:** when you open a post, our server starts a viewing session. The app reports the stretches of time the post was visible while you were active, and the server checks them against the real time that passed. We keep the session, those time stretches, whether the view qualified (once per post), and a reason code when a report is refused. We note when very many posts qualify in a short time; that note is never a reason for a hold on its own. We don't record what you were looking at beyond which post, and we don't use your camera, microphone or location.
 
@@ -60,6 +62,7 @@ We never collect payment details. We don't sell personal information.
 
 * To run Splitpost: your account and profile, Home, Discover, Following, Clique, posts, comments, sharing and notices.
 * **To tell you when you're mentioned** in Notifications, and **to suggest people while you type @.** Suggestions show up to 8 members you can see, with people you're connected to first: people in your own Clique, then people you follow, then your followers. Other members you can see appear once you start typing their name. The order never shows whether someone keeps you in their Clique. Suggestions only read your connections; nothing is recorded. Mentions earn no points and aren't used for Discover, Home, points or ads.
+* **To send notifications to your devices, if you turn them on:** reactions, comments, replies and mentions as they happen; likes, reposts, new followers and, if you choose, new posts from people you follow in one summary a day. We use your time zone for quiet hours and for the summary. Notifications never say who keeps you in their Clique, and they aren't used for ads, points or Discover.
 * **To award Clique points and Boost** under the Rewards Rules, using the viewing signals only to decide whether a view qualified. They are not used for ads, Discover, Home, creator insights or anything else.
 * **To keep rewards fair:** to detect automation, duplicated content and coordinated farming. A suspicious award can be held for review by a person at Splitpost; no automatic decision is made about you, and you can appeal.
 * **To suggest posts in Discover ("For you").** Discover can use the interests, areas of life, aspirations and priorities you chose, the subjects creators say they post about, and perspectives you picked. Priorities weigh more; they never exclude anything. A sensitive area is used only while your consent to it is active. If a creator allowed it, a summary of their own public posts can help suggest them to people with matching interests. Each suggestion says why it was shown. Discover never uses your likes, views, opens, shares, follower counts, points, rewards or ads. Your choices are private to you and never used for ads.
@@ -92,6 +95,7 @@ We never collect payment details. We don't sell personal information.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
+* **Notifications on your devices** can show a member's name and the first words of a comment on your lock screen, where anyone who can see your device can read them. Turn off "Show names and words" in Settings, Notifications, and they only say "New on Splitpost". What you write in a comment, reply or mention can appear this way on the device of the member it's for.
 
 ## 6. Service providers and where your information is processed
 
@@ -100,12 +104,13 @@ We never collect payment details. We don't sell personal information.
 | Supabase | Database, sign-in, file storage, server functions | Database and files: Canada (Central). Server functions: the Supabase region closest to you when the function runs, which may be outside Canada (for example the United States or Europe) |
 | Vercel | Hosts the app and delivers it to your device | The app's files are delivered from Vercel's global network, from the location nearest you. The project's configured processing region is Washington, D.C., United States. Vercel may also process request information, such as logs, in other locations under its own terms |
 | Resend | Sends account emails (for example, email confirmation) | United States |
+| Your browser's maker: Google (Chrome and most Android browsers), Apple (Safari, iPhone and iPad), Mozilla (Firefox) or Microsoft (Edge) | Delivers notifications to your device, only if you turn them on. It receives your browser's notification address and the message in encrypted form, which it can't read, and can see when one is sent | The United States and other countries, under its own terms |
 
 No other provider receives the information in this notice. Information processed outside Canada is subject to the laws of those countries and may be accessible to their courts, law enforcement and national security authorities.
 
 ## 7. How we protect it
 
-Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles, Discover settings and mention records are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
+Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles, Discover settings, mention records, and notification addresses and choices are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Notifications are encrypted so that only your browser can read them. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
 
 If a breach of security safeguards involving your information creates a real risk of significant harm to you, we will tell you and report it as the law requires, and we keep a record of every breach.
 
@@ -117,6 +122,7 @@ If a breach of security safeguards involving your information creates a real ris
 * **Discover:** turn your activity off, reset what Discover has learned, or clear your Discover settings.
 * **Official account:** unfollow it.
 * **Mentions:** to stop someone mentioning you, block them. After that they can't mention you, and their earlier mentions of you stop appearing in your Notifications. Muting a conversation stops mentions in its comments from appearing. To remove a mention you made, edit your post or comment; this deletes the record. Deleting the post or comment deletes the record too, unless the post or comment has been reported: then we keep the record with the report for as long as we keep the report (section 10). Your copy of your data includes mentions you made and mentions of you.
+* **Notifications on your devices:** off until you turn them on. Choose what you hear about, or turn them off, at any time in Settings, Notifications, or in your device's own settings. Signing out turns them off on that device; signing out of all devices turns them off everywhere.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
 * **Community Champions:** turn it on or off at any time in Community Champions (from My Split).
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
@@ -136,6 +142,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Account, profile, follows, Clique, likes, saves, blocks | While your account exists |
 | Posts, comments, photos (including photos in comments) and videos | Until you delete them or your account (files removed shortly after). If a comment was reported, the copy kept with the report includes its photo, for as long as the report is kept |
 | Mention records (who mentioned whom, where and when) | While the post or comment and both members' accounts exist. Removed when the text is edited so the mention is gone, when the post or comment is deleted, and when either member deletes their account. If the post or comment was reported, the record is kept with the report as evidence until the report's details are erased (90 days after it is resolved, unless a legal or safety hold applies). |
+| Notification addresses and keys; your notification choices and time zone | The address and keys: until you turn notifications off on that device, sign out of it, your browser's maker tells us the address no longer works, or you delete your account. We keep at most 10 devices. Your choices and time zone: until you delete your account |
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
@@ -169,6 +176,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.5-interim (December 25, 2026):** adds Community Champions: what other members see if you choose to appear, and how long we keep your choice and ranking totals (sections 2, 5, 8 and 10).
 
 **Version 1.6-interim (December 27, 2026):** photos in comments.
+
+**Version 1.7-interim (December 30, 2026):** phone notifications: the notification address, choices and time zone we keep if you turn them on, and the browser makers that deliver them (sections 2, 3, 5, 6, 7, 8 and 10).
 
 ## 12. Contact
 
