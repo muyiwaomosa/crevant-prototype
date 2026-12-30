@@ -32,8 +32,8 @@ const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
 // tests below fail on purpose: such a build must never merge.
 const SP004A_EFFECTIVE_DATE = 'December 17, 2026'
 // Member Privacy Notice 1.8-interim (test ads), wording approved by the founder on December 30, 2026 and effective
-// December 31, 2026; Rewards Rules stay at 1.5-interim. (1.7-interim, phone notifications: December 30, 2026.)
-const PRIVACY_18_EFFECTIVE_DATE = 'December 31, 2026'
+// December 30, 2026; Rewards Rules stay at 1.5-interim. (1.7-interim, phone notifications: December 30, 2026.)
+const PRIVACY_18_EFFECTIVE_DATE = 'December 30, 2026'
 // The real files, read the way the app reads them once published.
 const REAL_TEXTS = import.meta.glob(
   ['/docs/policies/interim-1.0/TERMS-OF-SERVICE.md', '/docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md', '/docs/policies/interim-1.0/COMMUNITY-STANDARDS.md', '/docs/policies/interim-1.0/REWARDS-RULES.md'],

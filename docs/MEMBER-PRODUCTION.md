@@ -482,12 +482,12 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
 
 ## Pending founder step: Member Privacy Notice 1.8-interim (test ads)
 
-**Status: pending.** The founder approved the wording on December 30, 2026. It is published, effective December 31, 2026,
+**Status: pending.** The founder approved the wording on December 30, 2026. It is published, effective December 30, 2026,
 by the PR that adds this entry; the 1.7 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.7-interim.md`. Until step 2
 runs, the app keeps offering 1.7-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
 
 **Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.8-interim, effective
-December 31, 2026". Then, in the SQL Editor of member Production (`splitpost-members-production`), in one sitting. This turns
+December 30, 2026". Then, in the SQL Editor of member Production (`splitpost-members-production`), in one sitting. This turns
 no ads on: no migration, switch or economic rule changes here; Terms, Community Standards and Rewards Rules are unchanged.
 
 0. Read-only, before: expect privacy 1.7-interim, and 1.5-interim, 1.6-interim and 1.7-interim for Champions. Stop if
@@ -501,14 +501,14 @@ no ads on: no migration, switch or economic rule changes here; Terms, Community 
    it drops out of Champions. The call sets the whole list; a version already listed keeps its first approval.
 
    ```sql
-   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim'], 'Member Privacy Notice 1.8-interim keeps the Community Champions section unchanged (test ads, published December 31, 2026)');
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim'], 'Member Privacy Notice 1.8-interim keeps the Community Champions section unchanged (test ads, published December 30, 2026)');
    ```
 
 2. Require Member Privacy Notice 1.8-interim (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then
    asked to accept it before continuing.
 
    ```sql
-   select ops.set_policy_requirements('founder', '1.1-interim', '1.8-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.8-interim (test ads) published December 31, 2026');
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.8-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.8-interim (test ads) published December 30, 2026');
    ```
 
 3. Read-only, after: expect privacy 1.8-interim, versions_match true, and the four versions for Champions.
