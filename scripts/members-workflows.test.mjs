@@ -55,9 +55,9 @@ const BEFORE_V83_RELEASE = 'scripts/fixtures/members-before-v83-release'
 // comment_photos, is created off and stays off until the founder's privacy notice 1.6 requirement run is confirmed.
 // Awaiting its own member Production apply: every older copy keeps it held, as for CHAMPIONS_RELEASE.
 const V83_PHOTOS_RELEASE = ['20270131980000']
-// Phone notifications ("Build notifications", Dec 29, 2026; the screens approved, the Production release not yet): one new
+// Phone notifications ("Build notifications", Dec 29, 2026; released to member Production Dec 30, 2026): one new
 // forward migration, 20270131990000, appended after 20270131980000 as a reviewed independent migration without ever being
-// held. Its switch, push_notifications, is created off. Awaiting its own member Production apply.
+// held. Its switch, push_notifications, is created off. Applied by release run 52646177091 and recorded.
 const PUSH_RELEASE = ['20270131990000']
 // Never held, so every older copy (which predates them) keeps them held, as held lines of their own.
 const NEVER_HELD_RELEASES = [...CHAMPIONS_RELEASE, ...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE]
@@ -2132,11 +2132,11 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
   // were applied together by release run 52185436939 (Dec 27, 2026; plan run 52183131888 listed exactly the two), and
   // that apply is recorded (appliedThrough 20270131980000): nothing after it is left to release.
   const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
-  // (Written after it and awaiting its own release: PUSH_RELEASE, aside here, below in its own test.)
+  // (Written after it and released on its own: PUSH_RELEASE, aside here, below in its own test.)
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n').filter((v) => !PUSH_RELEASE.includes(v))
   assert.deepEqual(unheld.filter((v) => v > '20270131800000'), [...V83_RELEASE, ...V83_PHOTOS_RELEASE])
   assert.deepEqual(unheld.filter((v) => v > V83_RELEASE[0]), V83_PHOTOS_RELEASE)
-  assert.equal(applied, V83_PHOTOS_RELEASE[0], 'the v8.3 apply is recorded: member Production is applied through 20270131980000')
+  assert.ok(applied >= V83_PHOTOS_RELEASE[0], 'the v8.3 apply is recorded: member Production is applied through 20270131980000 or later')
   assert.deepEqual(unheld.filter((v) => v > applied), [])
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes('20270131980000')), [], 'the hold guard reports nothing for it')
   // Without its reviewed value use (app_features names the feature switch feedback_recognition, as 20270131100000 does),
@@ -2174,17 +2174,24 @@ test('the v8.3 photos in comments member Production release: 20270131980000, nev
   assert.ok(photosAt >= 0 && photosAt < rollbackTest.indexOf('"20270131970000|'), 'the rollback test runs newest first')
 })
 
-test('the phone notifications member Production release: 20270131990000, never held, last of the reviewed independent migrations; every held migration stays held, push_notifications is created off, and the release plan from today lists exactly it', () => {
+test('the phone notifications member Production release: 20270131990000, never held, last of the reviewed independent migrations; every held migration stays held, push_notifications is created off, and with member Production applied through 20270131980000 the release plan listed exactly it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const [v] = PUSH_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').at(-1).slice(0, 14), v)
   const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
-  assert.deepEqual(unheld.filter((u) => u > applied), PUSH_RELEASE)
+  // Planned (run 52643922499) and applied (release run 52646177091) alone on Dec 30, 2026, and recorded: nothing after it
+  // is left to release.
+  assert.deepEqual(unheld.filter((u) => u > '20270131980000'), PUSH_RELEASE)
+  assert.equal(applied, v, 'the phone notifications apply is recorded')
+  assert.deepEqual(unheld.filter((u) => u > applied), [])
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
-  // The allowlist: exactly the four functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // The allowlist until the apply was recorded (scripts/fixtures/members-before-push-ledger): exactly the four functions
+  // the app calls, each with what the app does without it. The record removed them and nothing else.
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-push-ledger/rpc-ahead-of-production.json')).rpcs
+  const now = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(now, Object.fromEntries(Object.entries(rpcs).filter(([, e]) => !e.migration.startsWith(v))))
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'])
   // Created off; nothing economic, no policy requirement, nobody's Clique, no schedule and no request from the database.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`))
