@@ -1,0 +1,327 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Button, PageHeader, useToast } from '../components/ui'
+import { Field, Message, Spinner } from '../public/auth/AuthUi'
+import { messageFor, type VideoLabBand, type VideoLabReport, type VideoLabSettings } from './api'
+import { useAppApi } from './AppApiContext'
+import { useFeedbackAccess } from './feedback'
+import { Lines, Note, PERIODS, Section, TD, TH, count, day, num } from './adTestResults'
+
+/**
+ * The founder's Monetization Lab (docs/VIDEO-MEASUREMENT.md): what videos of each length cost to deliver and what ads in them
+ * could bring in. "Measured" is what members' plays added up to; "Simulated" is worked out from prices the founder assumes. No
+ * ad is shown in any video, and nothing is earned, charged or paid.
+ */
+
+/** Below this many plays a length is worked out from the assumptions instead: a handful says nothing. */
+export const ENOUGH_PLAYS = 30
+export const BAND_NAMES = { 1: 'Under 1 min', 2: '1 to 5 min', 3: '5 to 10 min', 4: 'Over 10 min' } as const
+/** Assumed until measured: a typical video of each length (seconds), and how big videos are today (bytes a second: 720p at 2.63 Mbps). */
+export const TYPICAL_SECONDS = { 1: 30, 2: 180, 3: 450, 4: 900 } as const
+export const TODAY_BYTES_PER_SECOND = 328_750
+/** Where a break would go, in seconds, and the shortest video that has it (ops.video_lab_report counts the same). */
+export const BREAKS = [{ at: 360, from: 480 }, { at: 720, from: 840 }] as const
+/** Data included in the Supabase plan each month before any of it is billed. */
+export const INCLUDED_GB = 250
+
+export type LabRow = {
+  band: VideoLabBand['band']
+  measured: boolean
+  /** All for 1,000 plays. Money in Canadian dollars. */
+  secondsEach: number
+  gb: number
+  cost: number
+  ads: number
+  revenue: number
+  creators: number
+  /** Splitpost's part after delivery is paid. */
+  keeps: number
+  /** The CPM at which Splitpost's part just pays for delivery; null where there is no ad to pay for it. */
+  breakEven: number | null
+}
+/** One price for a GB, in Canadian dollars. */
+export const cadPerGb = (s: Pick<VideoLabSettings, 'usdPerGb' | 'cadPerUsd'>) => s.usdPerGb * s.cadPerUsd
+
+/** Money for some ads and some data, in Canadian dollars (pure). An ad chance only pays for the part of chances that are filled. */
+export function videoMoney(ads: number, gb: number, s: VideoLabSettings) {
+  const revenue = (ads * (s.fill / 100) * (s.cpmCents / 100)) / 1000
+  const creators = (revenue * s.creator) / 100
+  const cost = gb * cadPerGb(s)
+  const perDollarOfCpm = (ads * (s.fill / 100) * (1 - s.creator / 100)) / 1000
+  return { revenue, creators, cost, keeps: revenue - creators - cost, breakEven: perDollarOfCpm > 0 ? cost / perDollarOfCpm : null }
+}
+
+/** 1,000 plays of each length (pure): from the plays so far once there are enough, from the assumptions until then. */
+export function labRow(b: VideoLabBand, s: VideoLabSettings): LabRow {
+  const measured = b.plays >= ENOUGH_PLAYS
+  let secondsEach: number
+  let gb: number
+  let ads: number
+  if (measured) {
+    secondsEach = b.watched / b.plays
+    gb = (1000 * b.bytes) / b.plays / 1e9
+    ads = (1000 * (b.beforeAds + b.breakAds)) / b.plays
+  } else {
+    const length = TYPICAL_SECONDS[b.band]
+    const share = s.watch / 100
+    secondsEach = length * share
+    gb = (1000 * secondsEach * (b.fileSeconds > 0 ? b.fileBytes / b.fileSeconds : TODAY_BYTES_PER_SECOND)) / 1e9
+    // One ad before a video of 5 minutes or more; the assumed share of people is still there at each break.
+    ads = length >= 300 ? 1000 * (1 + share * BREAKS.filter((x) => length >= x.from).length) : 0
+  }
+  return { band: b.band, measured, secondsEach, gb, ads, ...videoMoney(ads, gb, s) }
+}
+
+const money = (n: number) => `${n < -0.004 ? '−' : ''}$${Math.abs(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const data = (gb: number) => `${gb.toLocaleString('en-CA', { maximumFractionDigits: gb < 10 ? 2 : 0 })} GB`
+const mins = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+/** Control Center's way in: only once the database has it. */
+export function MonetizationLabLink() {
+  const api = useAppApi()
+  const [there, setThere] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.founderVideoLab?.(30).then(
+      (r) => live && setThere(r != null),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  if (!there) return null
+  return (
+    <Link to="/app/control/monetization-lab" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
+      Monetization Lab
+    </Link>
+  )
+}
+
+export function MonetizationLabPage() {
+  const { founder } = useFeedbackAccess()
+  if (!founder) return <Message tone="info">Only the founder can see this.</Message>
+  return <Lab />
+}
+
+function Lab() {
+  const api = useAppApi()
+  const [days, setDays] = useState<number>(30)
+  const [r, setR] = useState<VideoLabReport | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  const [again, setAgain] = useState(0)
+  const reload = useCallback(() => setAgain((n) => n + 1), [])
+  useEffect(() => {
+    let live = true
+    setError(null)
+    ;(api.founderVideoLab?.(days) ?? Promise.resolve(null)).then(
+      (x) => live && setR(x),
+      (e) => live && setError(e),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, days, again])
+  return (
+    <div className="space-y-4" data-testid="monetization-lab">
+      <PageHeader title="Monetization Lab" subtitle="What videos cost to deliver, and what ads in them could bring in." />
+      <div role="group" aria-label="Period" className="flex gap-2">
+        {PERIODS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={p === days}
+            onClick={() => setDays(p)}
+            className={`min-h-11 px-4 text-sm font-semibold ${p === days ? 'bg-accent text-on-accent' : 'bg-paper text-ink-700'}`}
+          >
+            {p} days
+          </button>
+        ))}
+      </div>
+      {error !== null ? <Message tone="error">{messageFor(error)}</Message> : r === undefined ? <Spinner label="Loading the lab…" /> : r === null ? <Message tone="info">The Monetization Lab isn&apos;t ready here yet.</Message> : <Report r={r} reload={reload} />}
+    </div>
+  )
+}
+
+function Report({ r, reload }: { r: VideoLabReport; reload: () => void }) {
+  const s = r.settings
+  const [f, setF] = useState({ cpm: String(s.cpmCents / 100), fill: String(s.fill), creator: String(s.creator), watch: String(s.watch), usd: String(s.usdPerGb), cad: String(s.cadPerUsd), date: s.rateDate })
+  const v = { cpm: num(f.cpm, 0, 1000), fill: num(f.fill, 0, 100, true), creator: num(f.creator, 0, 100, true), watch: num(f.watch, 1, 100, true), usd: num(f.usd, 0, 10), cad: num(f.cad, 0.5, 3) }
+  const good = Object.values(v).every((x) => x !== null) && /^\d{4}-\d{2}-\d{2}$/.test(f.date)
+  // The figures follow what is typed; while something typed can't be used, the saved numbers stand.
+  const now: VideoLabSettings = good ? { cpmCents: Math.round(v.cpm! * 100), fill: v.fill!, creator: v.creator!, watch: v.watch!, usdPerGb: v.usd!, cadPerUsd: v.cad!, rateDate: f.date } : s
+  return (
+    <>
+      {!r.on && <Message tone="info">Video measurement is switched off, so nothing new is counted. Turn it on in Control Center, Operational switches.</Message>}
+      <Watched r={r} />
+      <PerThousand r={r} s={now} />
+      <SoFar r={r} s={now} />
+      <Assumptions f={f} setF={setF} s={now} good={good} reload={reload} />
+    </>
+  )
+}
+
+function Heads() {
+  return (
+    <>
+      {([1, 2, 3, 4] as const).map((b) => (
+        <TH key={b}>{BAND_NAMES[b]}</TH>
+      ))}
+    </>
+  )
+}
+
+function Watched({ r }: { r: VideoLabReport }) {
+  const rows: Array<readonly [string, (b: VideoLabBand) => string]> = [
+    ['Plays', (b) => count(b.plays)],
+    ['Chosen by the member', (b) => count(b.chosen)],
+    ['Watched, each play', (b) => (b.plays > 0 ? mins(b.watched / b.plays) : 'None')],
+    ['Watched, chosen plays', (b) => (b.chosen > 0 ? mins(b.watchedChosen / b.chosen) : 'None')],
+    ['Data used, estimated', (b) => data(b.bytes / 1e9)],
+    ['Published videos', (b) => count(b.videos)],
+  ]
+  return (
+    <Section title="How long people watch" testId="lab-watched">
+      <Table caption="Plays, watch time and data used, by video length" rows={rows.map(([label, of]) => [label, r.bands.map(of)])} />
+      <Note>
+        {r.since ? `Counted since ${day(`${r.since}T12:00:00`)}. ` : ''}Times are minutes and seconds. A play is a second or more; plays nobody chose are Home playing by itself. Your own plays, testers and Splitpost&apos;s accounts are left out here: {count(r.team.plays)}{' '}
+        {r.team.plays === 1 ? 'play' : 'plays'}, {data(r.team.bytes / 1e9)}.
+      </Note>
+    </Section>
+  )
+}
+
+function Table({ caption, rows, head = 'Video length' }: { caption: string; rows: Array<readonly [string, string[]]>; head?: string }) {
+  return (
+    <div className="mt-2 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+      <table className="w-full text-meta text-ink-900">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="text-left text-ink-700">
+            <TH first>{head}</TH>
+            <Heads />
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {rows.map(([label, cells]) => (
+            <tr key={label} className="border-t border-hairline">
+              <th scope="row" className="py-2 text-left font-normal">
+                {label}
+              </th>
+              {cells.map((c, i) => (
+                <TD key={i}>{c}</TD>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function PerThousand({ r, s }: { r: VideoLabReport; s: VideoLabSettings }) {
+  const rows = r.bands.map((b) => labRow(b, s))
+  const best = rows.reduce((a, b) => (b.keeps > a.keeps ? b : a), rows[0])
+  const lines: Array<readonly [string, (x: LabRow) => string]> = [
+    ['Based on', (x) => (x.measured ? 'Plays' : 'A guess')],
+    ['Watched, each play', (x) => mins(x.secondsEach)],
+    ['Data used', (x) => data(x.gb)],
+    ['Chances to show an ad', (x) => count(Math.round(x.ads))],
+    ['Ads bring in', (x) => money(x.revenue)],
+    [`Creators, ${s.creator}%`, (x) => money(x.creators)],
+    ['Delivery cost', (x) => money(x.cost)],
+    ['Splitpost keeps', (x) => money(x.keeps)],
+    ['Break even CPM', (x) => (x.breakEven === null ? 'No ads' : money(x.breakEven))],
+  ]
+  return (
+    <Section title="What 1,000 plays would make" simulated testId="lab-thousand">
+      <p className="mt-1 text-body text-ink-700">In Canadian dollars. No ad is shown in any video, and no advertiser, payment or payout is involved.</p>
+      <Table caption="Simulated revenue, delivery cost and what Splitpost keeps for 1,000 plays, by video length" rows={lines.map(([label, of]) => [label, rows.map(of)])} />
+      {best && best.keeps > 0 && (
+        <p className="mt-3 text-body text-ink-900" data-testid="lab-best">
+          Splitpost keeps the most on videos of {BAND_NAMES[best.band].toLowerCase()}: {money(best.keeps)} for 1,000 plays.
+        </p>
+      )}
+      <Note>
+        Break even CPM is what 1,000 ads would have to pay for Splitpost&apos;s part to cover delivery. Videos under 5 minutes would carry no video ads, so here they only cost money; ads between posts are on the Ad test page. &quot;A guess&quot; uses your numbers
+        below, until a length has {ENOUGH_PLAYS} plays.
+      </Note>
+    </Section>
+  )
+}
+
+function SoFar({ r, s }: { r: VideoLabReport; s: VideoLabSettings }) {
+  const sum = (of: (b: VideoLabBand) => number) => r.bands.reduce((n, b) => n + of(b), 0)
+  const before = sum((b) => b.beforeAds)
+  const breaks = sum((b) => b.breakAds)
+  const gb = sum((b) => b.bytes) / 1e9
+  const team = r.team.bytes / 1e9
+  const m = videoMoney(before + breaks, gb + team, s)
+  return (
+    <Section title="This period, added up" simulated testId="lab-total">
+      <Lines
+        rows={[
+          ['Data used, estimated', data(gb + team), 'Everyone, you and testers too'],
+          ['Delivery at full price', money(m.cost), `Your Supabase plan includes ${INCLUDED_GB} GB a month, so your bill can be less, or nothing`],
+          ['Chances for an ad before a video', count(before)],
+          ['Chances for an ad during a video', count(breaks)],
+          ['Ads would have brought in', money(m.revenue)],
+          [`Creators, ${s.creator}%`, money(m.creators)],
+          ['Splitpost would have kept', money(m.keeps), 'After creators and delivery'],
+        ]}
+      />
+      <Note>Compare the data used with the usage page in Supabase once a month. Pictures, page loads and storing the files are not in this estimate.</Note>
+    </Section>
+  )
+}
+
+type Form = { cpm: string; fill: string; creator: string; watch: string; usd: string; cad: string; date: string }
+function Assumptions({ f, setF, s, good, reload }: { f: Form; setF: (f: Form) => void; s: VideoLabSettings; good: boolean; reload: () => void }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!good || busy || !api.founderVideoLabSave) return
+    setBusy(true)
+    try {
+      await api.founderVideoLabSave(s)
+      toast({ tone: 'success', title: 'Saved' })
+      reload()
+    } catch (x) {
+      toast({ tone: 'danger', title: "That couldn't be saved", body: messageFor(x) })
+    }
+    setBusy(false)
+  }
+  const field = (key: keyof Form, label: string, more: { min?: number; max?: number; step?: string; hint?: string; type?: string } = {}) => (
+    <Field id={`lab-${key}`} label={label} type={more.type ?? 'number'} inputMode={more.type ? undefined : 'decimal'} min={more.min} max={more.max} step={more.step} hint={more.hint} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+  )
+  return (
+    <Section title="The numbers behind it" simulated testId="lab-assumptions">
+      <p className="mt-1 text-body text-ink-700">Change any of them and the tables follow. They pay, charge and switch on nothing.</p>
+      <form className="mt-3 grid grid-cols-2 items-end gap-3" onSubmit={(e) => void submit(e)}>
+        {field('cpm', '1,000 video ads pay, CA$', { min: 0, max: 1000, step: '0.01' })}
+        {field('fill', 'Chances with an ad, %', { min: 0, max: 100, step: '1' })}
+        {field('creator', 'Creators, %', { min: 0, max: 100, step: '1' })}
+        {field('watch', 'Guess: video watched, %', { min: 1, max: 100, step: '1' })}
+        {field('usd', 'Delivery of 1 GB, US$', { min: 0, max: 10, step: '0.0001' })}
+        {field('cad', 'One US dollar in CA$', { min: 0.5, max: 3, step: '0.0001' })}
+        {field('date', 'Exchange rate from', { type: 'date' })}
+        <p className="col-span-2 text-body text-ink-900" data-testid="lab-conversion">
+          US${s.usdPerGb} × {s.cadPerUsd} = CA${cadPerGb(s).toFixed(4)} for each GB.
+        </p>
+        <div className="col-span-2">
+          <Button type="submit" disabled={!good || busy}>
+            Keep these numbers
+          </Button>
+        </div>
+      </form>
+      {!good && (
+        <p role="alert" className="mt-3 text-body text-ink-900">
+          One of these numbers can&apos;t be used, so the tables show the last ones you kept.
+        </p>
+      )}
+      <Note>US$0.09 for each GB is Supabase&apos;s price after the included data. The exchange rate starts at the Bank of Canada&apos;s for December 30, 2026; put in a newer one whenever you like. 100% of chances with an ad is the best case: real advertisers fill fewer.</Note>
+    </Section>
+  )
+}

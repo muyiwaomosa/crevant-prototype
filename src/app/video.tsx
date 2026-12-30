@@ -18,6 +18,7 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
+import { markChosen, measured } from './videoMeasure'
 import { useVideoAutoplay } from './videoAutoplay'
 import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
@@ -371,6 +372,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   // Only deliberate playback actions engage: pressing play, turning the sound on, or moving the timeline. Touches,
   // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
   const engage = () => {
+    if (counted && ref.current) markChosen(ref.current)
     if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
   }
   return (
@@ -444,12 +446,14 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
               setCovering(false)
               failed()
             }}
+            {...measured(post.id)}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={(e) => {
               syncCue(e.currentTarget)
               setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
+              if (counted) markChosen(e.currentTarget)
               completion.onPlay()
             }}
             onTimeUpdate={(e) => {

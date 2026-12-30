@@ -12,17 +12,17 @@ import { useAdPreview } from './v8/testAdPreview'
  * The founder's results and settings of the test ads (ad_test; docs/AD-TEST.md). Two parts, never mixed: "Measured" is what
  * members did; "Simulated" is worked out from prices and shares the founder assumes. Nothing is earned, charged or paid.
  */
-const PERIODS = [7, 30, 90] as const
+export const PERIODS = [7, 30, 90] as const
 /** What 1,000 valid content views should bring in, in Canadian dollars (founder, Dec 30, 2026). */
 export const TARGET_PER_1000_VIEWS = 10
 /** Below this many viewable ads, one or two clicks move the rate too much to go by. */
 const ENOUGH = 1000
 
-const count = (n: number) => n.toLocaleString('en-CA')
+export const count = (n: number) => n.toLocaleString('en-CA')
 const money = (n: number) => `CA$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const rate = (part: number, of: number) => (of > 0 ? `${((100 * part) / of).toFixed(1)}%` : 'None yet')
 const each = (n: number, of: number, digits = 1) => (of > 0 ? (n / of).toFixed(digits) : 'None yet')
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })
+export const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })
 const time = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(Math.round(seconds % 60)).padStart(2, '0')}s`
 
 export type AdModel = { perThousand: number; /** The price that reaches the target; null while nothing happened to price. */ needed: number | null }
@@ -157,7 +157,7 @@ function Results() {
 const Kind = ({ simulated = false }: { simulated?: boolean }) => (
   <span className={`inline-block px-2 py-0.5 text-xs font-bold ${simulated ? 'bg-spark-400 text-on-accent-2' : 'bg-accent-2 text-on-accent-2'}`}>{simulated ? 'Simulated' : 'Measured'}</span>
 )
-function Section({ title, simulated, testId, children }: { title: string; simulated?: boolean; testId: string; children: ReactNode }) {
+export function Section({ title, simulated, testId, children }: { title: string; simulated?: boolean; testId: string; children: ReactNode }) {
   return (
     <Card className="p-5">
       <div data-testid={testId}>
@@ -168,7 +168,7 @@ function Section({ title, simulated, testId, children }: { title: string; simula
     </Card>
   )
 }
-function Lines({ rows }: { rows: Array<readonly [string, string, string?]> }) {
+export function Lines({ rows }: { rows: Array<readonly [string, string, string?]> }) {
   return (
     <dl className="mt-2 divide-y divide-hairline text-body text-ink-900">
       {rows.map(([label, value, note]) => (
@@ -183,13 +183,13 @@ function Lines({ rows }: { rows: Array<readonly [string, string, string?]> }) {
     </dl>
   )
 }
-const Note = ({ children }: { children: ReactNode }) => <p className="mt-3 text-meta text-ink-700">{children}</p>
-const TH = ({ children, first }: { children: ReactNode; first?: boolean }) => (
+export const Note = ({ children }: { children: ReactNode }) => <p className="mt-3 text-meta text-ink-700">{children}</p>
+export const TH = ({ children, first }: { children: ReactNode; first?: boolean }) => (
   <th scope="col" className={`py-2 font-semibold ${first ? '' : 'pl-2 text-right'}`}>
     {children}
   </th>
 )
-const TD = ({ children }: { children: ReactNode }) => <td className="whitespace-nowrap py-2 pl-2 text-right">{children}</td>
+export const TD = ({ children }: { children: ReactNode }) => <td className="whitespace-nowrap py-2 pl-2 text-right">{children}</td>
 
 function Report({ r, reload }: { r: AdTestReport; reload: () => void }) {
   return (
@@ -320,7 +320,7 @@ function Compare({ r }: { r: AdTestReport }) {
 }
 
 /** A typed number within bounds, or null. */
-const num = (v: string, min: number, max: number, whole = false) => {
+export const num = (v: string, min: number, max: number, whole = false) => {
   const n = v.trim() === '' ? NaN : Number(v)
   return Number.isFinite(n) && n >= min && n <= max && (!whole || Number.isInteger(n)) ? n : null
 }

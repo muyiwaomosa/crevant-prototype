@@ -5,6 +5,7 @@ import { buttonClass } from '../components/ui'
 import type { PiecePlacement } from './api'
 import { TEXT_SHOW_MS, playbackSteps, type Piece } from './takeSequence'
 import { formatDuration } from './videoPrep'
+import { measured } from './videoMeasure'
 
 /**
  * SP-PRODUCT-004 3.3 (take_sequencing): a sequenced take played as one video. The pieces are stored separately (D1),
@@ -15,7 +16,7 @@ import { formatDuration } from './videoPrep'
  * nor the clips earn anything from being watched inside a take (the take screen's rule, 3.1).
  */
 
-export type PlayerPiece = { placement: PiecePlacement; atMs: number | null; text: string | null; clipSrc: string | null; durationMs: number | null }
+export type PlayerPiece = { placement: PiecePlacement; atMs: number | null; text: string | null; clipSrc: string | null; durationMs: number | null; /** Its place in the reaction, for the watch time totals (videoMeasure.ts). */ position?: number }
 export type PlayerOriginal =
   | { kind: 'video'; src: string | null; poster: string | null; durationMs: number }
   | { kind: 'still'; node: ReactNode }
@@ -46,7 +47,10 @@ export function SequencePlayer({
   creditName,
   autoStart = false,
   renderText,
+  measure,
 }: {
+  /** The original's post and the reaction's, for the watch time totals (videoMeasure.ts). */
+  measure?: { original?: string | null; take: string }
   original: PlayerOriginal
   pieces: PlayerPiece[]
   creditName: string
@@ -182,6 +186,7 @@ export function SequencePlayer({
             ref={origRef}
             src={original.src ?? undefined}
             poster={original.poster ?? undefined}
+            {...measured(measure?.original)}
             playsInline
             preload="auto"
             className={clsx('absolute inset-0 h-full w-full object-contain', !showOriginal && 'opacity-0')}
@@ -202,6 +207,7 @@ export function SequencePlayer({
               key={at}
               ref={pieceRef}
               src={piece.clipSrc}
+              {...measured(measure?.take, piece.position, true)}
               autoPlay
               playsInline
               onEnded={next}
@@ -227,6 +233,7 @@ export function SequencePlayer({
               key={`side-${side}`}
               ref={sideRef}
               src={sidePiece.clipSrc}
+              {...measured(measure?.take, sidePiece.position, true)}
               autoPlay
               playsInline
               onEnded={() => setSide(null)}

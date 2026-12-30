@@ -697,6 +697,12 @@ begin
                                   'public.app_ad_test_visit(uuid,integer)', 'public.app_founder_ad_test(integer)',
                                   'public.app_founder_ad_test_save(integer,integer,integer,integer,integer,integer)'];
   end if;
+  -- Video measurement (20270202000000): the app's report of a play (members only, needs video_measurement; keeps no member) and the
+  -- founder's totals and assumptions (founder only inside); tested in 999992_video_measurement, checked in 160.
+  if to_regprocedure('public.app_founder_video_lab(integer)') is not null then
+    expected := expected || array['public.app_video_play(uuid,uuid,boolean,bigint,bigint,integer,integer)', 'public.app_founder_video_lab(integer)',
+                                  'public.app_founder_video_lab_save(integer,integer,integer,integer,numeric,numeric,date)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

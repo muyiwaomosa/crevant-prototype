@@ -61,7 +61,9 @@ const laterHeld = (root) => [
       // Phone notifications (20270131990000), the same.
       '20270131990000 independent from the start (phone notifications; older test copies only)',
       // Test ads in the feed (20270201000000), the same.
-      '20270201000000 independent from the start (test ads; older test copies only)'])
+      '20270201000000 independent from the start (test ads; older test copies only)',
+      // Video measurement (20270202000000), the same.
+      '20270202000000 independent from the start (video measurement; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
