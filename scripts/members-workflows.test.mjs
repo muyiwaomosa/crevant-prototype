@@ -61,7 +61,7 @@ const V83_PHOTOS_RELEASE = ['20270131980000']
 const PUSH_RELEASE = ['20270131990000']
 // Test ads in the feed ("Build feed ads first", Dec 30, 2026; Production release authorization pending): one new forward
 // migration, 20270201000000, appended after 20270131990000 as a reviewed independent migration without ever being held. Its
-// switch, ad_test, is created off. Awaiting its own member Production apply.
+// switch, ad_test, is created off. Applied by release run 52820649435 (Dec 30, 2026) and recorded.
 const AD_TEST_RELEASE = ['20270201000000']
 // Never held, so every older copy (which predates them) keeps them held, as held lines of their own.
 const NEVER_HELD_RELEASES = [...CHAMPIONS_RELEASE, ...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE, ...AD_TEST_RELEASE]
@@ -2189,7 +2189,7 @@ test('the phone notifications member Production release: 20270131990000, never h
   // Planned (run 52643922499) and applied (release run 52646177091) alone on Dec 30, 2026, and recorded: nothing after it
   // is left to release.
   assert.deepEqual(unheld.filter((u) => u > '20270131980000'), PUSH_RELEASE)
-  assert.equal(applied, v, 'the phone notifications apply is recorded')
+  assert.ok(applied >= v, 'the phone notifications apply is recorded: member Production is applied through 20270131990000 or later')
   assert.deepEqual(unheld.filter((u) => u > applied), [])
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // The allowlist until the apply was recorded (scripts/fixtures/members-before-push-ledger): exactly the four functions
@@ -2212,17 +2212,22 @@ test('the phone notifications member Production release: 20270131990000, never h
   assert.ok(at >= 0 && at < rollbackTest.indexOf('"20270131980000|'), 'the rollback test runs newest first')
 })
 
-test('the test ads member Production release: 20270201000000, never held, last of the reviewed independent migrations; every held migration stays held, ad_test is created off, and with member Production applied through 20270131990000 the release plan lists exactly it', () => {
+test('the test ads member Production release: 20270201000000, never held, last of the reviewed independent migrations; every held migration stays held, ad_test is created off, and with member Production applied through 20270131990000 the release plan listed exactly it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const [v] = AD_TEST_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').at(-1).slice(0, 14), v)
-  assert.equal(JSON.parse(read('config/member-production-schema.json')).appliedThrough, PUSH_RELEASE[0], 'not applied to member Production yet')
+  // Planned and applied alone by release run 52820649435 on Dec 30, 2026, and recorded: nothing after it is left to release.
+  const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
+  assert.equal(applied, v, 'the test ads apply is recorded')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > PUSH_RELEASE[0]), AD_TEST_RELEASE)
+  assert.deepEqual(unheld.filter((u) => u > applied), [])
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // Exactly the six functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // (The allowlist as it stood before the apply was recorded; none of them is ahead of member Production now.)
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-ad-test-ledger/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.values(JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs).filter((e) => e.migration.startsWith(v)), [])
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
   // Created off; nothing economic, no policy requirement, nobody's Clique, no real advertising, no schedule and no request.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`)).replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')

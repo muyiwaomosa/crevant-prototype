@@ -2,7 +2,7 @@
 
 Founder, Dec 30, 2026: placeholder ads instead of Google ads, tracking impressions and click rate to predict what real ads would do ("Build feed ads first"). Mockups approved the same day.
 
-**State: built, switched off, not applied to member Production.** Migration `20270201000000_ad_test.sql`, switch `ad_test` (created off).
+**State: on member Production since December 30, 2026** (evidence: `docs/MEMBER-PRODUCTION.md`), and Privacy Notice 1.8 is required there. Migration `20270201000000_ad_test.sql`, switch `ad_test` (created off; the founder turns it on and off in Control Center).
 
 ## What a member sees
 * On Home, one test ad after every few posts (`src/app/testAds.ts`, `src/app/v8/testAdCard.tsx`): 5 unless the founder changes it. The Clique's new posts at the top count towards that but are never split by an ad. Never after the last post. No post is removed or reordered. An ad already reached stays where it is when posts above it fold away.
@@ -54,7 +54,7 @@ Settings are kept as history (`ops.ad_test_settings`); saving them never turns t
 ## Reading it
 Give it at least 30 days and about 1,000 ads seen before going by it. People tap a made up ad out of curiosity, and nobody can buy anything, so the click rate is a guide to real ads, not a promise.
 
-## Turning it on, in this order (each step is the founder's)
+## Turning it on, in this order (each step is the founder's; 1 to 3 done on December 30, 2026)
 1. Approve and publish Privacy Notice 1.8 (complete text: `docs/privacy-notice-1.8-interim.md`; what differs: `docs/privacy-notice-1.8-draft.md`): the one in force says no ads are shown.
 2. Apply the migration to member Production.
 3. Require 1.8.
