@@ -1,6 +1,6 @@
 # Member Privacy Notice 1.7-interim: phone notifications
 
-**Status: wording approved by the founder on December 29, 2026 ("Approve the wording"). Not published, not required, not reviewed by a lawyer.** Publishing it is a separate approval. The full text, ready to publish except for its date, is docs/privacy-notice-1.7-interim.md. The notice in force is 1.6-interim (docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md). Publishing and requiring 1.7 go together (docs/policies/PUBLISHING.md). Everything not listed here stays word for word.
+**Status: wording approved by the founder on December 29, 2026 ("Approve the wording"). Published with the effective date December 30, 2026 by the change that adds this line; not reviewed by a lawyer.** Requiring it is the founder's step (docs/MEMBER-PRODUCTION.md). The full text, as approved, is docs/privacy-notice-1.7-interim.md; the published one is docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md. 1.6-interim stays in force until then. Publishing and requiring 1.7 go together (docs/policies/PUBLISHING.md). Everything not listed here stays word for word.
 
 **What changed in version 1.7** (replaces the 1.6 list)
 * **Phone notifications (off unless you turn them on):** Splitpost can send notifications to your phone or computer. To do that we keep your browser's notification address, and your browser's maker delivers the message (sections 2, 3, 5, 6, 7, 8 and 10).

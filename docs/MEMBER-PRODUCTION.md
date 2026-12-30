@@ -480,6 +480,47 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
+## Pending founder step: Member Privacy Notice 1.7-interim (phone notifications)
+
+**Status: pending.** The founder approved the wording on December 29, 2026. It is published, effective December 30, 2026,
+by the PR that adds this entry; the 1.6 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.6-interim.md`. Until step 1
+runs, the app keeps offering 1.6-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
+
+**Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.7-interim, effective
+December 30, 2026". Then, in the SQL Editor of member Production (`splitpost-members-production`), in one sitting.
+Phone notifications stay off until this and the rest of docs/PUSH-NOTIFICATIONS.md are done. No migration, switch or
+economic rule changes here; Terms, Community Standards and Rewards Rules are unchanged.
+
+0. Read-only, before: expect privacy 1.6-interim, and 1.5-interim and 1.6-interim for Champions. Stop if they differ.
+
+   ```sql
+   select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+1. Add 1.7-interim to the notices that disclose Community Champions (that section is unchanged), so no one who accepts
+   it drops out of Champions. The call sets the whole list; a version already listed keeps its first approval.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim'], 'Member Privacy Notice 1.7-interim keeps the Community Champions section unchanged (phone notifications, published December 30, 2026)');
+   ```
+
+2. Require Member Privacy Notice 1.7-interim (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then
+   asked to accept it before continuing.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.7-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.7-interim (phone notifications) published December 30, 2026');
+   ```
+
+3. Read-only, after: expect privacy 1.7-interim, versions_match true, and the three versions for Champions.
+
+   ```sql
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.7-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+          (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+
 ## Founder step done: Member Privacy Notice 1.6-interim (photos in comments)
 
 **Status: done.** The founder ran steps 1 and 2 below on member Production and confirmed them with the read-only checks
