@@ -311,8 +311,8 @@ test('founder-only photos are approved, invitations are approved for controlled 
   assert.equal(approvals.postMediaFunctionApproved, true, 'post-media may be deployed to member Production (founder-only photos)')
   // BL-009: the waitlist bridge stays off member Production until separately approved.
   assert.equal(approvals.waitlistBridgeFunctionApproved, false, 'waitlist-bridge is not deployed to member Production yet')
-  // Phone notifications: the worker stays off member Production until separately approved.
-  assert.equal(approvals.pushNotificationsFunctionApproved, false, 'push-notifications is not deployed to member Production yet')
+  // Phone notifications (founder approval of December 30, 2026): the deploy only. Nothing is offered or sent while the push_notifications switch is off.
+  assert.equal(approvals.pushNotificationsFunctionApproved, true, 'push-notifications may be deployed to member Production')
   // SP-UX-002 UX-47: advertising stays off member Production (no switch, no live campaign) until approved.
   assert.equal(approvals.adsApproved, false, 'advertising is not approved for member Production')
   assert.deepEqual(Object.keys(approvals).filter((k) => !k.startsWith('_')).sort(), ['adsApproved', 'invitationsApproved', 'photosApproved', 'postMediaFunctionApproved', 'pushNotificationsFunctionApproved', 'waitlistBridgeFunctionApproved'])
