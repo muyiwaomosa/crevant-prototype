@@ -1,5 +1,5 @@
 import { MEMBER_APP_BUILD } from './build-flags'
-import { MEMBER_POLICY_DOCUMENTS } from './public/policies/registry'
+import { MEMBER_POLICY_DOCUMENTS, PUBLISHABLE_VERSION } from './public/policies/registry'
 import { POLICIES_PUBLISHED } from './public/policies/published'
 /**
  * Decides which app a page load gets. Kept free of React so it can be tested
@@ -29,6 +29,9 @@ export const PRODUCTION_DEMO_HOSTS = ['crevant-prototype.vercel.app']
 /** The member app's address (config/vercel-projects.json, memberApp.host). */
 export const MEMBER_APP_HOSTS = ['app.splitpost.ca']
 
+/** The form of a published version (PUBLISHABLE_VERSION), inside an address. */
+const POLICY_VERSION = PUBLISHABLE_VERSION.source.slice(1, -1)
+
 /**
  * The only paths served on the member app address. The invitation link
  * (/auth/confirm#token_hash=...) is one of them, so its fragment is never
@@ -43,8 +46,9 @@ const MEMBER_APP_PATHS = [
   /^\/auth\/confirm\/?$/,
   /^\/auth\/set-password\/?$/,
   /^\/privacy\/?$/,
-  // The member documents, only once published (src/public/policies/published.ts). Not yet.
-  ...(POLICIES_PUBLISHED ? MEMBER_POLICY_DOCUMENTS.map((d) => new RegExp(`^${d.path}/?$`)) : []),
+  // The member documents, only once published (src/public/policies/published.ts), each also at one version's address
+  // (/member-privacy/1.6-interim): what registration and the update step link to while an earlier version is required.
+  ...(POLICIES_PUBLISHED ? MEMBER_POLICY_DOCUMENTS.map((d) => new RegExp(`^${d.path}(/${POLICY_VERSION})?/?$`)) : []),
 ]
 
 /** Where everything else on the member app address goes. */
