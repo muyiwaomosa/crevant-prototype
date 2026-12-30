@@ -480,10 +480,15 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
-## Pending founder step: Member Privacy Notice 1.8-interim (test ads)
+## Founder step done: Member Privacy Notice 1.8-interim (test ads)
 
-**Status: pending.** The founder approved the wording on December 30, 2026. It is published, effective December 30, 2026,
-by the PR that adds this entry; the 1.7 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.7-interim.md`. Until step 2
+**Status: done.** The founder ran steps 0 to 3 below on member Production on December 30, 2026 and reported
+`versions_match` true: privacy 1.8-interim is required and the other three versions are unchanged. The live app was
+answered the same required versions at 21:52 UTC. `config/member-production-policies.json` records it (evidence log
+below). The text below is kept as it was written for the run.
+
+The founder approved the wording on December 30, 2026. It is published, effective December 30, 2026,
+by PR #504 (dated December 31) and PR #506 (dated December 30, for same-day activation); the 1.7 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.7-interim.md`. Until step 2
 runs, the app keeps offering 1.7-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
 
 **Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.8-interim, effective
@@ -519,7 +524,7 @@ no ads on: no migration, switch or economic rule changes here; Terms, Community 
           (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
    ```
 
-A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+The run is recorded in the evidence log below and in `config/member-production-policies.json`.
 
 ## Founder step done: Member Privacy Notice 1.7-interim (phone notifications)
 
@@ -784,3 +789,8 @@ connection strings.
 | 2026-12-30 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim, 1.6-interim and 1.7-interim | founder, SQL Editor; read-only confirmation by the founder, as reported by the founder | | Confirmed for all three versions. The founder's report gives no event time for this step |
 | 2026-12-30 | `push_notifications` turned on, and delivery to a real phone | founder, Control Center and their own phone; as reported by the founder | | A real notification arrived. The report does not name the kind of phone, so delivery is not yet recorded for both iPhone and Android |
 | 2026-12-30 | Record: `appliedThrough` 20270131990000 (the plan, release and check runs above); the four entries of the applied migration removed from `config/rpc-ahead-of-production.json` (`app_push_state`, `app_push_save`, `app_push_device_add`, `app_push_device_remove`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-push-ledger`; the push-notifications v1 ledger entry; the policy requirements record (privacy 1.7-interim) | this PR | | |
+| 2026-12-30 | Release of 20270201000000, first try | [run 52820374306](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52820374306) | `774482e` | Stopped at the gate, before any connection: the backup box was not ticked. Nothing changed |
+| 2026-12-30 | **Release of 20270201000000** (test ads, PR #503, `ad_test` created off) | [run 52820649435](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52820649435) | `774482e` | Success. Plan: not yet applied and would push exactly 20270201000000; member checks passed (1 skipped: 159, its migration not yet applied; 19 held). Apply: exactly 20270201000000 applied; member Production checks passed (0 skipped, 19 held), 159 included (switch off) |
+| 2026-12-30 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim, 1.6-interim, 1.7-interim and 1.8-interim | founder, SQL Editor; as reported by the founder | | Run. The founder's report gives no event time for this step |
+| 2026-12-30 | Policy requirements (test ads): `ops.set_policy_requirements` with Terms 1.1-interim, Privacy 1.8-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.7-interim, the other three unchanged. Notice published by PR #504 and dated December 30 by PR #506 first | founder, SQL Editor; read-only confirmation by the founder (`versions_match` true), and `public.app_required_policies()` as answered to the live app (1.7-interim at 21:47 UTC, 1.8-interim at 21:52 UTC) | | Required. Existing members accept 1.8-interim on the in-app policy update screen |
+| 2026-12-30 | Record: `appliedThrough` 20270201000000 (the release run above); the six entries of the applied migration removed from `config/rpc-ahead-of-production.json` (`app_ad_test`, `app_ad_test_mark`, `app_ad_test_shown`, `app_ad_test_visit`, `app_founder_ad_test`, `app_founder_ad_test_save`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-ad-test-ledger`; the policy requirements record (privacy 1.8-interim). `ad_test` is the founder's to turn on in Control Center; its state is not recorded here | this PR | | |
