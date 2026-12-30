@@ -5,6 +5,7 @@ import { useAppApi } from '../AppApiContext'
 import { useDesignV3On } from '../designV2'
 import { useFeaturesState } from '../onboarding'
 import { adPlaces, TEST_ADS, type TestAdCopy } from '../testAds'
+import { useAdPreview } from './testAdPreview'
 import './testAd.css'
 
 /**
@@ -12,9 +13,10 @@ import './testAd.css'
  * changes it), always labelled "Test ad". What is counted: shown (some of it on screen), in view (half of it for a second),
  * tapped, scrolled on past, left some other way, hidden. Each once. The ad free group is shown none (useAdTestVisit counts
  * the visits of both groups).
- * Nothing shows until the switch is on and the database says this member can be shown them (app_ad_test).
+ * Nothing shows until the switch is on and the database says this member can be shown them (app_ad_test). The one exception is
+ * the founder's own preview (testAdPreview.ts): the same ads in the same places, and nothing about them is sent or counted.
  */
-export type TestAdPlace = { ad: TestAdCopy; slot: number; reached: () => void; hide: () => void }
+export type TestAdPlace = { ad: TestAdCopy; slot: number; reached: () => void; hide: () => void; /** The founder's preview: nothing is sent. */ preview: boolean }
 export type TestAdPlaces = { place: (ids: readonly string[], more: boolean) => ReadonlyMap<string, TestAdPlace> }
 
 const NOBODY: ReadonlyMap<string, TestAdPlace> = new Map()
@@ -22,8 +24,11 @@ const NOBODY: ReadonlyMap<string, TestAdPlace> = new Map()
 /** Home's test ads, or null while they are off for this member. `before`: the posts above the list (their Clique's new ones). */
 export function useTestAds(before: number): TestAdPlaces | null {
   const api = useAppApi()
+  const switchedOn = useFeaturesState()?.adTest === true
   const v3 = useDesignV3On()
-  const on = useFeaturesState()?.adTest === true && v3 && !!api.adTest && !!api.adTestShown && !!api.adTestMark
+  const { state } = useAdPreview()
+  const preview = state === 'on' && v3 && !!api.founderAdTest
+  const on = state === 'off' && switchedOn && v3 && !!api.adTest && !!api.adTestShown && !!api.adTestMark
   const [pool, setPool] = useState<readonly TestAdCopy[] | null>(null)
   const [every, setEvery] = useState(5)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
@@ -31,8 +36,23 @@ export function useTestAds(before: number): TestAdPlaces | null {
   const [turn] = useState(() => Math.floor(Math.random() * TEST_ADS.length))
   const kept = useRef(new Set<string>())
   useEffect(() => {
-    if (!on) return setPool(null)
+    setPool(null)
+    if (!on && !preview) return
     let live = true
+    if (preview) {
+      // Founder only in the database too: anyone else is refused here, and sees nothing. Read only.
+      api.founderAdTest!(7).then(
+        (r) => {
+          if (!live || !r) return
+          setEvery(r.settings.every)
+          setPool(TEST_ADS)
+        },
+        () => {},
+      )
+      return () => {
+        live = false
+      }
+    }
     api.adTest!().then(
       (s) => {
         if (!live) return
@@ -44,8 +64,8 @@ export function useTestAds(before: number): TestAdPlaces | null {
     return () => {
       live = false
     }
-  }, [api, on])
-  if (!on || !pool || pool.length === 0) return null
+  }, [api, on, preview])
+  if ((!on && !preview) || !pool || pool.length === 0) return null
   return {
     place(ids, more) {
       const places = adPlaces(ids, before, kept.current, more, every)
@@ -55,7 +75,7 @@ export function useTestAds(before: number): TestAdPlaces | null {
         const ad = pool[(turn + i) % pool.length]
         // Hidden just now: it goes everywhere, and the others keep their places.
         if (hidden.has(ad.id)) return
-        out.set(id, { ad, slot: i + 1, reached: () => kept.current.add(id), hide: () => setHidden((h) => new Set(h).add(ad.id)) })
+        out.set(id, { ad, slot: i + 1, preview, reached: () => kept.current.add(id), hide: () => setHidden((h) => new Set(h).add(ad.id)) })
       })
       return out
     },
@@ -64,7 +84,7 @@ export function useTestAds(before: number): TestAdPlaces | null {
 
 export function TestAd({ place }: { place: TestAdPlace }) {
   const api = useAppApi()
-  const { ad, slot } = place
+  const { ad, slot, preview } = place
   const ref = useRef<HTMLElement>(null)
   const [id] = useState(() => crypto.randomUUID())
   const [open, setOpen] = useState<'tapped' | 'why' | null>(null)
@@ -75,13 +95,14 @@ export function TestAd({ place }: { place: TestAdPlace }) {
   const reached = useRef(place.reached)
   reached.current = place.reached
 
-  const shown = useCallback(() => (line.current ??= api.adTestShown!(id, ad.id, slot)), [api, id, ad.id, slot])
+  const shown = useCallback(() => (preview ? Promise.resolve() : (line.current ??= api.adTestShown!(id, ad.id, slot))), [api, id, ad.id, slot, preview])
   const mark = useCallback(
     (what: 'view' | 'click' | 'pass' | 'stay' | 'hide') => {
       if (what === 'view') viewed.current = true
+      if (preview) return
       line.current = shown().then(() => api.adTestMark!(id, what))
     },
-    [api, id, shown],
+    [api, id, shown, preview],
   )
 
   useEffect(() => {
@@ -167,6 +188,11 @@ export function TestAd({ place }: { place: TestAdPlace }) {
           <p>
             Nothing is for sale here, and {ad.name} is made up. We&apos;re finding out how ads feel on Splitpost before we show any real ones.
           </p>
+          {preview && (
+            <p>
+              <b>This is your preview.</b> Only you can see it, and nothing you do here is counted. Members read:
+            </p>
+          )}
           <p>
             We count how often test ads are seen, tapped, scrolled past and hidden, and how long Splitpost is open. Nothing about you chooses the ads. They never
             earn or cost points.
@@ -190,7 +216,8 @@ export const VISIT_GAP_MS = 30 * 60_000
  */
 export function useAdTestVisit() {
   const api = useAppApi()
-  const on = useFeaturesState()?.adTest === true && !!api.adTest && !!api.adTestVisit
+  const { state } = useAdPreview()
+  const on = useFeaturesState()?.adTest === true && state === 'off' && !!api.adTest && !!api.adTestVisit
   useEffect(() => {
     if (!on) return
     let stop = () => {}

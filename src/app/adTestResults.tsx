@@ -6,6 +6,7 @@ import { messageFor, type AdTestGroup, type AdTestReport, type AdTestSettings } 
 import { useAppApi } from './AppApiContext'
 import { useFeedbackAccess } from './feedback'
 import { EVERY_MAX, EVERY_MIN, testAdName } from './testAds'
+import { useAdPreview } from './v8/testAdPreview'
 
 /**
  * The founder's results and settings of the test ads (ad_test; docs/AD-TEST.md). Two parts, never mixed: "Measured" is what
@@ -41,8 +42,8 @@ export function adMoney(r: Pick<AdTestReport, 'viewed' | 'clicks' | 'contentView
   }
 }
 
-/** Control Center's way in: only once the database has the test ads. */
-export function AdTestLink() {
+/** Whether the database has the test ads (founder only there). */
+function useAdTestThere() {
   const api = useAppApi()
   const [there, setThere] = useState(false)
   useEffect(() => {
@@ -55,11 +56,55 @@ export function AdTestLink() {
       live = false
     }
   }, [api])
-  if (!there) return null
+  return there
+}
+
+/** Control Center's way in: only once the database has the test ads. */
+export function AdTestLink() {
+  if (!useAdTestThere()) return null
   return (
     <Link to="/app/control/ad-test" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
       Ad test
     </Link>
+  )
+}
+
+/** Control Center: the founder's own preview of the test ads on Home (v8/testAdPreview.ts). Changes nothing for anyone else. */
+export function AdPreviewPanel() {
+  const there = useAdTestThere()
+  const { state, founder, set } = useAdPreview()
+  if (!there || !founder) return null
+  const on = state === 'on'
+  return (
+    <Card className="p-5">
+      <div data-testid="ad-preview-panel">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="ad-preview-name" className="font-display text-lg font-extrabold text-ink-900">
+            Preview test ads
+          </h2>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-labelledby="ad-preview-name"
+            aria-describedby="ad-preview-what"
+            onClick={() => set(!on)}
+            className={`flex h-[30px] w-[50px] flex-none rounded-full p-[3px] ${on ? 'justify-end bg-brand-600' : 'justify-start bg-ink-300'}`}
+          >
+            <span className="size-6 rounded-full bg-white shadow-[0_1px_2px_rgb(23_47_112/.25)]" />
+          </button>
+        </div>
+        <p id="ad-preview-what" className="mt-2 text-body text-ink-700">
+          Shows you the real test ads in your own Home, on this device only. No member sees them because of this, nothing you do with them is counted, and
+          no other switch changes.
+        </p>
+        {on && (
+          <Link to="/app" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-800 underline">
+            See them on Home
+          </Link>
+        )}
+      </div>
+    </Card>
   )
 }
 
