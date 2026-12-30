@@ -10,6 +10,13 @@ Founder, Dec 30, 2026: placeholder ads instead of Google ads, tracking impressio
 * A tap opens a sheet that says it was a test and nothing is for sale. No link leaves Splitpost.
 * Hide: that ad goes at once and isn't shown to them again.
 
+## The founder's preview (Control Center, Preview test ads)
+Shows the founder the same ads in the same places on their own Home (`src/app/v8/testAdPreview.ts`), before the notice is required and whatever the switch says. On this device and for this account only.
+* It works only while the database says the account is the founder, and Home reads the frequency through `app_founder_ad_test`, which refuses everyone else.
+* It sends nothing: no impression, view, click, hide or visit (the founder's activity was already left out of every total).
+* It changes nothing for anyone else: a member still needs the switch on and 1.8 accepted. No migration, switch or policy change.
+* Hiding an ad in the preview lasts until Home is opened again.
+
 ## The founder's page: Control Center, Ad test (`/app/control/ad-test`)
 Every card says **Measured** (what members did) or **Simulated** (worked out from assumptions). Genuine members only: never the founder, testers or Splitpost's own accounts. Each ad, and each group, only from 10 members.
 

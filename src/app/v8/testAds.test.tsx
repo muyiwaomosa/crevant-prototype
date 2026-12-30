@@ -12,6 +12,7 @@ import { clearLoadCache } from '../loadCache'
 import { clearSessionCaches } from '../sessionCaches'
 import type { AdTestReport, AdTestState, AppApi, Features, Post } from '../api'
 import { TEST_ADS } from '../testAds'
+import { adPreviewKey } from './testAdPreview'
 
 const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
 const at = new Date().toISOString()
@@ -93,6 +94,99 @@ afterEach(() => {
   clearSessionCaches()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe("the founder's preview", () => {
+  const settings = { every: 3, control: 0, cpmCents: 600, cpcCents: 50, creator: 50, fanPool: 0 }
+  const report = async () => ({ settings }) as unknown as AdTestReport
+  const NOT_YET: Partial<Features> = { ...ON, adTest: false }
+  const nothingSent = (api: ReturnType<typeof makeApi>) => {
+    for (const f of [api.adTestShown, api.adTestMark, api.adTestVisit]) expect(f).not.toHaveBeenCalled()
+  }
+  const turnOn = () => window.localStorage.setItem(adPreviewKey(ME.id), 'on')
+
+  it.each([['off', NOT_YET], ['on', ON]] as const)('shows the real ads in the real places with the switch %s, and sends nothing whatever they do', async (_w, switches) => {
+    turnOn()
+    const api = makeApi(switches, { founderAdTest: report }, true)
+    await open(api)
+    await home()
+    const ads = await screen.findAllByTestId('test-ad')
+    expect(ads.map((a) => [a.dataset.slot, a.dataset.ad])).toEqual(TEST_ADS.slice(0, 3).map((a, i) => [String(i + 1), a.id]))
+    await show(ads[0], 0.6)
+    await wait(1100)
+    await over(ads[0])
+    fireEvent.click(within(ads[1]).getByRole('button', { name: TEST_ADS[1].button }))
+    expect((await screen.findByTestId('test-ad-about')).textContent).toContain('This is your preview')
+    fireEvent.click(within(ads[2]).getByRole('button', { name: /^Hide/ }))
+    await waitFor(() => expect(screen.getAllByTestId('test-ad')).toHaveLength(2))
+    cleanup()
+    await wait(0)
+    nothingSent(api)
+    expect(api.adTest).not.toHaveBeenCalled()
+  })
+
+  it('does nothing for anyone else, even with the choice set on the device', async () => {
+    turnOn()
+    const founderAdTest = vi.fn(report)
+    const api = makeApi(NOT_YET, { founderAdTest })
+    await open(api)
+    await home()
+    await wait(50)
+    expect(screen.queryByTestId('test-ad')).toBeNull()
+    expect(founderAdTest).not.toHaveBeenCalled()
+    cleanup()
+    // A member who may be shown them still gets the counted ones.
+    const member = makeApi(ON, { founderAdTest })
+    await open(member)
+    await home()
+    expect(await screen.findAllByTestId('test-ad')).toHaveLength(2)
+    expect(member.adTest).toHaveBeenCalled()
+  })
+
+  it('shows nothing when the database refuses, or while it has not said who this is', async () => {
+    turnOn()
+    const refused = makeApi(ON, { founderAdTest: async () => Promise.reject(new Error('founder_only')) }, true)
+    await open(refused)
+    await home()
+    await wait(50)
+    expect(screen.queryByTestId('test-ad')).toBeNull()
+    nothingSent(refused)
+    cleanup()
+    const waiting = makeApi(ON, { founderAdTest: report, feedbackAccess: () => new Promise<never>(() => {}) }, true)
+    await open(waiting)
+    await home()
+    await wait(50)
+    expect(screen.queryByTestId('test-ad')).toBeNull()
+    nothingSent(waiting)
+  })
+
+  it('is turned on and off in Control Center, for this account, changing no switch', async () => {
+    const founderSetSwitch = vi.fn(async () => {})
+    await open(makeApi(NOT_YET, { founderAdTest: report, founderSetSwitch }, true), '/app/control')
+    const toggle = await screen.findByRole('switch', { name: 'Preview test ads' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('link', { name: 'See them on Home' }))
+    await home()
+    expect(await screen.findAllByTestId('test-ad')).toHaveLength(3)
+    cleanup()
+    await open(makeApi(NOT_YET, { founderAdTest: report }, true), '/app/control')
+    fireEvent.click(await screen.findByRole('switch', { name: 'Preview test ads' }))
+    expect(window.localStorage.getItem(adPreviewKey(ME.id))).toBeNull()
+    expect(founderSetSwitch).not.toHaveBeenCalled()
+  })
+
+  it('has no toggle for a member, or on a database without the test ads', async () => {
+    await open(makeApi(ON, { founderAdTest: report }), '/app/control')
+    await wait(50)
+    expect(screen.queryByRole('switch', { name: 'Preview test ads' })).toBeNull()
+    cleanup()
+    await open(makeApi(ON, { founderAdTest: async () => null }, true), '/app/control')
+    await screen.findByTestId('member-bar')
+    await wait(50)
+    expect(screen.queryByRole('switch', { name: 'Preview test ads' })).toBeNull()
+  })
 })
 
 describe('test ads on Home', () => {
