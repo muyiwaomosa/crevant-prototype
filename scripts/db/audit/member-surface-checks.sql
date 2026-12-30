@@ -690,6 +690,12 @@ begin
     expected := expected || array['public.app_push_state(text)', 'public.app_push_save(boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)',
                                   'public.app_push_device_add(text,text,text,text)', 'public.app_push_device_remove(text)'];
   end if;
+  -- Test ads in the feed (20270201000000): the caller's own (members only, needs ad_test and the notice) and the founder's
+  -- totals (founder only inside); tested in 999991_ad_test, checked in 159.
+  if to_regprocedure('public.app_ad_test()') is not null then
+    expected := expected || array['public.app_ad_test()', 'public.app_ad_test_seen(uuid,text,integer)', 'public.app_ad_test_mark(uuid,text)',
+                                  'public.app_founder_ad_test(integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

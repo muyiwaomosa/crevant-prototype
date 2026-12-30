@@ -760,6 +760,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Phone notifications',
     body: "Members who turn it on get notifications on their phone or computer: reactions, comments and mentions right away; likes and new followers in one summary a day; quiet from 10 pm to 8 am. Each member chooses which, and whether names and words show on the lock screen. They are offered once, after a post goes up, and always in Settings. Only members who accepted the privacy notice that covers them (1.7) are offered or sent anything, nobody's Clique is ever mentioned, and they never carry points. Needs the notifications worker deployed and scheduled (docs/PUSH-NOTIFICATIONS.md). Off: nothing is offered or sent; every choice is kept.",
   },
+  ad_test: {
+    title: 'Test ads in the feed',
+    body: "Shows a made up ad after every 5 posts on Home, always labelled Test ad, and counts how often it is seen, tapped, scrolled past and hidden. No real advertiser, no money and no points, and nothing about a member chooses which ad they see. The results are in Control Center, Ad test. Only members who accepted the privacy notice that covers them (1.8) are shown any. Real advertising stays apart, behind Ads. Off: no test ad is shown or counted; the results so far stay.",
+  },
 }
 
 export function SwitchesPanel() {

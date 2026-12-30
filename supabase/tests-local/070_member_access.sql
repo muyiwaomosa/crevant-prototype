@@ -130,7 +130,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_comment_photos(uuid[])') is not null then 3 else 0 end
              -- Phone notifications (20270131990000): the caller's choices and adding a browser (removing one answers any signed-in
              -- account, so it is left out below, like the claim).
-             + case when to_regprocedure('public.app_push_state(text)') is not null then 3 else 0 end $$;
+             + case when to_regprocedure('public.app_push_state(text)') is not null then 3 else 0 end
+             -- 20270201000000 (test ads in the feed): is it on, seen, mark, the founder's totals.
+             + case when to_regprocedure('public.app_ad_test()') is not null then 4 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

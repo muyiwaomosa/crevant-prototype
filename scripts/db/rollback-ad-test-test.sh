@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Tests the rollback of 20270201000000 (test ads in the feed), scripts/db/staging-rollback-ad-test.sql, against a LOCAL
+# Supabase database. Called by scripts/db/rollback-test.sh, newest first. It adds a test member with a recorded test ad
+# view, then removes them again whatever happens.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+NAME='test ads'
+SQL=scripts/db/staging-rollback-ad-test.sql
+PHRASE='REMOVE TEST ADS'
+V=20270201000000
+PRESENT="to_regclass('ops.ad_test_views') is not null"
+# The next older migration is 20270131990000 (phone notifications), whose rollback runs after this one.
+NEXT_SQL=scripts/db/staging-rollback-push-notifications.sql
+NEXT_LABEL='phone notifications'
+. scripts/db/rollback-ext-lib.sh
+U=00000000-0000-4000-8000-0000ad7e5901
+cleanup() { q "delete from auth.users where id = '$U';" >/dev/null 2>&1; }
+trap cleanup EXIT
+common_refusals
+refuses_with "ad_test on" "update ops.feature_switches set enabled = true where feature = 'ad_test';" "ad_test is on"
+refuses_with "another function using the table" "create function public.zz_uses_ads() returns bigint language sql security definer as \$f\$ select count(*) from ops.ad_test_views \$f\$;" "another function uses an object of 20270201000000"
+refuses_with "the founder's totals missing" "drop function public.app_founder_ad_test(integer);" "expected objects are missing"
+
+q "insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at) values ('$U', 'adtest-rollback@example.test', now(), '{}', now());
+   insert into ops.ad_test_views (id, member_id, ad, slot) values (gen_random_uuid(), '$U', 'coffee', 1);" >/dev/null \
+  || { bad "the test rows could not be added"; finish; }
+others() { q "select concat_ws('|', (select count(*) from public.profiles), (select count(*) from social.posts), (select count(*) from social.post_views),
+                                  (select count(*) from sim.points_ledger), (select count(*) from ads.impressions),
+                                  (select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches where feature <> 'ad_test'))"; }
+OTHERS_BEFORE=$(others)
+check_then_apply "select to_regclass('ops.ad_test_views') is null
+                    and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                                    where (n.nspname = 'ops' and p.proname like 'ad\_test\_%') or (n.nspname = 'public' and p.proname ~ '^app_(founder_)?ad_test'))
+                    and not exists (select 1 from ops.feature_switches where feature = 'ad_test')
+                    and to_regprocedure('public.app_push_state(text)') is not null"
+want=$(sed -n "/^create or replace function public.app_features()/,/^\\\$\\\$;/p" supabase/migrations/20270131990000_push_notifications.sql | sed '1d;$d' | sed '1,/^as \$\$$/d')
+if [ -n "$want" ] && [ "$(q "select btrim(prosrc, E' \n') from pg_proc where oid = 'public.app_features()'::regprocedure")" = "$want" ]; then ok "app_features is 20270131990000's again"; else bad "app_features was not restored"; fi
+if [ "$(others)" = "$OTHERS_BEFORE" ]; then ok "every member, post, view, ledger row, ad impression and other switch is kept"; else bad "rows changed: $OTHERS_BEFORE then $(others)"; fi
+finish

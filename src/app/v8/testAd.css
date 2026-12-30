@@ -1,0 +1,85 @@
+/* Test ads in the feed (design_v3, ad_test): straight edges and the posts' own margins, on a soft blue no post has. */
+:root[data-design-v3] .v8ta {
+  margin: 6px 0 18px;
+  padding: 14px 12px 6px;
+  border-block: 1px solid #dce4f6;
+  background: #f5f7fd;
+  color: var(--v8-ink);
+}
+:root[data-design-v3][data-theme='dark'] .v8ta {
+  border-color: var(--v8-line);
+  background: var(--v8-elevated);
+}
+:root[data-design-v3] .v8ta-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+:root[data-design-v3] .v8ta-who {
+  min-width: 0;
+}
+:root[data-design-v3] .v8ta-who :is(b, span) {
+  display: block;
+}
+:root[data-design-v3] .v8ta-who b {
+  font: 700 16px/21px var(--v8-font-body);
+}
+:root[data-design-v3] .v8ta-who span {
+  font: 450 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8ta-tag {
+  flex: none;
+  padding: 3px 8px;
+  background: #dce4f6;
+  color: #1d3a8a;
+  font: 700 12px/18px var(--v8-font-body);
+}
+:root[data-design-v3] .v8ta > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+}
+:root[data-design-v3] .v8ta-go {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font: 700 15px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8ta-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root[data-design-v3] .v8ta-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--v8-ink2);
+  font: 550 14px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8ta-foot svg {
+  width: 16px;
+  height: 16px;
+}
+:root[data-design-v3] .v8ta-about {
+  padding: 4px 0 8px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8ta-about p {
+  margin-bottom: 12px;
+  font: 450 16px/24px var(--v8-font-body);
+}

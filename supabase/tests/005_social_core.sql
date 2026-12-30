@@ -339,6 +339,9 @@ declare
   v83_comment_photos text[] := array['app_add_comment_photo', 'app_comment_photo_ready', 'app_comment_photos'];
   -- Phone notifications (20270131990000): the caller's own choices and browsers (members only; checked in 158 and
   -- 99999_push_notifications).
+  -- Test ads in the feed (20270201000000): the caller's own test ad views and the founder's totals (checked in 159 and
+  -- 999991_ad_test).
+  ad_test text[] := array['app_ad_test', 'app_ad_test_mark', 'app_ad_test_seen', 'app_founder_ad_test'];
   push_notifications text[] := array['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
@@ -583,6 +586,9 @@ begin
   end if;
   if to_regprocedure('public.app_push_state(text)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || push_notifications) x);
+  end if;
+  if to_regprocedure('public.app_ad_test()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ad_test) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
@@ -970,6 +976,9 @@ begin
                                        -- function pinned to ops.push_* alone (check 158).
                                        when n.nspname = 'public' and p.proname in ('app_push_state', 'app_push_save', 'app_push_device_add', 'app_push_device_remove')
                                        then regexp_replace(p.prosrc, '\mops\.push_(settings|members|devices|notice_accepted|endpoint_ok)\M', '', 'g')
+                                       -- Test ads (20270201000000): each function pinned to its own ops.ad_test_* objects (check 159).
+                                       when n.nspname = 'public' and p.proname in ('app_ad_test', 'app_ad_test_seen', 'app_ad_test_mark', 'app_founder_ad_test')
+                                       then regexp_replace(p.prosrc, '\mops\.ad_test_(views|notice_accepted|report)\M', '', 'g')
                                        when n.nspname = 'social' and p.proname = 'reaction_visible_to'
                                        then regexp_replace(p.prosrc, '\mops\.home_topic_labels\M', '', 'g')
                                        else p.prosrc end,

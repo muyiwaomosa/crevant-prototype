@@ -138,7 +138,9 @@ begin
                               'app_founder_glance',
                               -- 20270129700000 (SP-PRODUCT-005A, held from member Production) adds the founder's invitation
                               -- waves; checked in 133.
-                              'app_founder_waitlist_waves', 'app_founder_waitlist_wave'))
+                              'app_founder_waitlist_waves', 'app_founder_waitlist_wave',
+                              -- 20270201000000 (test ads in the feed) adds the founder's totals; checked in 159.
+                              'app_founder_ad_test'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

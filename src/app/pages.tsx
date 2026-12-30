@@ -1,5 +1,5 @@
 import { setVideoSound, videoSoundOn } from './videoAutoplay'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MessageSquareQuote, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
@@ -61,7 +61,8 @@ import { useDesignV2On, useDesignV3On } from './designV2'
 import { ReactionsRail, type ReactionGroup } from './designV3'
 import { V8HomeClique } from './v8/HomeClique'
 import { HomeCardsProvider } from './v8/homeShared'
-import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useReportFoldList } from './v8/homeFold'
+import { TestAd, useTestAds, type TestAdPlaces } from './v8/testAdCard'
+import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldedIds, useFoldOn, useReportFoldList } from './v8/homeFold'
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
@@ -130,6 +131,7 @@ function PostList({
   skip,
   onFollowed,
   reactionGroups,
+  testAds,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -156,6 +158,8 @@ function PostList({
    * them would have been; the others are not repeated as cards (paging still counts them).
    */
   reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
+  /** Home only (ad_test): the test ads between posts (v8/testAdCard.tsx). They never remove, reorder or replace one. */
+  testAds?: TestAdPlaces | null
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -173,6 +177,8 @@ function PostList({
   // anywhere but Home, nothing is reported and every item renders as before.
   const foldOn = useFoldOn()
   useReportFoldList('list', foldOn ? shown : NO_POSTS)
+  const folded = useFoldedIds()
+  const adsAfter = testAds?.place(shown.filter((p) => !folded.has(p.id)).map((p) => p.id), !done)
   useEffect(() => {
     setOlder([])
     setDone(pageOf(posts).length < 20)
@@ -202,8 +208,15 @@ function PostList({
   return (
     <div className="space-y-3">
       {shown.map((p) => {
-        if (foldOn) return <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate>
-        return listItem(p)
+        const item = foldOn ? <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate> : listItem(p)
+        const ad = adsAfter?.get(p.id)
+        if (!ad) return item
+        return (
+          <Fragment key={p.id}>
+            {item}
+            <TestAd key={`ad-${p.id}`} place={ad} />
+          </Fragment>
+        )
       })}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
@@ -370,6 +383,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  const testAds = useTestAds((group.data ?? []).length)
   // v8 redesign (design_v3): an original's reactions open from the strip under it (v8/HomeReactions.tsx); nothing is
   // gathered into the old per-original rail. The Trending carousel (v8.2) sits after the second card.
   // v8.1: reactions whose original is also in the feed fold into that original's strip (v8/homeFold.tsx). So that none
@@ -490,6 +504,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           resurfaced={resurfaced ?? undefined}
           skip={skip}
           reactionGroups={reactionGroups}
+          testAds={testAds}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
