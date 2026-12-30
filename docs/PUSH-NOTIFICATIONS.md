@@ -1,6 +1,6 @@
 # Phone notifications
 
-Status: **built, switched off, not deployed.** The founder approved the screens on Dec 29, 2026 ("Build notifications"). The founder approved the privacy notice wording the same day; publishing it, the database change, the worker's deployment, the schedule and the switch each still need their own approval (docs/RELEASE-GOVERNANCE.md).
+Status: **live on member Production since December 30, 2026.** The founder approved the screens and the privacy notice wording on December 29, 2026. Steps 2 to 7 below are done on member Production, in the order database, keys, worker, schedule, notice, switch; the founder reported a real notification arriving on their phone. The runs are in the evidence log of docs/MEMBER-PRODUCTION.md. Step 1 was skipped by founder decision (Production first), so nothing here is set up on Staging beyond its database change.
 
 ## What members get
 
@@ -53,4 +53,4 @@ Each numbered step on member Production is a founder approval of its own.
 
 ## Not proven here
 
-Real delivery to a real phone. The encryption is checked against the published example, the listener in Chromium, and everything else against a real database, but Apple's and Google's services are only reached from a deployed worker.
+The automated tests do not reach Apple's or Google's services: the encryption is checked against the published example, the listener in Chromium, and everything else against a real database. Delivery to a real phone was confirmed by the founder on member Production on December 30, 2026; the report does not say whether it was an iPhone or an Android phone, so the other kind is still to be tried.

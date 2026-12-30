@@ -94,7 +94,7 @@ test('the committed references match config, and functions read references only 
   assert.equal(read('supabase/functions/_shared/build-info.ts').match(/export const BUILD = '([^']*)'/)[1], 'unstamped', 'the repository copy is never stamped')
 })
 
-test('member Production is recorded (one valid project, not staging or the waitlist), founder-only photos approved, avatar and post-media on member Production in the ledger', () => {
+test('member Production is recorded (one valid project, not staging or the waitlist), founder-only photos approved, avatar, post-media and push-notifications on member Production in the ledger', () => {
   const p = JSON.parse(read('config/supabase-projects.json'))
   assert.match(p.memberProduction.ref, /^[a-z]{20}$/)
   assert.ok(![p.staging.ref, p.production.ref].includes(p.memberProduction.ref))
@@ -121,8 +121,10 @@ test('member Production is recorded (one valid project, not staging or the waitl
     [p.memberProduction.ref, 'post-media', '1d3a1f9b79067eedb9c815140cf414d17b053c97', 9],
     // Splitpost v8.3 photos in comments (Dec 27): post-media at 5779c23.
     [p.memberProduction.ref, 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13],
+    // Phone notifications (Dec 30): push-notifications at 4497a1c.
+    [p.memberProduction.ref, 'push-notifications', '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71', 1],
   ])
-  assert.ok(ledger.deployments.every((e) => ['avatar', 'post-media'].includes(e.function)), 'only avatar and post-media are in the ledger (never join-waitlist)')
+  assert.ok(ledger.deployments.every((e) => ['avatar', 'post-media', 'push-notifications'].includes(e.function)), 'only avatar, post-media and push-notifications are in the ledger (never join-waitlist)')
   assert.match(read('docs/function-evidence-log.md'), /\| Time \(UTC\) \| Action \| Target \| Project \| Function \| Commit \| Version \| Operator \| Reason \| Result \|/)
 })
 
