@@ -1,6 +1,6 @@
-# Member Privacy Notice 1.8-interim: test ads (draft)
+# Member Privacy Notice 1.8-interim: test ads
 
-**Status: draft for the founder's review (Dec 30, 2026). Not published, not required, not reviewed by a lawyer.** The complete proposed text is docs/privacy-notice-1.8-interim.md; this file lists only what differs from 1.7-interim, which stays in force until then. Test ads can't show, and nothing about them is counted, before 1.8 is published and a member accepts it: the database checks each member's acceptance (`ops.ad_test_notice_accepted`, docs/AD-TEST.md).
+**Status: wording approved by the founder on December 30, 2026 ("Approve the 1.8 wording"). Not published, not required, not reviewed by a lawyer.** Publishing it is a separate approval. The complete proposed text is docs/privacy-notice-1.8-interim.md; this file lists only what differs from 1.7-interim, which stays in force until then. Test ads can't show, and nothing about them is counted, before 1.8 is published and a member accepts it: the database checks each member's acceptance (`ops.ad_test_notice_accepted`, docs/AD-TEST.md).
 
 **What changed in version 1.8** (replaces the 1.7 list)
 * **Test ads:** we may show made up ads between posts on Home, always labelled "Test ad", to learn how ads would do before showing any real ones. We count how often they are seen, tapped, scrolled past and hidden, and how long and how often Splitpost is open while the test runs. Some members, picked by chance, may be shown no test ads so we can compare (sections 2, 3, 4, 5, 7, 8 and 10).
