@@ -25,6 +25,7 @@ import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
 import { HomeRecommendationsPanel, InvitationLinksPanel, MembershipInterestPanel, ShadowEconomyPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { FounderIntelligencePanel } from './founderIntelligence'
+import { AdTestLink } from './adTestResults'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
@@ -1016,6 +1017,7 @@ export function ControlCenterPage() {
         <Link to="/app/ads" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Advertisers and campaigns
         </Link>
+        <AdTestLink />
         <Link to="/app/split" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Rewards and reconciliation
         </Link>

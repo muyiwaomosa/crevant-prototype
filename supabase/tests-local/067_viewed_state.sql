@@ -433,7 +433,10 @@ begin
                -- whether each eligible follower viewed a followed post within its window (analytics.home_reach_pairs;
                -- numbers only, no points or money; tested in 820).
                and not (n.nspname = 'ops' and p.proname = 'home_suggest')
-               and not (n.nspname = 'analytics' and p.proname = 'home_reach_pairs')) then
+               and not (n.nspname = 'analytics' and p.proname = 'home_reach_pairs')
+               -- 20270201000000: how many first views the founder's test ad totals go with (a count, owner only; no points
+               -- or money; tested in 999991).
+               and not (n.nspname = 'ops' and p.proname = 'ad_test_report')) then
     raise exception 'FAIL: something outside the social core reads viewed state';
   end if;
   raise notice 'PASS: viewed state carries no points, money or reward data, and nothing outside the social core reads it';

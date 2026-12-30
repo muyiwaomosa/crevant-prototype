@@ -2,6 +2,8 @@
 
 Migrations: `supabase/migrations/20261208000000_advertising.sql` (merged, PR #111), `20261209000000_ad_creatives_and_caps.sql` (image and video creatives, frequency caps) and `20261210000000_intelligence.sql` (self-reported conversions, the report story); checksums recorded, merging approves them (D7). Reporting is described in `docs/INTELLIGENCE.md`. The objective: connect members with businesses offering relevant solutions to commercial needs the members chose to express. **Everything an advertiser pays is simulated during the pilot.** Campaign observations (impressions, clicks, feedback, verified conversions) are actual and kept in the `ads` schema, apart from the simulated money in `sim`.
 
+Test ads (made up ones on Home, to learn how ads would do) are separate: docs/AD-TEST.md.
+
 | Capability | How | Requirements |
 |---|---|---|
 | Managed onboarding | Founder records what the advertiser sells, the problem it solves, the desired outcome, customer needs, the objective, the conversion action, eligibility limits and the commercial categories; approves or declines with a reason. No campaign runs for an advertiser that isn't approved. Audiences come from this onboarding: no automated or AI audience generation | ADV-02, refinement |

@@ -1228,6 +1228,8 @@ export type Features = {
   commentPhotos?: boolean
   /** Phone notifications (push_notifications, 20270131990000; created off, absent means off). pushState then says whether this member can have them. */
   pushNotifications?: boolean
+  /** Test ads in the feed (ad_test, 20270201000000; created off, absent means off). adTest then says whether this member is shown them. */
+  adTest?: boolean
   /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
@@ -1656,6 +1658,49 @@ export type SwitchFeature =
   /** Splitpost v8.3 (20270131980000): one photo in a comment or reply (created off; on only after privacy notice 1.6). */
   | 'comment_photos'
   | 'push_notifications'
+  /** Test ads in the feed (20270201000000): made up ads, counted (created off; on only after privacy notice 1.8). */
+  | 'ad_test'
+/** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
+export type AdTestState = { show: boolean; every: number; hidden: string[] }
+/** What the founder sets: how often, the ad free group, and the assumptions of the simulation (money in cents, shares in percent). */
+export type AdTestSettings = { every: number; control: number; cpmCents: number; cpcCents: number; creator: number; fanPool: number }
+export type AdTestGroup = {
+  members: number
+  visits: number
+  seconds: number
+  /** Likes, comments, reposts and saves. */
+  actions: number
+  views: number
+  day1Due: number
+  day1Back: number
+  day7Due: number
+  day7Back: number
+}
+/** Test ads in the feed, in totals (genuine members only; per ad and per group only from 10 members). */
+export type AdTestReport = {
+  on: boolean
+  since: string | null
+  /** Members who had at least one in view. */
+  members: number
+  /** Impressions: some of it came on screen. */
+  shown: number
+  /** Viewable impressions: half of it on screen for a second. */
+  viewed: number
+  clicks: number
+  passed: number
+  hidden: number
+  /** Viewable ones over 30 minutes old, and those after which nothing more happened. */
+  settled: number
+  abandoned: number
+  /** First views of posts during visits counted here: everyone's, and those of members who are shown ads. */
+  contentViews: number
+  contentViewsAds: number
+  byAd: Array<{ ad: string; shown: number; viewed: number; clicks: number; hidden: number }> | null
+  groups: { ads: AdTestGroup; control: AdTestGroup } | null
+  settings: AdTestSettings
+  everySince: string | null
+  controlSince: string | null
+}
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -2216,6 +2261,19 @@ export interface AppApi {
   savePush?(choices: Partial<PushChoices>): Promise<void>
   addPushDevice?(device: { endpoint: string; p256dh: string; auth: string }, timeZone: string | null): Promise<void>
   removePushDevice?(endpoint: string): Promise<void>
+  /**
+   * Test ads in the feed (20270201000000, awaiting its own member Production release). adTest: null when the database
+   * doesn't have them, the switch is off or this member hasn't accepted a notice that covers them; what they are shown
+   * otherwise. Recording one never throws: a count that is lost is lost, Home is not disturbed.
+   */
+  adTest?(): Promise<AdTestState | null>
+  adTestShown?(id: string, ad: string, slot: number): Promise<void>
+  adTestMark?(id: string, what: 'view' | 'click' | 'pass' | 'stay' | 'hide'): Promise<void>
+  /** Splitpost is open: how many seconds of this visit so far. */
+  adTestVisit?(id: string, seconds: number): Promise<void>
+  /** Founder: what happened to the test ads, in totals. Null when the database doesn't have them. */
+  founderAdTest?(days: number): Promise<AdTestReport | null>
+  founderAdTestSave?(s: AdTestSettings): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -6250,6 +6308,79 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toInsightsTotals(data)
     },
+    async adTest() {
+      const { data, error } = await client.rpc('app_ad_test')
+      if (error) {
+        if (isMissingFunction(error, 'app_ad_test')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { available?: unknown; show?: unknown; every?: unknown; hidden?: unknown }
+      if (r.available !== true) return null
+      const every = Number(r.every)
+      return { show: r.show === true, every: every >= 3 ? every : 5, hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [] }
+    },
+    async adTestShown(id, ad, slot) {
+      await client.rpc('app_ad_test_shown', { p_id: id, p_ad: ad, p_slot: slot }).then(undefined, () => undefined)
+    },
+    async adTestMark(id, what) {
+      await client.rpc('app_ad_test_mark', { p_id: id, p_what: what }).then(undefined, () => undefined)
+    },
+    async adTestVisit(id, seconds) {
+      await client.rpc('app_ad_test_visit', { p_id: id, p_seconds: seconds }).then(undefined, () => undefined)
+    },
+    async founderAdTestSave(s) {
+      const { error } = await client.rpc('app_founder_ad_test_save', {
+        p_every: s.every,
+        p_control: s.control,
+        p_cpm_cents: s.cpmCents,
+        p_cpc_cents: s.cpcCents,
+        p_creator: s.creator,
+        p_fan_pool: s.fanPool,
+      })
+      if (error) throw toAppError(error)
+    },
+    async founderAdTest(days) {
+      const { data, error } = await client.rpc('app_founder_ad_test', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ad_test')) return null
+        throw toAppError(error)
+      }
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const groups = r.groups as { ads?: Rec; control?: Rec } | null | undefined
+      const set = (r.settings ?? {}) as Rec
+      const group = (g: Rec): AdTestGroup => ({
+        members: n(g.members),
+        visits: n(g.visits),
+        seconds: n(g.seconds),
+        actions: n(g.actions),
+        views: n(g.views),
+        day1Due: n(g.day1_due),
+        day1Back: n(g.day1_back),
+        day7Due: n(g.day7_due),
+        day7Back: n(g.day7_back),
+      })
+      return {
+        on: r.on === true,
+        since: typeof r.since === 'string' ? r.since : null,
+        members: n(r.members),
+        shown: n(r.shown),
+        viewed: n(r.viewed),
+        clicks: n(r.clicks),
+        passed: n(r.passed),
+        hidden: n(r.hidden),
+        settled: n(r.settled),
+        abandoned: n(r.abandoned),
+        contentViews: n(r.content_views),
+        contentViewsAds: n(r.content_views_ads),
+        byAd: Array.isArray(r.by_ad) ? (r.by_ad as Rec[]).map((a) => ({ ad: String(a.ad), shown: n(a.shown), viewed: n(a.viewed), clicks: n(a.clicks), hidden: n(a.hidden) })) : null,
+        groups: groups?.ads && groups.control ? { ads: group(groups.ads), control: group(groups.control) } : null,
+        settings: { every: n(set.every), control: n(set.control), cpmCents: n(set.cpm_cents), cpcCents: n(set.cpc_cents), creator: n(set.creator), fanPool: n(set.fan_pool) },
+        everySince: typeof r.every_since === 'string' ? r.every_since : null,
+        controlSince: typeof r.control_since === 'string' ? r.control_since : null,
+      }
+    },
     async pushState(endpoint) {
       const { data, error } = await client.rpc('app_push_state', { p_endpoint: endpoint })
       if (error) {
@@ -7551,7 +7682,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
