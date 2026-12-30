@@ -298,6 +298,8 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     // Splitpost v8.3 photos in comments (Dec 27): member Production post-media v13 at 5779c23 (PR #479's merge), verify run 52189699009
     // (attempt 2; attempt 1 had 6 gateway timeouts, 504). v13 is the version deploy.mjs observed and posted on the commit. Staging was not deployed.
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13, '5779c2372550e72a69e8de27d6afb8daa7350e7b.c4a41234f4c169cbc6bd07542888916ba2b10ca7e5e67fd5f2d2bd833fb1e48e', 52189699009],
+    // Phone notifications (Dec 30): member Production push-notifications v1 at 4497a1c (PR #499's merge), verify run 52652411727. Staging was not deployed.
+    ['member-production', 'brfdqkondnnzsguailcc', 'push-notifications', '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71', 1, '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71.cd308b65b904cba3207fe4870159569ed07fcf4c5cfbe28f7f3595f9cd1ab81f', 52652411727],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)

@@ -76,22 +76,6 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
-    },
-    "app_push_state": {
-      "migration": "20270131990000_push_notifications.sql",
-      "note": "Phone notifications, awaiting its own release; behind push_notifications (created off, absent means off). pushState returns null when missing, and then nothing is offered: no sheet after a post, no row in Settings, and the page is not found. Tests: src/app/api.push.test.ts 'on a database without them'; src/app/v8/push.test.tsx."
-    },
-    "app_push_save": {
-      "migration": "20270131990000_push_notifications.sql",
-      "note": "Phone notifications, awaiting its own release. Called only from the notifications page, which shows only while app_push_state answers available; savePush throws not_available when missing. Tests: src/app/api.push.test.ts 'on a database without them'; src/app/v8/push.test.tsx."
-    },
-    "app_push_device_add": {
-      "migration": "20270131990000_push_notifications.sql",
-      "note": "Phone notifications, awaiting its own release. Called only after a member turns them on, which is offered only while app_push_state answers available; addPushDevice throws not_available when missing. Tests: src/app/api.push.test.ts 'on a database without them'; src/app/v8/push.test.tsx."
-    },
-    "app_push_device_remove": {
-      "migration": "20270131990000_push_notifications.sql",
-      "note": "Phone notifications, awaiting its own release. Turning them off, and signing out: signing out ignores its answer, so a missing function never holds it up (src/push.ts leavePush). Tests: src/push.test.ts 'signing out'; src/app/api.push.test.ts."
     }
   }
 }

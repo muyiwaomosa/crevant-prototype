@@ -480,10 +480,16 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
-## Pending founder step: Member Privacy Notice 1.7-interim (phone notifications)
+## Founder step done: Member Privacy Notice 1.7-interim (phone notifications)
 
-**Status: pending.** The founder approved the wording on December 29, 2026. It is published, effective December 30, 2026,
-by the PR that adds this entry; the 1.6 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.6-interim.md`. Until step 1
+**Status: done.** The founder ran steps 1 and 2 below on member Production on December 30, 2026 and confirmed step 3:
+privacy 1.7-interim is required, the other three versions are unchanged, and 1.5-interim, 1.6-interim and 1.7-interim
+count for Community Champions. The live app was answered the same required versions that day.
+`config/member-production-policies.json` records it (evidence log below). The text below is kept as it was written for
+the run.
+
+The founder approved the wording on December 29, 2026. It is published, effective December 30, 2026,
+by PR #500; the 1.6 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.6-interim.md`. Until step 2
 runs, the app keeps offering 1.6-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
 
 **Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.7-interim, effective
@@ -519,7 +525,7 @@ economic rule changes here; Terms, Community Standards and Rewards Rules are unc
           (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
    ```
 
-A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+The run is recorded in the evidence log below and in `config/member-production-policies.json`.
 
 ## Founder step done: Member Privacy Notice 1.6-interim (photos in comments)
 
@@ -728,3 +734,12 @@ connection strings.
 | 2026-12-27 | Policy requirements (photos in comments): `ops.set_policy_requirements` with Terms 1.1-interim, Privacy 1.6-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.4-interim, the other three unchanged; required as of 2026-12-27 23:50:52 UTC | founder, SQL Editor; read-only confirmation by the founder (`public.app_required_policies()` and `ops.policy_requirement_events`), as reported by the founder | | Required. Existing members accept 1.6-interim on the in-app policy update screen. `config/member-production-policies.json` updated to match |
 | 2026-12-27 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim and 1.6-interim | founder, SQL Editor; read-only confirmation by the founder, as reported by the founder | | Confirmed for both versions. The founder's report gives no event time for this step |
 | 2026-12-27 | Record: `appliedThrough` 20270131980000 (the plan, release and check runs above); the one entry of the applied migrations removed from `config/rpc-ahead-of-production.json` (`app_add_comment_photo`; 20270131970000 had none), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-v83-ledger`; the post-media v13 ledger entry; the policy requirements record (privacy 1.6-interim). `comment_photos` stays off until the founder turns it on | this PR | | |
+| 2026-12-30 | Plan (phone notifications, PR #498) | [run 52643922499](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52643922499) | `9fbe783` | Passed: not yet applied and would push exactly 20270131990000; member checks passed (1 skipped: 158, its migration not yet applied; 19 held) |
+| 2026-12-30 | **Release of 20270131990000** (phone notifications, `push_notifications` created off) | [run 52646177091](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52646177091) | `9fbe783` | Success: exactly 20270131990000 applied; member Production checks passed (0 skipped, 19 held), 158 included (switch off). Same held list as the run before |
+| 2026-12-30 | Check after the apply | [run 52648820293](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52648820293) | `4497a1c` | Passed: identity marker verified; member checks passed, 0 skipped, 19 held; 158 passed (switch off) |
+| 2026-12-30 | push-notifications v1 deployed by the founder with check run 52648820293 (PR #499 approved the function) and verified | [run 52652411727](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52652411727) | `4497a1c` | 58 passed, 0 failed; version 1 as observed and posted by deploy.mjs (commit status 01:10:52 UTC). No Staging deploy |
+| 2026-12-30 | The notifications schedule: job `push-notifications`, every minute (`scripts/db/schedule-push-notifications.sql`, apply mode, as a SQL Editor copy), and one worker call with the Vault key | founder, SQL Editor; as reported by the founder | | Timer active, every safeguard true, notifications off; the worker answered 200 with state off, so the Vault key and the function secret match and nothing was sent |
+| 2026-12-30 | Policy requirements (phone notifications): `ops.set_policy_requirements` with Terms 1.1-interim, Privacy 1.7-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.6-interim, the other three unchanged. Notice published by PR #500 first | founder, SQL Editor; read-only confirmation by the founder, and `public.app_required_policies()` as answered to the live app | | Required. Existing members accept 1.7-interim on the in-app policy update screen. The founder's report gives no event time |
+| 2026-12-30 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim, 1.6-interim and 1.7-interim | founder, SQL Editor; read-only confirmation by the founder, as reported by the founder | | Confirmed for all three versions. The founder's report gives no event time for this step |
+| 2026-12-30 | `push_notifications` turned on, and delivery to a real phone | founder, Control Center and their own phone; as reported by the founder | | A real notification arrived. The report does not name the kind of phone, so delivery is not yet recorded for both iPhone and Android |
+| 2026-12-30 | Record: `appliedThrough` 20270131990000 (the plan, release and check runs above); the four entries of the applied migration removed from `config/rpc-ahead-of-production.json` (`app_push_state`, `app_push_save`, `app_push_device_add`, `app_push_device_remove`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-push-ledger`; the push-notifications v1 ledger entry; the policy requirements record (privacy 1.7-interim) | this PR | | |
