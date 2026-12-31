@@ -25,6 +25,10 @@ const BEFORE_PUSH_LEDGER_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts
 // The allowlist as it stood before the test ads apply was recorded (release run 52820649435 at 774482e6, Dec 30, 2026:
 // 20270201000000; appliedThrough 20270131990000 to 20270201000000): scripts/fixtures/members-before-ad-test-ledger.
 const BEFORE_AD_TEST_LEDGER_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-ad-test-ledger/rpc-ahead-of-production.json'), 'utf8')).rpcs
+// The allowlist as it stood before the video measurement, longer videos, ad campaigns and video ads applies were recorded
+// together (release runs 52982828460, 52990471919 and 53018031860, Dec 31, 2026; appliedThrough 20270201000000 to
+// 20270205000000): scripts/fixtures/members-before-video-ledger.
+const BEFORE_VIDEO_LEDGER_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-video-ledger/rpc-ahead-of-production.json'), 'utf8')).rpcs
 // Migrations written after the member Production release (newer than 20270116000000) were held in the repository's
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
 // the newest). Read from the hold as it stood before the Wave 2 member Production release (20270117000000), kept in
@@ -126,7 +130,7 @@ const AFTER_V83 = Object.fromEntries(Object.entries(BEFORE_PUSH_LEDGER_ALLOWLIST
 const AFTER_PUSH = Object.fromEntries(Object.entries(BEFORE_AD_TEST_LEDGER_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270131990000'))
 // Entries for migrations written after the test ads apply (video measurement, 20270202000000, onwards): ahead of member Production
 // until their own release, so in every scenario below too.
-const AFTER_AD_TEST = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270201000000'))
+const AFTER_AD_TEST = Object.fromEntries(Object.entries(BEFORE_VIDEO_LEDGER_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270201000000'))
 const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A, ...AFTER_V81, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
@@ -251,7 +255,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270201000000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270205000000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -634,7 +638,7 @@ test('recording the phone notifications apply makes exactly its entries stale; e
 // The test ads member Production apply (release run 52820649435 at 774482e6, Dec 30, 2026: 20270201000000), recorded with
 // appliedThrough 20270201000000: exactly its six entries become stale. Every entry left is for a migration still held.
 test('recording the test ads apply makes exactly its entries stale; everything held stays ahead', () => {
-  const recorded = Object.fromEntries(Object.entries(BEFORE_AD_TEST_LEDGER_ALLOWLIST).filter(([k]) => !(k in realAllowlist)))
+  const recorded = Object.fromEntries(Object.entries(BEFORE_AD_TEST_LEDGER_ALLOWLIST).filter(([k]) => !(k in BEFORE_VIDEO_LEDGER_ALLOWLIST)))
   assert.deepEqual(Object.keys(recorded).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))], ['20270201000000'])
   // Nothing else changed: every entry left is as it was, and none was added.
@@ -649,4 +653,24 @@ test('recording the test ads apply makes exactly its entries stale; everything h
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_AD_TEST || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
   assert.deepEqual(Object.keys(AFTER_AD_TEST).sort(), ['app_ad_test_placed', 'app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover', 'app_founder_ad_video', 'app_founder_ad_video_save', 'app_founder_long_video_member', 'app_founder_long_videos', 'app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'])
+})
+
+// The member Production applies of Dec 31, 2026 (release runs 52982828460, 52990471919 and 53018031860: 20270202000000 to
+// 20270205000000), recorded with appliedThrough 20270205000000: exactly their 15 entries become stale. Every entry left is
+// for a migration still held.
+test('recording the video measurement, longer videos, ad campaigns and video ads applies makes exactly their entries stale; everything held stays ahead', () => {
+  const recorded = Object.fromEntries(Object.entries(BEFORE_VIDEO_LEDGER_ALLOWLIST).filter(([k]) => !(k in realAllowlist)))
+  assert.deepEqual(recorded, AFTER_AD_TEST)
+  assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(), ['20270202000000', '20270203000000', '20270204000000', '20270205000000'])
+  // Nothing else changed: every entry left is as it was, and none was added.
+  for (const [k, e] of Object.entries(realAllowlist)) assert.deepEqual(e, BEFORE_VIDEO_LEDGER_ALLOWLIST[k], k)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, Object.keys(recorded).sort())
+  assert.equal(r.problems.length, stale.length)
+  // Before the record (appliedThrough 20270201000000) the same entries were all ahead and none stale.
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270201000000', allowlist: BEFORE_VIDEO_LEDGER_ALLOWLIST }).problems, [])
+  assert.deepEqual(run(ROOT).problems, [])
+  const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(realAllowlist)) assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
 })

@@ -123,6 +123,11 @@ test('member Production is recorded (one valid project, not staging or the waitl
     [p.memberProduction.ref, 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13],
     // Phone notifications (Dec 30): push-notifications at 4497a1c.
     [p.memberProduction.ref, 'push-notifications', '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71', 1],
+    // 20 minute video pilot (Dec 31): post-media at 7b2fc5a.
+    [p.memberProduction.ref, 'post-media', '7b2fc5abb50ae5475685ca1afc258cad029b22e4', 15],
+    // Ad files, video thumbnails and the unread request body fix (Dec 31): post-media at 88e9ef9. Version 16 (025ac8d) never
+    // passed its verification, so it has no entry.
+    [p.memberProduction.ref, 'post-media', '88e9ef9d843c83ad6d2e543cd8f9943b96a022f5', 17],
   ])
   assert.ok(ledger.deployments.every((e) => ['avatar', 'post-media', 'push-notifications'].includes(e.function)), 'only avatar, post-media and push-notifications are in the ledger (never join-waitlist)')
   assert.match(read('docs/function-evidence-log.md'), /\| Time \(UTC\) \| Action \| Target \| Project \| Function \| Commit \| Version \| Operator \| Reason \| Result \|/)

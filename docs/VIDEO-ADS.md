@@ -2,7 +2,7 @@
 
 Founder, Dec 31, 2026: simulated ads before and during videos, to learn how people take them and whether they could pay for delivering the videos. Built on Ad campaigns (docs/AD-TEST.md) and the Monetization Lab (docs/VIDEO-MEASUREMENT.md).
 
-**State: built, not on member Production.** Migration `20270205000000_video_ads.sql`, after `20270204000000_ad_campaigns.sql`. Its own switch, **Test ads in videos** (`ad_test_video`), created off and apart from Test ads in the feed and from Ads. No advertiser is billed, nobody is paid, and no points, rewards or views change.
+**State: on member Production since December 31, 2026** (evidence: `docs/MEMBER-PRODUCTION.md`). Migration `20270205000000_video_ads.sql`, after `20270204000000_ad_campaigns.sql`. Its own switch, **Test ads in videos** (`ad_test_video`), created off and apart from Test ads in the feed and from Ads. No advertiser is billed, nobody is paid, and no points, rewards or views change.
 
 ## Where they go
 | Length of the video | Before it | During it |
@@ -49,7 +49,7 @@ A lost connection can look like leaving. Kept for each ad: the member, which ad,
 
 ## Turning it on, each step the founder's
 1. Everything in docs/AD-TEST.md, "To start with pesa".
-2. Apply `20270205000000` to member Production (it can go in the same release as `20270204000000`).
+2. Apply `20270205000000` to member Production (done on December 31, 2026, with `20270204000000`).
 3. Add the videos to the `ad-creatives` bucket as `pesa/send-home.mp4` and so on.
 4. Look at them with Preview test ads.
 5. Control Center, Operational switches: Test ads in videos.
