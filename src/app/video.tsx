@@ -24,7 +24,7 @@ import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
-import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { formatDuration, formatMb, formatSeconds, originalMaxSeconds, prepareAndUpload, type OriginalLimits, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
@@ -244,12 +244,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   const links = !entry || entry.state === 'loading' ? undefined : entry.links
   // An expired link (or a dropped connection): ask once for a fresh one and carry on where it stopped.
   // A second failure with a fresh link is a real playback failure: say so, with a way to try again.
+  const failedAt = useRef(0)
   function failed() {
-    if (retried.current) {
+    // A link lasts 30 minutes, so a long video paused for a while can need a new one more than once. Two failures within a
+    // minute are a video that can't be played.
+    if (retried.current && Date.now() - failedAt.current < 60_000) {
       setBroken(true)
       return
     }
     retried.current = true
+    failedAt.current = Date.now()
     resumeAt.current = ref.current?.currentTime ?? null
     ctx.request(post.id, true)
   }
@@ -563,7 +567,7 @@ export type VideoJob = {
 }
 const IDLE: VideoJob = { stage: 'idle', progress: 0, error: null, result: null, fileName: null, fileType: null, fileBytes: null }
 
-export function useVideoJob(purpose: VideoPurpose) {
+export function useVideoJob(purpose: VideoPurpose, limits?: OriginalLimits | null) {
   const api = useAppApi()
   const [job, setJob] = useState<VideoJob>(IDLE)
   const abort = useRef<AbortController | null>(null)
@@ -584,6 +588,8 @@ export function useVideoJob(purpose: VideoPurpose) {
             progress: (p) => !ctl.signal.aborted && setJob((j) => ({ ...j, progress: p })),
           },
           ctl.signal,
+          undefined,
+          { maxSeconds: limits?.maxSeconds, maxBytes: limits?.maxBytes, maxSourceBytes: limits?.maxSourceBytes },
         )
         if (ctl.signal.aborted) return null
         setJob((j) => ({ ...j, stage: 'done', progress: 1, result }))
@@ -593,7 +599,7 @@ export function useVideoJob(purpose: VideoPurpose) {
         return null
       }
     },
-    [api, purpose],
+    [api, purpose, limits?.maxSeconds, limits?.maxBytes, limits?.maxSourceBytes],
   )
   const cancel = useCallback(() => {
     abort.current?.abort()
@@ -684,7 +690,7 @@ export function VideoTestPage() {
   const api = useAppApi()
   const status = useVideoStatus()
   const [ready, setReady] = useState<VideoStatus | null | undefined>(undefined)
-  const { job, start, cancel, reset } = useVideoJob('device_test')
+  const { job, start, cancel, reset } = useVideoJob('device_test', status ?? ready)
   const inputRef = useRef<HTMLInputElement>(null)
   const [runs, setRuns] = useState<TestRun[]>([])
   const [play, setPlay] = useState<VideoLinks | null>(null)
@@ -774,7 +780,7 @@ export function VideoTestPage() {
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-lg font-extrabold text-ink-900">1. Choose a video</h2>
             <p className="text-body text-ink-700">
-              Up to five minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
+              Up to {Math.floor(originalMaxSeconds(ready.maxSeconds) / 60)} minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
               works.
             </p>
             <input

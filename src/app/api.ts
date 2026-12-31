@@ -1665,6 +1665,7 @@ export type SwitchFeature =
   | 'ad_test'
   /** Watch time and delivery of videos, in totals (20270202000000; created off). */
   | 'video_measurement'
+  | 'long_videos'
 /** One play of a video so far (videoMeasure.ts): reported again as it goes on, each time with the whole play. */
 export type VideoPlayReport = { id: string; post: string; /** A reaction's clip at this place, else the post's video. */ piece: number | null; chosen: boolean; watchedMs: number; loadedMs: number; /** Bit m: it played through minute m. */ passed: number }
 /** Totals of one video length: 1 under 1 minute, 2 from 1 to 5, 3 from 5 to 10, 4 from 10 minutes. */
@@ -1686,6 +1687,7 @@ export type VideoLabBand = {
   fileSeconds: number
 }
 export type VideoLabSettings = { cpmCents: number; fill: number; creator: number; watch: number; usdPerGb: number; cadPerUsd: number; rateDate: string }
+export type LongVideoPilot = { on: boolean; members: Array<{ username: string; displayName: string; videos: number; usedBytes: number }> }
 export type VideoLabReport = { on: boolean; since: string | null; bands: VideoLabBand[]; team: { plays: number; watched: number; bytes: number }; settings: VideoLabSettings }
 /** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
 export type AdTestState = { show: boolean; every: number; hidden: string[] }
@@ -2306,6 +2308,9 @@ export interface AppApi {
   /** Founder: the Monetization Lab's totals and assumptions. Null when the database doesn't have them. */
   founderVideoLab?(days: number): Promise<VideoLabReport | null>
   founderVideoLabSave?(s: VideoLabSettings): Promise<void>
+  /** Longer videos pilot (20270203000000), founder only: who may post up to 20 minutes; null on a database without it. */
+  founderLongVideos?(): Promise<LongVideoPilot | null>
+  founderLongVideoMember?(username: string, allowed: boolean): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -2919,6 +2924,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 export class AppApiError extends Error {
   /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
   sqlstate?: string
+  /** For video_too_long and video_too_large: this member's limit, when it is longer than five minutes. */
+  videoMaxSeconds?: number
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -3125,7 +3132,9 @@ const MESSAGES: Record<string, string> = {
   segment_point_outside: 'A moment you chose is past the end of the original.',
   pauses_too_close: 'Leave at least a second between pauses.',
   segments_too_long: 'Your clips together can run up to 5 minutes.',
-  video_quota: "You've used your 1 GB of video. Delete an older video post to add a new one.",
+  pilot_full: 'The pilot is full: up to 10 members. Remove someone first.',
+  member_not_found: "There is no active member with that username.",
+  video_quota: "You've used all your space for videos. Delete an older video post to add a new one.",
   video_codec: "That video couldn't be used. Please choose another one.",
   video_dimensions: "That video couldn't be used. Please choose another one.",
   video_size: 'Something went wrong with that video. Please add it again.',
@@ -3133,7 +3142,7 @@ const MESSAGES: Record<string, string> = {
   not_mp4: "That video couldn't be used. Please choose another one.",
   upload_missing: "The upload didn't finish. Please add the video again.",
   video_upload_failed: "We couldn't upload your video right now. Please try again.",
-  video_source_too_large: 'That video is too large to prepare here. Please choose one under 2 GB.',
+  video_source_too_large: 'That video is too large to prepare here. Please choose a smaller one: up to 5 minutes, under 2 GB; longer ones, under 6 GB.',
   video_not_supported: "This browser can't prepare videos. Please update it, or try Chrome or Safari.",
   video_hevc: "This phone saved the video in a format (HEVC) this browser can't convert. In your camera settings choose Most Compatible (iPhone) or turn off HEVC (Android), record again, and try once more.",
   video_not_readable: "We couldn't read that video. Please choose another one.",
@@ -3148,6 +3157,9 @@ const MESSAGES: Record<string, string> = {
 
 export function messageFor(error: unknown): string {
   const code = error instanceof AppApiError ? error.code : 'unknown'
+  const minutes = error instanceof AppApiError && error.videoMaxSeconds ? Math.floor(error.videoMaxSeconds / 60) : 0
+  if (minutes > 5 && code === 'video_too_long') return `That video is longer than ${minutes} minutes. Please trim it and try again.`
+  if (minutes > 5 && code === 'video_too_large') return MESSAGES.video_too_large.replace('up to 5 minutes', `up to ${minutes} minutes`)
   return MESSAGES[code] ?? MESSAGES.unknown
 }
 
@@ -6366,6 +6378,22 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       await client
         .rpc('app_video_play', { p_id: r.id, p_post: r.post, p_chosen: r.chosen, p_watched_ms: r.watchedMs, p_loaded_ms: r.loadedMs, p_passed: r.passed, p_piece: r.piece })
         .then(undefined, () => undefined)
+    },
+    async founderLongVideos() {
+      const { data, error } = await client.rpc('app_founder_long_videos')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_long_videos')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { on?: unknown; members?: Array<Record<string, unknown>> }
+      return {
+        on: r.on === true,
+        members: (r.members ?? []).map((m) => ({ username: String(m.username ?? ''), displayName: String(m.display_name ?? ''), videos: Number(m.videos ?? 0), usedBytes: Number(m.used_bytes ?? 0) })),
+      }
+    },
+    async founderLongVideoMember(username, allowed) {
+      const { error } = await client.rpc('app_founder_long_video_member', { p_username: username, p_allowed: allowed })
+      if (error) throw toAppError(error)
     },
     async founderVideoLabSave(s) {
       const { error } = await client.rpc('app_founder_video_lab_save', {

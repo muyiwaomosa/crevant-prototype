@@ -95,7 +95,7 @@ describe('synthetic headers', () => {
     expect(await code(file(trak('vide', 'avc1', 1280, 1280)))).toBe('video_dimensions')
     expect(await code(file(trak('vide', 'avc1', 8, 8)))).toBe('video_dimensions')
     const long = file(trak('vide', 'avc1', 1280, 720))
-    long.set(u32(300_001), DURATION) // in ms (timescale 1000)
+    long.set(u32(1_200_501), DURATION) // in ms (timescale 1000)
     expect(await code(long)).toBe('video_too_long')
   })
   it('refuses files that are not MP4, broken or too large, without following bad lengths', async () => {
@@ -107,7 +107,7 @@ describe('synthetic headers', () => {
     const inner = file(trak('vide', 'avc1', 1280, 720))
     inner.set(u32(0x7fffffff), FIRST_TRAK) // a trak inside moov claims more than moov holds
     expect(await code(inner)).toBe('not_mp4')
-    expect(await code(file(trak('vide', 'avc1', 1280, 720)), 115_343_361)).toBe('video_too_large')
+    expect(await code(file(trak('vide', 'avc1', 1280, 720)), 262_144_001)).toBe('video_too_large')
     const noTimescale = file(trak('vide', 'avc1', 1280, 720))
     noTimescale.set(u32(0), TIMESCALE)
     expect(await code(noTimescale)).toBe('not_mp4')

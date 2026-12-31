@@ -345,6 +345,8 @@ declare
   -- Video measurement (20270202000000): the app's report of a play and the founder's totals (checked in 160 and
   -- 999992_video_measurement).
   video_measurement text[] := array['app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'];
+  -- Longer videos pilot (20270203000000): the founder's list (checked in 161 and 999993_long_video_pilot).
+  long_videos text[] := array['app_founder_long_video_member', 'app_founder_long_videos'];
   push_notifications text[] := array['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
@@ -595,6 +597,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_video_lab(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || video_measurement) x);
+  end if;
+  if to_regprocedure('public.app_founder_long_videos()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || long_videos) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
@@ -985,6 +990,9 @@ begin
                                        -- Test ads (20270201000000): each function pinned to its own ops.ad_test_* objects (check 159).
                                        when n.nspname = 'public' and p.proname in ('app_ad_test', 'app_ad_test_shown', 'app_ad_test_mark', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save')
                                        then regexp_replace(p.prosrc, '\mops\.ad_test_(views|visits|settings?|group|notice_accepted|report)\M', '', 'g')
+                                       -- Longer videos pilot (20270203000000): the founder's list, and the two member functions that ask whether the caller is on it (check 161).
+                                       when n.nspname = 'public' and p.proname in ('app_founder_long_videos', 'app_founder_long_video_member') then regexp_replace(p.prosrc, '\mops\.(long_video_members|video_member_bytes)\M', '', 'g')
+                                       when n.nspname = 'public' and p.proname in ('app_video_status', 'app_video_upload_begin') then regexp_replace(p.prosrc, '\mops\.long_videos_for\M', '', 'g')
                                        -- Video measurement (20270202000000): each function pinned to its own ops.video_* objects (check 160).
                                        when n.nspname = 'public' and p.proname in ('app_video_play', 'app_founder_video_lab', 'app_founder_video_lab_save')
                                        then regexp_replace(p.prosrc, '\m(ops\.video_(plays|lab_settings?|lab_report)|analytics\.reporting_class)\M', '', 'g')

@@ -88,6 +88,14 @@
     "app_founder_video_lab_save": {
       "migration": "20270202000000_video_measurement.sql",
       "note": "Founder only. Called only from the Monetization Lab, which needs app_founder_video_lab; a failure is shown and nothing is saved. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
+    },
+    "app_founder_long_videos": {
+      "migration": "20270203000000_long_video_pilot.sql",
+      "note": "Founder only. founderLongVideos returns null when missing, and the Longer videos pilot panel shows nothing. Tests: src/app/longVideoPilot.test.tsx."
+    },
+    "app_founder_long_video_member": {
+      "migration": "20270203000000_long_video_pilot.sql",
+      "note": "Founder only. Called only from the Longer videos pilot panel, which needs app_founder_long_videos; a failure is shown and nothing changes. Tests: src/app/longVideoPilot.test.tsx."
     }
   }
 }

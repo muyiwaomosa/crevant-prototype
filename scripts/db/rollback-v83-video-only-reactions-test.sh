@@ -12,6 +12,16 @@ PRESENT="position('reaction_video_required' in pg_get_functiondef('public.app_cr
 NEXT_SQL=scripts/db/rollback-v81-reactions-member.sql
 NEXT_LABEL='v8.1 reactions member'
 . scripts/db/rollback-ext-lib.sh
+# 20270203000000 (longer videos) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (long_videos is created off and stays off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270203000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE LONG VIDEO PILOT' -f scripts/db/staging-rollback-long-video-pilot.sql 2>&1); then
+    ok "20270203000000 (longer videos, newer) rolled back first"
+  else
+    bad "the newer 20270203000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 # 20270202000000 (video measurement) is newer, and this rollback refuses while it is recorded. In the chain
 # (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
 # (video_measurement is created off and stays off here).

@@ -1,6 +1,6 @@
 import { AppApiError, messageFor, type AppApi, type PostLabels, type VideoPurpose } from './api'
 import type { TextStyle } from './textStyle'
-import { formatDuration, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { formatDuration, prepareAndUpload, type OriginalLimits, type PipelineResult, type Stage } from './videoPrep'
 
 /**
  * Publishing a post (SP-UX-002 publishing refinement, docs/sp-ux-002/PUBLISHING-REFINEMENT.md).
@@ -139,7 +139,7 @@ export type VideoTaskState = {
   at: number
 }
 
-type Pipeline = (api: AppApi, file: Blob, purpose: VideoPurpose, on: { stage(s: Stage): void; progress(f: number): void }, signal?: AbortSignal) => Promise<PipelineResult>
+type Pipeline = (api: AppApi, file: Blob, purpose: VideoPurpose, on: { stage(s: Stage): void; progress(f: number): void }, signal?: AbortSignal, steps?: undefined, limits?: OriginalLimits) => Promise<PipelineResult>
 
 let videoSeq = 0
 
@@ -160,6 +160,8 @@ export class VideoTask extends Emitter {
     private purpose: VideoPurpose = 'post',
     private env: Pick<PublishEnv, 'now'> = browserEnv,
     private pipeline: Pipeline = prepareAndUpload,
+    /** What the server allows this member's originals; left out (reactions), five minutes. */
+    private limits?: OriginalLimits,
   ) {
     super()
     this.s = { stage: 'checking', progress: null, error: null, result: null, at: env.now() }
@@ -201,6 +203,8 @@ export class VideoTask extends Emitter {
         },
       },
       ctl.signal,
+      undefined,
+      this.limits,
     ).then(
       (result) => {
         if (ctl.signal.aborted) throw new AppApiError('video_canceled')
