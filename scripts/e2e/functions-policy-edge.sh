@@ -155,6 +155,25 @@ for fn in avatar post-media; do
   verify pass "$fn as member Production (test reference): the verifier passes (app.splitpost.ca only)" '' \
     --target member-production --function "$fn" --mode deployed --commit "$COMMIT" --source-root "$M" --base-url "http://127.0.0.1:$P" --config-root "$cfg" --skip-absence
 done
+# Reproduce the browser preflight for a signed-in member uploading the JPEG poster.
+if node --input-type=module - "$P" <<'POSTER'
+import assert from 'node:assert/strict'
+const app = 'https://app.splitpost.ca'
+const requested = ['authorization', 'apikey', 'content-type', 'x-client-info', 'x-upload-id']
+for (const [route, origin] of [['video-poster', app], ['video-poster', 'https://evil.example'], ['photo', app]]) {
+  const res = await fetch(`http://127.0.0.1:${process.argv[2]}/post-media/${route}`, {
+    method: 'OPTIONS',
+    headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': requested.join(', ') },
+  })
+  assert.equal(res.status, 204)
+  assert.equal(res.headers.get('access-control-allow-origin'), origin === app ? app : null)
+  const allowed = (res.headers.get('access-control-allow-headers') ?? '').toLowerCase().split(',').map(h => h.trim()).filter(Boolean)
+  const expected = origin !== app ? [] : route === 'video-poster' ? requested : requested.slice(0, -1)
+  assert.deepEqual(allowed.sort(), [...expected].sort())
+}
+POSTER
+then ok "only the approved video-poster preflight allows x-upload-id"
+else bad "post-media poster preflight policy"; fi
 # post-media on member Production is refused by the verifier while unapproved, unless explicitly for the approved config.
 verify fail "post-media on member Production: not verifiable as deployed while postMediaFunctionApproved is false" 'not approved' \
   --target member-production --function post-media --mode deployed --commit "$COMMIT" --source-root "$TMP/post-media-member" --base-url "http://127.0.0.1:$PORT" --config-root "$CFG" --skip-absence
