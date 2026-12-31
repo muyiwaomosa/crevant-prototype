@@ -11,6 +11,7 @@ import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { AdTestVisit } from './v8/testAdCard'
+import { VideoMeasurement } from './videoMeasure'
 import { usePageFocus } from './pageFocus'
 import { looksLikePassword } from '../auth/credentialSafety'
 import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
@@ -1028,6 +1029,8 @@ function MemberLayout() {
                 {/* Phone notifications (push_notifications): offered once a post is up; nothing while off. */}
                 <PushMoments />
                 <AdTestVisit />
+                {/* Video measurement (video_measurement): how long videos play, in totals; nothing while off. */}
+                <VideoMeasurement />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
                 {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
                 {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}

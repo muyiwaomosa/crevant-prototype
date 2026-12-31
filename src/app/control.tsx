@@ -764,6 +764,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Test ads in the feed',
     body: "Shows made up ads between posts on Home, always labelled Test ad, and counts how often they are seen, tapped, scrolled past and hidden, and how long visits last. No real advertiser, no money and no points, and nothing about a member chooses which ad they see. The results, how often ads show and the optional ad free group are in Control Center, Ad test. Only members who accepted the privacy notice that covers them (1.8) are shown any. Real advertising stays apart, behind Ads. Off: no test ad is shown or counted; the results so far stay.",
   },
+  video_measurement: {
+    title: 'Video measurement',
+    body: "Counts how long videos are watched and estimates how much data they use, by video length, for the Monetization Lab in Control Center. Totals only: nothing says who watched, which video it was or at what time. It shows no ads, costs nothing extra and changes no points, rewards or views. Off: nothing is counted; the totals so far stay.",
+  },
 }
 
 export function SwitchesPanel() {
