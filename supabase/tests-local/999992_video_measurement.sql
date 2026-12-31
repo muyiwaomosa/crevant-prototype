@@ -34,7 +34,7 @@ end $$;
 create function pg_temp.play(m text, id text, post text, chosen boolean, watched bigint, loaded bigint, passed int default 0, piece int default null) returns jsonb language sql as $$
   select pg_temp.q(m, format('select to_jsonb(public.app_video_play(%L, %L, %L, %s, %s, %s, %L)::text)', pg_temp.u(id), pg_temp.u(post), chosen, watched, loaded, passed, piece)) $$;
 create function pg_temp.save(m text, cpm int, fill int, creator int, watch int, usd numeric, cad numeric, d text) returns jsonb language sql as $$
-  select pg_temp.q(m, format('select to_jsonb(public.app_founder_video_lab_save(%s, %s, %s, %s, %s, %s, %L)::text)', cpm, fill, creator, watch, usd, cad, d)) $$;
+  select pg_temp.q(m, format('select to_jsonb(public.app_founder_video_lab_save(%s, %s, %s, %s, %L, %s, %L)::text)', cpm, fill, creator, watch, usd, cad, d)) $$;
 create function pg_temp.report() returns jsonb language sql as $$ select pg_temp.q('01', 'select public.app_founder_video_lab(30)') $$;
 create function pg_temp.band(n int) returns jsonb language sql as $$ select pg_temp.report() -> 'bands' -> (n - 1) $$;
 create function pg_temp.other() returns text language sql as $$
