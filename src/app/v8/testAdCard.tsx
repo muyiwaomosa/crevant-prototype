@@ -4,7 +4,7 @@ import { Sheet } from '../../components/ui'
 import { useAppApi } from '../AppApiContext'
 import { useDesignV3On } from '../designV2'
 import { useFeaturesState } from '../onboarding'
-import { adPlaces, TEST_ADS, type TestAdCopy } from '../testAds'
+import { adPlaces, PESA_ADS, PESA_READY, TEST_ADS, type TestAdCopy } from '../testAds'
 import { useAdPreview } from './testAdPreview'
 import './testAd.css'
 
@@ -45,7 +45,7 @@ export function useTestAds(before: number): TestAdPlaces | null {
         (r) => {
           if (!live || !r) return
           setEvery(r.settings.every)
-          setPool(TEST_ADS)
+          setPool(PESA_READY ? PESA_ADS : TEST_ADS)
         },
         () => {},
       )
@@ -54,10 +54,12 @@ export function useTestAds(before: number): TestAdPlaces | null {
       }
     }
     api.adTest!().then(
-      (s) => {
+      async (s) => {
+        const policy = PESA_READY && s?.show ? await api.myPolicyStatus().catch(() => null) : null
+        const ads = policy?.required?.privacy === '1.9-interim' && policy.outstanding.length === 0 ? PESA_ADS : TEST_ADS
         if (!live) return
         setEvery(s?.every ?? 5)
-        setPool(s?.show ? TEST_ADS.filter((a) => !s.hidden.includes(a.id)) : null)
+        setPool(s?.show ? ads.filter((a) => !s.hidden.includes(a.id)) : null)
       },
       () => {},
     )
@@ -157,17 +159,35 @@ export function TestAd({ place }: { place: TestAdPlace }) {
         </p>
         <span className="v8ta-tag">Test ad</span>
       </div>
-      <img src={ad.image} alt={ad.alt} loading="lazy" style={ad.focus ? { objectPosition: ad.focus } : undefined} />
-      <button
-        type="button"
-        className="v8ta-go"
-        onClick={() => {
-          mark('click')
-          setOpen('tapped')
-        }}
-      >
-        {ad.button}
-      </button>
+      {ad.pesa ? (
+        <>
+          <p>Independent test ad. No sponsorship or endorsement by pesa.</p>
+          {ad.video ? (
+            <video aria-label={ad.line} controls playsInline muted preload="none" poster={ad.image} src={ad.video} style={{ width: '100%' }} />
+          ) : (
+            <a href="https://www.pesa.co/" target="_blank" rel="noopener noreferrer" onClick={() => mark('click')}>
+              <img src={ad.image} alt={ad.alt + ' — visit pesa.co in a new tab'} loading="lazy" style={{ width: '100%' }} />
+            </a>
+          )}
+          <a className="v8ta-go" href="https://www.pesa.co/" target="_blank" rel="noopener noreferrer" onClick={() => mark('click')}>
+            {ad.button} (new tab)
+          </a>
+        </>
+      ) : (
+        <>
+          <img src={ad.image} alt={ad.alt} loading="lazy" style={ad.focus ? { objectPosition: ad.focus } : undefined} />
+          <button
+            type="button"
+            className="v8ta-go"
+            onClick={() => {
+              mark('click')
+              setOpen('tapped')
+            }}
+          >
+            {ad.button}
+          </button>
+        </>
+      )}
       <div className="v8ta-foot">
         <button type="button" onClick={() => setOpen('why')}>
           <Info aria-hidden="true" /> Why am I seeing this?
@@ -186,7 +206,7 @@ export function TestAd({ place }: { place: TestAdPlace }) {
       <Sheet open={open !== null} onClose={() => setOpen(null)} testId="test-ad-about" title={open === 'why' ? 'Why am I seeing this?' : 'This was a test ad'}>
         <div className="v8ta-about">
           <p>
-            Nothing is for sale here, and {ad.name} is made up. We&apos;re finding out how ads feel on Splitpost before we show any real ones.
+            {ad.pesa ? 'This independent test opens pesa.co in a new tab. Their privacy practices apply there.' : <>Nothing is for sale here, and {ad.name} is made up. We&apos;re finding out how ads feel on Splitpost before we show any real ones.</>}
           </p>
           {preview && (
             <p>
