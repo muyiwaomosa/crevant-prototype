@@ -141,7 +141,7 @@ function frame(b) {
   // 0. Sign-in is checked first, for every member action.
   for (const [what, token] of [['no token', null], ['a malformed token', 'abc.def'], ['the anon key', ANON], ['the service key', SERVICE]]) {
     const codes = []
-    for (const action of ['photo', 'links', 'cleanup', 'deletions', 'mod-photo', 'mod-drain', 'check']) codes.push((await call(action, token, '{}', { contentType: 'application/json' })).status)
+    for (const action of ['photo', 'links', 'cleanup', 'deletions', 'mod-photo', 'mod-drain', 'ad-file', 'check']) codes.push((await call(action, token, '{}', { contentType: 'application/json' })).status)
     check(`${what} is refused (401) for every member action`, codes.every((c) => c === 401), codes.join(','))
   }
   check('nothing was stored by any refused request', photoFiles() === 0 && sql('select count(*) from social.media_uploads') === '0')
@@ -170,6 +170,17 @@ function frame(b) {
   }
   check('six processing checks pass in the local Edge runtime (each under 1 second)', timings.every((ms) => typeof ms === 'number' && ms < 1000), `${timings.join(', ')} ms`)
   check('the checks are recorded, and stored nothing', sql("select count(*) from ops.media_admin_events where action = 'processing_check' and ok") === '6' && photoFiles() === 0)
+  // 2a. A test ad's file (20270204000000): the founder only, one new file at a name made by the function, in the public bucket.
+  const adRefused = await jsonCall('ad-file', A.token, { type: 'image/webp' })
+  check('only the founder can upload an ad file', adRefused.status === 403, describe(adRefused))
+  const adFile = await jsonCall('ad-file', F.token, { type: 'image/png', path: 'pesa/family.webp' })
+  check('the founder gets a token for a file named by the function', adFile.status === 200 && /^uploads\/[0-9a-f-]{36}\.png$/.test(adFile.json?.path ?? '') && typeof adFile.json?.token === 'string', String(adFile.status))
+  const adPut = (type, bytes) => fetch(`${API}/storage/v1/object/upload/sign/ad-creatives/${adFile.json?.path}?token=${adFile.json?.token}`, { method: 'PUT', headers: { apikey: PUB, Authorization: `Bearer ${F.token}`, 'Content-Type': type }, body: bytes }).then((r) => r.status)
+  check('the bucket refuses another kind of file', (await adPut('text/html', '<p>')) >= 400)
+  const adPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+  check('and stores the picture', (await adPut('image/png', adPng)) === 200)
+  check('which anyone can open by its exact address', (await fetch(`${API}/storage/v1/object/public/ad-creatives/${adFile.json?.path}`)).status === 200)
+  check('the same token never overwrites it', (await adPut('image/png', adPng)) >= 400)
   sql("select ops.set_media_settings('founder', true, 2000000000, 10, 20)")
   check('with the checks passed, a cap and both thresholds, photos turn on', sql('select photos_enabled from ops.media_settings') === 't')
 

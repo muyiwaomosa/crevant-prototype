@@ -36,7 +36,8 @@
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
 // /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
 // 20270130700000: Staging and local only, with the sample media key), /comment-photo and /comment-links (Splitpost v8.3
-// photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos).
+// photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos), /ad-file (the founder's upload
+// of a test ad's picture or video, 20270204000000).
 import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
@@ -162,6 +163,22 @@ const deps: Deps = {
       // Storage's own signed upload token for exactly this path (never overwriting), valid 2 hours.
       if (bucket !== 'post-videos') return null
       const res = await storage(`/object/upload/sign/post-videos/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-upsert': 'false' }, body: '{}' })
+      if (!res.ok) {
+        await res.body?.cancel()
+        return null
+      }
+      const d = (await res.json()) as { token?: unknown; url?: unknown }
+      if (typeof d.token === 'string' && /^[A-Za-z0-9_.-]{20,4096}$/.test(d.token)) return d.token
+      const m = typeof d.url === 'string' ? /[?&]token=([A-Za-z0-9_.-]{20,4096})/.exec(d.url) : null
+      return m ? m[1] : null
+    } catch {
+      return null
+    }
+  },
+  async signAdUpload(path) {
+    try {
+      // Storage's own signed upload token for exactly this new path in the ad-creatives bucket.
+      const res = await storage(`/object/upload/sign/ad-creatives/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-upsert': 'false' }, body: '{}' })
       if (!res.ok) {
         await res.body?.cancel()
         return null

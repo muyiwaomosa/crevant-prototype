@@ -2375,6 +2375,8 @@ export interface AppApi {
   founderAdCampaigns?(days: number): Promise<AdCampaigns | null>
   founderAdAdvertiserSave?(a: { id: string | null; name: string; madeUp: boolean; permission: string }): Promise<string>
   founderAdCampaignSave?(c: AdCampaignDraft): Promise<string>
+  /** Puts a picture or video in the ad-creatives bucket through post-media/ad-file; its path there. */
+  founderAdFile?(file: File): Promise<string>
   founderAdDiscover?(on: boolean): Promise<void>
   /** Video measurement (20270202000000, awaiting its own member Production release). Never throws: a lost report is lost. */
   videoPlay?(r: VideoPlayReport): Promise<void>
@@ -6618,6 +6620,15 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
     },
     founderAdAdvertiserSave: (a) => rpc<string>('app_founder_ad_advertiser_save', { p_id: a.id, p_name: a.name, p_made_up: a.madeUp, p_permission: a.permission }),
+    async founderAdFile(file) {
+      const { data, error } = await client.functions.invoke('post-media/ad-file', { body: { type: file.type } })
+      if (error) throw await functionError(error)
+      const { path, token } = (data ?? {}) as { path?: string; token?: string }
+      if (!path || !token) throw new AppApiError('storage_unavailable')
+      const up = await client.storage.from('ad-creatives').uploadToSignedUrl(path, token, file, { contentType: file.type, cacheControl: '31536000' })
+      if (up.error) throw new AppApiError('storage_unavailable')
+      return path
+    },
     founderAdCampaignSave: (c) =>
       rpc<string>('app_founder_ad_campaign_save', {
         p: { ad: c.ad, advertiser: c.advertiser, headline: c.headline, body: c.body, cta: c.cta, url: c.url, image: c.image, image_alt: c.imageAlt, video: c.video, enabled: c.enabled },
