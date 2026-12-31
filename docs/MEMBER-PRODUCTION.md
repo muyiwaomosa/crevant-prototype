@@ -480,6 +480,38 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
+## Member Privacy Notice 1.9-interim rollout (pending founder action)
+
+Verify the published notice and archive before changing requirements. Check that the member Production project is brfdqkondnnzsguailcc. Run the following in order. Stop on any mismatch. Preserve the existing settings for Home ads and video ads until verification.
+
+1. Expect privacy 1.8, terms 1.1, standards 1.0, rewards 1.5 and Champions 1.5 through 1.8 (all interim).
+
+```sql
+select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+```
+
+2. Preserve Champions eligibility before requiring acceptance.
+
+```sql
+select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim','1.9-interim'], 'Member Privacy Notice 1.9-interim keeps the Community Champions section unchanged');
+```
+
+3. Require the new notice for all members.
+
+```sql
+select ops.set_policy_requirements('founder', '1.1-interim', '1.9-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.9-interim for real business, Discover and video test ads');
+```
+
+4. Expect true and all five Champions versions.
+
+```sql
+select ops.required_policies() as required_now,
+       ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.9-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+       (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+```
+
+Record the advertiser's permission and scope in Control Center. Enable only approved creatives with uploaded files. Confirm the feed and video switches, Discover setting and ad-free percentage. Verify with a consenting non-founder account on another member's video.
+
 ## Founder step done: Member Privacy Notice 1.8-interim (test ads)
 
 **Status: done.** The founder ran steps 0 to 3 below on member Production on December 30, 2026 and reported

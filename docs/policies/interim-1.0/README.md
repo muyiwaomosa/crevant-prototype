@@ -91,3 +91,5 @@ Only the founder knows these. Nothing was invented.
 * Video completion earns no points in Production, so the interim table shows 0 (the v0.1 draft proposed 3).
 * My Clique has no limit (v0.1 draft review note is resolved). From Rewards Rules 1.5-interim (SP-PRODUCT-004A), My Clique holds up to 25 creators and following stays unlimited; members already above 25 keep everyone. Under the approved sequence, the Clique migration is applied at the release sitting only after 1.5-interim is required. The Terms of Service set no number and don't change (founder decision, December 16, 2026). Comments can be reported, authors get notices and appeals exist (the v0.1 review notes are resolved by the build).
 * Appeals are allowed within 30 days (the build), not the 14 days the v0.1 draft proposed.
+
+The 1.9-interim notice covers test ads for real businesses, Discover and video. Keep the archived 1.8-interim text available until the founder changes the required version and for later reference.

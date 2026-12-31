@@ -166,10 +166,21 @@ async function signIn(page, email) {
     check('signing in again goes straight to Home', (await page2.getByTestId('policy-update').count()) === 0)
 
     // 5. Another version becomes required while the app is open (one the app keeps a copy of).
-    requireVersions(KEPT, 'policy journey: a version required while the app is open')
+    // Home can still be loading. If its last request sees the new requirement,
+    // the modal correctly blocks the Discover click. Change the local fixture
+    // after navigation, before forwarding the first real RPC from Discover.
+    let changed = false
+    await page2.route('**/rest/v1/rpc/**', async (route) => {
+      if (!changed && route.request().method() === 'POST' && new URL(page2.url()).pathname === '/app/discover') {
+        changed = true
+        requireVersions(KEPT, 'policy journey: a version required while the app is open')
+      }
+      await route.continue()
+    })
     await page2.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discover' }).click()
     const layer = page2.getByRole('dialog', { name: 'Updated Splitpost policies' })
     await layer.waitFor()
+    check('the requirement changed on a Discover request', changed)
     check('with the app open, the next refusal brings up the update', (await layer.innerText()).includes(`Rewards Rules, version ${KEPT}`), (await layer.innerText()).slice(0, 200))
     const v2 = await axe(page2)
     check('the update over the open app has no WCAG 2.2 AA violations', v2.length === 0, v2.join(', '))
