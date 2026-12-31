@@ -33,6 +33,8 @@ export interface Deps {
   sign(paths: string[], seconds: number, bucket?: Bucket): Promise<Record<string, string> | null>
   /** A signed upload token for exactly this path (Storage's own, valid 2 hours), or null. */
   signUpload(bucket: Bucket, path: string): Promise<string | null>
+  /** Storage's signed upload token for one new file in the public ad-creatives bucket (never overwriting), or null. */
+  signAdUpload(path: string): Promise<string | null>
   /** Reads `length` bytes from `start` of a stored file, with the file's total size; null if it can't. */
   readRange(bucket: Bucket, path: string, start: number, length: number): Promise<{ bytes: Uint8Array; size: number } | null>
   /** True only for the exact drain key (constant time); false if none is configured. */
@@ -82,6 +84,8 @@ const KNOWN = new Set([
   'comment_photo_limit',
 ])
 export const CHECK_PASS_MS = 1000
+/** What the ad-creatives bucket takes (20261209000000: 8 MB at most). */
+export const AD_FILE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4' }
 
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
@@ -442,6 +446,22 @@ export async function handle(req: Request, route: string, deps: Deps): Promise<R
     if (!st.ok) return refuse(st)
     const r = await drain(deps, 'moderator', 100)
     return json(r.ok ? 200 : 502, { deleted: r.deleted, failed: r.failed })
+  }
+
+  if (action === 'ad-file') {
+    // A picture or video for a test ad (20270204000000), from Control Center. The founder only. The name is made here,
+    // never sent by the browser, and never overwrites one; the bucket itself holds the kind and size to its limits.
+    const f = await asCaller('app_is_founder', {})
+    if (!f.ok) return refuse(f)
+    if (f.data !== true) return json(403, { error: 'not_founder' })
+    const body = await readJson(req)
+    const ending = typeof body?.type === 'string' && Object.prototype.hasOwnProperty.call(AD_FILE_TYPES, body.type) ? AD_FILE_TYPES[body.type] : null
+    if (!ending) return json(400, { error: 'invalid_request' })
+    const path = `uploads/${crypto.randomUUID()}.${ending}`
+    const token = await deps.signAdUpload(path)
+    if (!token) return json(502, { error: 'storage_unavailable' })
+    deps.log('ad_file_begun', { type: ending })
+    return json(200, { path, token })
   }
 
   if (action === 'check') {
