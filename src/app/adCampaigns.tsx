@@ -240,9 +240,29 @@ function AdvertiserForm({ a, busy, run, close }: { a?: AdAdvertiser } & FormProp
 
 const selectClass = 'mt-1.5 min-h-[50px] w-full border border-ink-200 bg-paper px-3.5 text-base text-ink-900'
 
-/** A file from the ad-creatives bucket, or the one the ad has now. */
+const AD_FILE_BYTES = 8 * 1024 * 1024
+/** A new file, a file from the ad-creatives bucket, or the one the ad has now. */
 function FileChoice({ id, label, hint, value, change, r, video = false }: { id: string; label: string; hint: string; value: string; change: (v: string) => void; r: AdCampaigns; video?: boolean }) {
-  const paths = r.files.filter((f) => (video ? f.type === 'video/mp4' : /^image\/(jpeg|png|webp)$/.test(f.type ?? ''))).map((f) => f.path)
+  const api = useAppApi()
+  /** Added just now, so not in the list the page loaded. */
+  const [added, setAdded] = useState<string[]>([])
+  const [state, setState] = useState<'idle' | 'sending' | { problem: string }>('idle')
+  const types = video ? ['video/mp4'] : ['image/jpeg', 'image/png', 'image/webp']
+  const pick = async (file: File | undefined) => {
+    if (!file || state === 'sending') return
+    if (!types.includes(file.type)) return setState({ problem: video ? 'Choose an MP4 video.' : 'Choose a JPEG, PNG or WebP picture.' })
+    if (file.size > AD_FILE_BYTES) return setState({ problem: 'That file is over 8 MB. Make it smaller and try again.' })
+    setState('sending')
+    try {
+      const path = await api.founderAdFile!(file)
+      setAdded((x) => [...x, path])
+      change(path)
+      setState('idle')
+    } catch (e) {
+      setState({ problem: `That couldn't be uploaded. ${messageFor(e)}` })
+    }
+  }
+  const paths = added.concat(r.files.filter((f) => (video ? f.type === 'video/mp4' : /^image\/(jpeg|png|webp)$/.test(f.type ?? ''))).map((f) => f.path))
   return (
     <div>
       <label htmlFor={id} className="text-sm font-semibold text-ink-900">
@@ -257,6 +277,15 @@ function FileChoice({ id, label, hint, value, change, r, video = false }: { id: 
       </select>
       <p id={`${id}-hint`} className="mt-1 text-meta text-ink-700">
         {hint}
+      </p>
+      {api.founderAdFile && (
+        <label className="mt-1 inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-800 underline focus-within:outline focus-within:outline-2">
+          {state === 'sending' ? 'Uploading…' : video ? 'Upload a video' : 'Upload a picture'}
+          <input type="file" className="sr-only" accept={types.join(',')} disabled={state === 'sending'} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+      )}
+      <p role="status" className="text-body text-ink-900">
+        {typeof state === 'object' ? state.problem : added.includes(value) ? 'Uploaded. Save to use it.' : ''}
       </p>
     </div>
   )
@@ -284,9 +313,9 @@ function CampaignForm({ r, a, c, busy, run, close }: { r: AdCampaigns; a: AdAdve
           That address can&apos;t be used. Try one like https://www.example.com/
         </p>
       )}
-      <FileChoice id="adc-image" label="Picture" hint="From the ad-creatives bucket: 1600 by 1000 fits best." value={d.image} change={set('image')} r={r} />
+      <FileChoice id="adc-image" label="Picture" hint="JPEG, PNG or WebP, up to 8 MB. 1600 by 1000 fits best." value={d.image} change={set('image')} r={r} />
       <Field id="adc-alt" label="What the picture shows" hint="Read out to people who can't see it." maxLength={250} value={d.imageAlt} onChange={(e) => set('imageAlt')(e.target.value)} />
-      {!a.madeUp && <FileChoice id="adc-video" label="Video" hint="For ads in videos, which aren't running yet." value={d.video} change={set('video')} r={r} video />}
+      {!a.madeUp && <FileChoice id="adc-video" label="Video" hint="For ads in videos. MP4, up to 8 MB, 1280 by 720, about 15 seconds." value={d.video} change={set('video')} r={r} video />}
       <Buttons busy={busy} good={good} close={close} />
     </form>
   )
