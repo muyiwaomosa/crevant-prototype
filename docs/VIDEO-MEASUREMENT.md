@@ -28,7 +28,7 @@ band, whole minutes, whether it was a reaction, the author's own play, or a play
 
 Member Privacy Notice 1.8 already says that we record which posts you've seen and video completion (section 2), and that we use it
 to measure early access in totals and trends, with staff seeing viewing signals only as totals (section 4). This adds nothing that
-points to a member, so it does not need a new notice. The 1.9 draft (`docs/privacy-notice-1.9-draft.md`) still says it in plain words,
+points to a member, so it does not need a new notice. The 1.9 draft, prepared separately, still says it in plain words,
 because simulated ads inside videos do need one.
 
 ## The Monetization Lab
