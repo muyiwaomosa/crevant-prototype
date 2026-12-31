@@ -76,66 +76,6 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
-    },
-    "app_video_play": {
-      "migration": "20270202000000_video_measurement.sql",
-      "note": "Behind video_measurement (off, and absent on member Production, so nothing listens to a video). A failed report is ignored. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
-    },
-    "app_founder_video_lab": {
-      "migration": "20270202000000_video_measurement.sql",
-      "note": "Founder only. founderVideoLab returns null when missing: Control Center shows no way to the Monetization Lab and its page says it is not ready. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
-    },
-    "app_founder_video_lab_save": {
-      "migration": "20270202000000_video_measurement.sql",
-      "note": "Founder only. Called only from the Monetization Lab, which needs app_founder_video_lab; a failure is shown and nothing is saved. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
-    },
-    "app_founder_long_videos": {
-      "migration": "20270203000000_long_video_pilot.sql",
-      "note": "Founder only. founderLongVideos returns null when missing, and the Longer videos pilot panel shows nothing. Tests: src/app/longVideoPilot.test.tsx."
-    },
-    "app_founder_long_video_member": {
-      "migration": "20270203000000_long_video_pilot.sql",
-      "note": "Founder only. Called only from the Longer videos pilot panel, which needs app_founder_long_videos; a failure is shown and nothing changes. Tests: src/app/longVideoPilot.test.tsx."
-    },
-    "app_ad_test_placed": {
-      "migration": "20270204000000_ad_campaigns.sql",
-      "note": "Called only for ads app_ad_test itself named, which only a database with it does; when missing the app falls back to app_ad_test_shown, and Home shows the four made up ads as before. Tests: src/app/v8/testAdsManaged.test.tsx."
-    },
-    "app_founder_ad_campaigns": {
-      "migration": "20270204000000_ad_campaigns.sql",
-      "note": "Founder only. founderAdCampaigns returns null when missing: no link in Control Center, and the page says it is not ready. Tests: src/app/v8/testAdsManaged.test.tsx."
-    },
-    "app_founder_ad_advertiser_save": {
-      "migration": "20270204000000_ad_campaigns.sql",
-      "note": "Founder only. Called only from the Ad campaigns page, which needs app_founder_ad_campaigns; a failure is shown and nothing changes. Tests: src/app/v8/testAdsManaged.test.tsx."
-    },
-    "app_founder_ad_campaign_save": {
-      "migration": "20270204000000_ad_campaigns.sql",
-      "note": "Founder only. As app_founder_ad_advertiser_save. Tests: src/app/v8/testAdsManaged.test.tsx."
-    },
-    "app_founder_ad_discover": {
-      "migration": "20270204000000_ad_campaigns.sql",
-      "note": "Founder only. As app_founder_ad_advertiser_save. Tests: src/app/v8/testAdsManaged.test.tsx."
-    },
-    "app_ad_video": {
-      "migration": "20270205000000_video_ads.sql",
-      "note": "Called only while app_features names ad_test_video as on, which only a database with it does, or for the founder's own preview; when missing or failing the video plays with no ad. Tests: src/app/v8/videoAds.test.tsx."
-    },
-    "app_ad_video_shown": {
-      "migration": "20270205000000_video_ads.sql",
-      "note": "Called only for an ad app_ad_video returned; a failure is ignored. Tests: src/app/v8/videoAds.test.tsx."
-    },
-    "app_ad_video_mark": {
-      "migration": "20270205000000_video_ads.sql",
-      "note": "As app_ad_video_shown. Tests: src/app/v8/videoAds.test.tsx."
-    },
-    "app_founder_ad_video": {
-      "migration": "20270205000000_video_ads.sql",
-      "note": "Founder only. founderAdVideo returns null when missing, and the lab leaves the measured ads and their settings out. Tests: src/app/monetizationLab.test.tsx."
-    },
-    "app_founder_ad_video_save": {
-      "migration": "20270205000000_video_ads.sql",
-      "note": "Founder only. Called only from the settings app_founder_ad_video filled. Tests: src/app/monetizationLab.test.tsx."
     }
   }
 }

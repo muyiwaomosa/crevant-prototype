@@ -65,16 +65,16 @@ const PUSH_RELEASE = ['20270131990000']
 const AD_TEST_RELEASE = ['20270201000000']
 // Video measurement and the Monetization Lab (founder, Dec 30, 2026; Production release authorization pending): one new
 // forward migration, 20270202000000, appended after 20270201000000 as a reviewed independent migration without ever being held. Its
-// switch, video_measurement, is created off. Awaiting its own member Production apply.
+// switch, video_measurement, is created off. Applied by release run 52982828460 (Dec 31, 2026) and recorded.
 const VIDEO_MEASUREMENT_RELEASE = ['20270202000000']
 // The pilot of longer videos (founder, Dec 30, 2026; Production release authorization pending): 20270203000000, after it, the same way.
-// Its switch, long_videos, is created off.
+// Its switch, long_videos, is created off. Applied by release run 52990471919 (Dec 31, 2026) and recorded.
 const LONG_VIDEO_RELEASE = ['20270203000000']
 // Test advertisers and campaigns (founder, Dec 31, 2026; Production release authorization pending): 20270204000000, after it, the same way. No new
-// switch: every ad for a real business and Discover start off.
+// switch: every ad for a real business and Discover start off. Applied by release run 53018031860 (Dec 31, 2026) and recorded.
 const AD_CAMPAIGNS_RELEASE = ['20270204000000']
 // Test ads in videos (founder, Dec 31, 2026; Production release authorization pending): 20270205000000, after it, the same way. Its switch,
-// ad_test_video, is created off.
+// ad_test_video, is created off. Applied by the same release run, 53018031860, and recorded.
 const VIDEO_ADS_RELEASE = ['20270205000000']
 // Never held, so every older copy (which predates them) keeps them held, as held lines of their own.
 const NEVER_HELD_RELEASES = [...CHAMPIONS_RELEASE, ...V83_RELEASE, ...V83_PHOTOS_RELEASE, ...PUSH_RELEASE, ...AD_TEST_RELEASE, ...VIDEO_MEASUREMENT_RELEASE, ...LONG_VIDEO_RELEASE, ...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE]
@@ -2233,7 +2233,7 @@ test('the test ads member Production release: 20270201000000, never held, after 
   assert.equal(lines('supabase/members-independent-migrations.txt').filter((l) => ![...VIDEO_MEASUREMENT_RELEASE, ...LONG_VIDEO_RELEASE, ...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(l.slice(0, 14))).at(-1).slice(0, 14), v)
   // Planned and applied alone by release run 52820649435 on Dec 30, 2026, and recorded: nothing after it is left to release.
   const applied = JSON.parse(read('config/member-production-schema.json')).appliedThrough
-  assert.equal(applied, v, 'the test ads apply is recorded')
+  assert.ok(applied >= v, 'the test ads apply is recorded: member Production is applied through 20270201000000 or later')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n').filter((u) => ![...VIDEO_MEASUREMENT_RELEASE, ...LONG_VIDEO_RELEASE, ...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(u))
   assert.deepEqual(unheld.filter((u) => u > PUSH_RELEASE[0]), AD_TEST_RELEASE)
   assert.deepEqual(unheld.filter((u) => u > applied), [])
@@ -2257,17 +2257,19 @@ test('the test ads member Production release: 20270201000000, never held, after 
   assert.ok(at >= 0 && at < rollbackTest.indexOf('"20270131990000|'), 'the rollback test runs newest first')
 })
 
-test('the video measurement member Production release: 20270202000000, never held, after every other release of its time; every held migration stays held, video_measurement is created off, and with member Production applied through 20270201000000 the release plan lists it next', () => {
+test('the video measurement member Production release: 20270202000000, never held, after every other release of its time; every held migration stays held, video_measurement is created off, and with member Production applied through 20270201000000 the release plan listed it next', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const [v] = VIDEO_MEASUREMENT_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').filter((l) => ![...LONG_VIDEO_RELEASE, ...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(l.slice(0, 14))).at(-1).slice(0, 14), v)
-  assert.equal(JSON.parse(read('config/member-production-schema.json')).appliedThrough, AD_TEST_RELEASE[0], 'not applied to member Production yet')
+  assert.ok(JSON.parse(read('config/member-production-schema.json')).appliedThrough >= v, 'its apply is recorded')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > AD_TEST_RELEASE[0] && ![...LONG_VIDEO_RELEASE, ...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(u)), VIDEO_MEASUREMENT_RELEASE)
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // Exactly the three functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // (The allowlist as it stood before the apply was recorded; none of them is ahead of member Production now.)
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-video-ledger/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.values(JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs).filter((e) => e.migration.startsWith(v)), [])
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'])
   // Created off; nothing economic, no real or test ad, no policy requirement, nobody's Clique, no schedule and no request.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`)).replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')
@@ -2286,12 +2288,14 @@ test('the longer videos pilot member Production release: 20270203000000, never h
   const [v] = LONG_VIDEO_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').filter((l) => ![...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(l.slice(0, 14))).at(-1).slice(0, 14), v)
-  assert.equal(JSON.parse(read('config/member-production-schema.json')).appliedThrough, AD_TEST_RELEASE[0], 'not applied to member Production yet')
+  assert.ok(JSON.parse(read('config/member-production-schema.json')).appliedThrough >= v, 'its apply is recorded')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > VIDEO_MEASUREMENT_RELEASE[0] && ![...AD_CAMPAIGNS_RELEASE, ...VIDEO_ADS_RELEASE].includes(u)), LONG_VIDEO_RELEASE)
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // Exactly the two functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // (The allowlist as it stood before the apply was recorded; none of them is ahead of member Production now.)
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-video-ledger/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.values(JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs).filter((e) => e.migration.startsWith(v)), [])
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_founder_long_video_member', 'app_founder_long_videos'])
   // Created off; nothing economic, no real or test ad, no policy requirement, nobody's Clique, no schedule and no request.
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`)).replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')
@@ -2310,12 +2314,14 @@ test('the ad campaigns member Production release: 20270204000000, never held, af
   const [v] = AD_CAMPAIGNS_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').filter((l) => !VIDEO_ADS_RELEASE.includes(l.slice(0, 14))).at(-1).slice(0, 14), v)
-  assert.ok(JSON.parse(read('config/member-production-schema.json')).appliedThrough < v, 'not applied to member Production yet')
+  assert.ok(JSON.parse(read('config/member-production-schema.json')).appliedThrough >= v, 'its apply is recorded')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > LONG_VIDEO_RELEASE[0] && !VIDEO_ADS_RELEASE.includes(u)), AD_CAMPAIGNS_RELEASE)
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // Exactly the five functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // (The allowlist as it stood before the apply was recorded; none of them is ahead of member Production now.)
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-video-ledger/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.values(JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs).filter((e) => e.migration.startsWith(v)), [])
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_ad_test_placed', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover'])
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`))
   assert.ok(!/feature_switches|app_features/i.test(code), 'no switch is added or changed')
@@ -2337,12 +2343,15 @@ test('the video ads member Production release: 20270205000000, never held, last 
   const [v] = VIDEO_ADS_RELEASE
   assert.deepEqual(lines('supabase/members-held-migrations.txt'), lines(`${BEFORE_V83_RELEASE}/members-held-migrations.txt`), 'nothing enters or leaves the hold')
   assert.equal(lines('supabase/members-independent-migrations.txt').at(-1).slice(0, 14), v)
-  assert.ok(JSON.parse(read('config/member-production-schema.json')).appliedThrough < v, 'not applied to member Production yet')
+  // Applied with 20270204000000, and recorded: nothing after it is left to release.
+  assert.equal(JSON.parse(read('config/member-production-schema.json')).appliedThrough, v, 'its apply is recorded')
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   assert.deepEqual(unheld.filter((u) => u > AD_CAMPAIGNS_RELEASE[0]), VIDEO_ADS_RELEASE)
   assert.deepEqual(heldGuardProblems('.').filter((p) => p.includes(v)), [], 'the hold guard reports nothing for it')
   // Exactly the five functions the app calls, each with what the app does without it.
-  const rpcs = JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs
+  // (The allowlist as it stood before the apply was recorded; none of them is ahead of member Production now.)
+  const rpcs = JSON.parse(read('scripts/fixtures/members-before-video-ledger/rpc-ahead-of-production.json')).rpcs
+  assert.deepEqual(Object.values(JSON.parse(read('config/rpc-ahead-of-production.json')).rpcs).filter((e) => e.migration.startsWith(v)), [])
   assert.deepEqual(Object.keys(rpcs).filter((k) => rpcs[k].migration.startsWith(v)).sort(), ['app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_video', 'app_founder_ad_video_save'])
   const code = stripComments(read(`supabase/migrations/${readdirSync('supabase/migrations').find((f) => f.startsWith(`${v}_`))}`)).replace(/create or replace function public\.app_features[\s\S]*?\n\$\$;/i, '')
   assert.match(code, /'ad_test_video'\s*,\s*false/i, 'ad_test_video is created off')

@@ -300,6 +300,11 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '5779c2372550e72a69e8de27d6afb8daa7350e7b', 13, '5779c2372550e72a69e8de27d6afb8daa7350e7b.c4a41234f4c169cbc6bd07542888916ba2b10ca7e5e67fd5f2d2bd833fb1e48e', 52189699009],
     // Phone notifications (Dec 30): member Production push-notifications v1 at 4497a1c (PR #499's merge), verify run 52652411727. Staging was not deployed.
     ['member-production', 'brfdqkondnnzsguailcc', 'push-notifications', '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71', 1, '4497a1cce26ca9bc2e5c680b1d0283ea6a5a9e71.cd308b65b904cba3207fe4870159569ed07fcf4c5cfbe28f7f3595f9cd1ab81f', 52652411727],
+    // 20 minute video pilot (Dec 31): member Production post-media v15 at 7b2fc5a (PR #510's merge).
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '7b2fc5abb50ae5475685ca1afc258cad029b22e4', 15, '7b2fc5abb50ae5475685ca1afc258cad029b22e4.0d70694f13041aaa71e8feebd26a8724253aa2a560a832b946a5b660c3ed6262', 52996452317],
+    // Ad files, video thumbnails and the unread request body fix (Dec 31): member Production post-media v17 at 88e9ef9
+    // (PR #517's merge). Version 16 never passed its verification, so it has no entry.
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '88e9ef9d843c83ad6d2e543cd8f9943b96a022f5', 17, '88e9ef9d843c83ad6d2e543cd8f9943b96a022f5.ec9262535ae9f6aac1e5150f68f6c6d84597386e2dba05ce115283d36fb11b92', 53033337389],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)

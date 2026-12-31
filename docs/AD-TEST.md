@@ -63,7 +63,7 @@ Give it at least 30 days and about 1,000 ads seen before going by it. People tap
 The database shows a test ad only to someone who accepted 1.8 or later, even if the switch is turned on early.
 
 ## Campaigns, real businesses and Discover (founder, Dec 31, 2026)
-**State: built, not on member Production.** Migration `20270204000000_ad_campaigns.sql`. It adds no switch: `ad_test` stays the one for test ads in the feed, and everything new starts off. It builds on pull request 511 (the pesa cards behind a check in the app) and replaces that check with one in the database.
+**State: on member Production since December 31, 2026** (evidence: `docs/MEMBER-PRODUCTION.md`). No ad for a real business can show until its permission is recorded and Privacy Notice 1.9 is accepted. Migration `20270204000000_ad_campaigns.sql`. It adds no switch: `ad_test` stays the one for test ads in the feed, and everything new starts off. It builds on pull request 511 (the pesa cards behind a check in the app) and replaces that check with one in the database.
 
 * **Control Center, Ad campaigns** (`/app/control/ad-campaigns`, `src/app/adCampaigns.tsx`): the advertisers, made up or real, and each ad's words, picture, button, address, and whether it is on. The four made up ads are there as they were, on. pesa's six are there, off.
 * **A real business** needs its permission on record (who agreed, when, to what) before any of its ads can be turned on; clearing it turns them all off. Members are shown its ads only after accepting Privacy Notice 1.9. The database checks both, not only the app. Every one says "Test ad" and "Independent test ad. Not sponsored or endorsed by …".
@@ -74,7 +74,7 @@ The database shows a test ad only to someone who accepted 1.8 or later, even if 
 * **Results:** each ad on Home and on Discover, from 10 members each: in view, members and how often each, clicks, click rate, hide rate. Best click rate first. Ad test keeps the totals of both places.
 * **Preview test ads** shows the founder the ads that are on, and a real business's whose picture is there but which wait for permission, on Home and Discover. Nothing is counted.
 
-To start with pesa, in this order, each the founder's: approve the creatives; get pesa's permission; publish and require 1.9; apply the migration; upload each ad's picture in its form (or all at once in the Supabase dashboard, in a folder called `pesa`, as `send-home.webp` and so on); record the permission; turn on the ads (and turn off the made up ones, if only pesa's should show).
+To start with pesa, in this order, each the founder's: approve the creatives; get pesa's permission; publish and require 1.9; upload each ad's picture in its form (or all at once in the Supabase dashboard, in a folder called `pesa`, as `send-home.webp` and so on); record the permission; turn on the ads (and turn off the made up ones, if only pesa's should show).
 
 Test ads before and during videos have their own switch, migration and page: docs/VIDEO-ADS.md.
 
