@@ -91,10 +91,12 @@ describe('which settings a video gets', () => {
     expect(outputLimit(1200, 200_000_000)).toBe(200_000_000)
     for (const bad of [0, -1, Number.NaN, null]) expect(outputLimit(1200, bad)).toBe(LONG_VIDEO_MAX_OUTPUT_BYTES)
   })
-  it('the picture: 2.5 Mbps to five minutes, 1.5 Mbps past it, easing down only to keep to the target size', () => {
+  it('the picture: 2.5 Mbps to five minutes, 1.8 Mbps past it, easing down only to keep to the target size', () => {
     const bps = (seconds: number) => planVideoBitrate({ seconds, ...HD, audioBps: LONG_VIDEO_AUDIO_BPS })
     for (const s of [5, 60, 299, 300]) expect(bps(s)).toBe(TARGET_VIDEO_BPS)
-    for (const s of [301, 360, 600, 900, 960]) expect(bps(s)).toBe(LONG_VIDEO_TARGET_BPS)
+    for (const s of [301, 360, 600, 800]) expect(bps(s)).toBe(LONG_VIDEO_TARGET_BPS)
+    expect(bps(900)).toBeLessThan(LONG_VIDEO_TARGET_BPS)
+    expect(bps(900)).toBeGreaterThan(1_600_000)
     expect(bps(1200)).toBeGreaterThan(1_220_000)
     expect(bps(1200)).toBeLessThan(1_250_000)
   })
@@ -116,7 +118,7 @@ describe('a long file sent as it is', () => {
     // Fine for a short video, too much for a long one.
     expect(canPassThrough(check({ ...small, seconds: 300, bytes: 93_750_000, bitsPerSecond: 2_500_000 }))).toBe(true)
     expect(canPassThrough(check({ ...small, seconds: 310, bytes: 96_875_000, bitsPerSecond: 2_500_000 }))).toBe(false)
-    expect(canPassThrough(check({ ...small, seconds: 1200, bytes: LONG_VIDEO_MAX_OUTPUT_BYTES + 1, bitsPerSecond: 1_750_000 }))).toBe(false)
+    expect(canPassThrough(check({ ...small, seconds: 1200, bytes: LONG_VIDEO_TARGET_BYTES + 1, bitsPerSecond: 1_333_334 }))).toBe(false)
     expect(LONG_VIDEO_PASS_THROUGH_BPS).toBeLessThan(PASS_THROUGH_BPS)
   })
   it('a short file over 110 MB still never passes', () => {
@@ -172,6 +174,10 @@ describe('what the browser is asked to make', () => {
     enc.aac = false
     await convertVideo(source, check({ audioBitsPerSecond: 192_000 }), () => {})
     expect(enc.inits[0].audio).toEqual({ codec: 'aac' })
+  })
+  it('a long video without sound still gets settings mediabunny accepts (it refuses a bitrate of 0)', async () => {
+    await convertVideo(source, check({ audioCodec: null, audioBitsPerSecond: null }), () => {})
+    expect(enc.inits[0].audio.bitrate).toBeGreaterThan(0)
   })
   it('a result over the limit is made once more, smaller, then refused', async () => {
     await expect(convertVideo(source, check(), () => {}, undefined, { maxBytes: 1000 })).rejects.toMatchObject({ code: 'video_too_large' })

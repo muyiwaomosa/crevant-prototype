@@ -93,18 +93,18 @@ export const MIN_VIDEO_BPS = 400_000
  */
 /** The largest prepared file over five minutes (250 MiB). */
 export const LONG_VIDEO_MAX_OUTPUT_BYTES = 262_144_000
-/** The size a long video aims at or below: from about 17 minutes the picture's bitrate eases down to keep to it. */
+/** The size a long video aims at or below: from about 14 minutes the picture's bitrate eases down to keep to it. */
 export const LONG_VIDEO_TARGET_BYTES = 200_000_000
 /** The most the picture gets at 1280 x 720 in a long video (bits per second). */
-export const LONG_VIDEO_TARGET_BPS = 1_500_000
+export const LONG_VIDEO_TARGET_BPS = 1_800_000
 /** Sound converted for a long video (bits per second). */
 export const LONG_VIDEO_AUDIO_BPS = 96_000
 /** AAC sound up to this bitrate is copied into a long video as it is; above it, it is converted where the browser can. */
 export const LONG_VIDEO_AUDIO_COPY_BPS = 144_000
 /** Seconds between key frames in a long video (2 in a short one). */
 export const LONG_VIDEO_KEYFRAME_SECONDS = 5
-/** A long file already within every other limit is sent as it is up to this total bitrate (bits per second). */
-export const LONG_VIDEO_PASS_THROUGH_BPS = 1_800_000
+/** A long file already within every other limit is sent as it is up to this total bitrate and LONG_VIDEO_TARGET_BYTES. */
+export const LONG_VIDEO_PASS_THROUGH_BPS = 2_000_000
 
 /** The largest prepared file for a video of this length: the server's own limit too, where it says a smaller one. */
 export function outputLimit(seconds: number, serverMaxBytes?: number | null): number {
@@ -217,6 +217,7 @@ export function targetSize(width: number, height: number): { width: number; heig
  * over five minutes must also be about as small as a converted one would be: a long, high-bitrate file is converted.
  */
 export function canPassThrough(c: VideoCheck, maxBytes: number = outputLimit(c.seconds)): boolean {
+  const long = isLongVideo(c.seconds)
   return (
     c.container === 'mp4' &&
     !c.fragmented &&
@@ -224,8 +225,8 @@ export function canPassThrough(c: VideoCheck, maxBytes: number = outputLimit(c.s
     (c.audioCodec === null || c.audioCodec === 'aac') &&
     Math.max(c.width, c.height) <= 1280 &&
     Math.min(c.width, c.height) <= 720 &&
-    c.bytes <= Math.min(outputLimit(c.seconds), maxBytes) &&
-    c.bitsPerSecond <= (isLongVideo(c.seconds) ? LONG_VIDEO_PASS_THROUGH_BPS : PASS_THROUGH_BPS)
+    c.bytes <= Math.min(long ? LONG_VIDEO_TARGET_BYTES : MAX_OUTPUT_BYTES, maxBytes) &&
+    c.bitsPerSecond <= (long ? LONG_VIDEO_PASS_THROUGH_BPS : PASS_THROUGH_BPS)
   )
 }
 
@@ -380,7 +381,7 @@ async function encodeOnce(
     // whose encoder stalls on it, so nothing more is set here.
     video: { codec: 'avc', width: size.width, height: size.height, fit: 'contain', frameRate: 30, bitrate: videoBps, keyFrameInterval: long ? LONG_VIDEO_KEYFRAME_SECONDS : 2, allowTransformationMetadata: false },
     // AAC sound is copied as it is; other sound is converted to AAC where the browser can.
-    audio: audio.copy ? { codec: 'aac' } : { codec: 'aac', bitrate: long ? audio.bps : TARGET_AUDIO_BPS, ...(long ? LONG_AUDIO_SHAPE : {}) },
+    audio: audio.copy ? { codec: 'aac' } : { codec: 'aac', bitrate: long ? LONG_VIDEO_AUDIO_BPS : TARGET_AUDIO_BPS, ...(long ? LONG_AUDIO_SHAPE : {}) },
   })
   const dropped = conversion.discardedTracks.map((d) => `${d.track.type}: ${d.reason}`)
   // Never publish sound without a picture.
