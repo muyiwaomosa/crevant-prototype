@@ -71,7 +71,7 @@ select pg_temp.ok(pg_temp.shown('02', 'a1', 'coffee') ->> 'error' = 'not_availab
 
 -- 2. On, for who accepted 1.8. Without an ad free group everyone is shown ads and nobody is drawn.
 update ops.feature_switches set enabled = true where feature = 'ad_test';
-select pg_temp.ok(pg_temp.q('02', 'select public.app_ad_test()') = '{"available": true, "show": true, "every": 5, "hidden": []}', 'offered with notice 1.8');
+select pg_temp.ok(pg_temp.q('02', 'select public.app_ad_test()') - array['ads', 'discover'] = '{"available": true, "show": true, "every": 5, "hidden": []}', 'offered with notice 1.8');
 select pg_temp.ok(pg_temp.q('05', 'select public.app_ad_test()') = '{"available": false}', 'not offered with notice 1.7');
 select pg_temp.ok(pg_temp.shown('05', 'a9', 'coffee') ->> 'error' = 'not_available' and pg_temp.visit('05', 'e9', 0) ->> 'error' = 'not_available', 'nothing recorded with notice 1.7');
 select pg_temp.ok(not exists (select 1 from ops.ad_test_members), 'nobody is drawn without an ad free group');

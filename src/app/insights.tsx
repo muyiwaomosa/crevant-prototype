@@ -25,6 +25,7 @@ import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
 import { HomeRecommendationsPanel, InvitationLinksPanel, MembershipInterestPanel, ShadowEconomyPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { FounderIntelligencePanel } from './founderIntelligence'
+import { AdCampaignsLink } from './adCampaigns'
 import { AdPreviewPanel, AdTestLink } from './adTestResults'
 import { MonetizationLabLink } from './monetizationLab'
 import { ActivationPanel, GoalsPanel } from './progression'
@@ -1020,6 +1021,7 @@ export function ControlCenterPage() {
           Advertisers and campaigns
         </Link>
         <AdTestLink />
+        <AdCampaignsLink />
         <MonetizationLabLink />
         <Link to="/app/split" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Rewards and reconciliation

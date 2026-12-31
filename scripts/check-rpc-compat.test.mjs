@@ -648,5 +648,5 @@ test('recording the test ads apply makes exactly its entries stale; everything h
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_AD_TEST || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
-  assert.deepEqual(Object.keys(AFTER_AD_TEST).sort(), ['app_founder_long_video_member', 'app_founder_long_videos', 'app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'])
+  assert.deepEqual(Object.keys(AFTER_AD_TEST).sort(), ['app_ad_test_placed', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover', 'app_founder_long_video_member', 'app_founder_long_videos', 'app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'])
 })

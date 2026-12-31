@@ -12,6 +12,16 @@ PRESENT="to_regclass('ops.long_video_members') is not null"
 NEXT_SQL=scripts/db/staging-rollback-video-measurement.sql
 NEXT_LABEL='video measurement'
 . scripts/db/rollback-ext-lib.sh
+# 20270204000000 (ad campaigns) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (no ad for a real business is on and Discover is off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270204000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE AD CAMPAIGNS' -f scripts/db/staging-rollback-ad-campaigns.sql 2>&1); then
+    ok "20270204000000 (ad campaigns, newer) rolled back first"
+  else
+    bad "the newer 20270204000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 common_refusals
 refuses_with "long_videos on" "update ops.feature_switches set enabled = true where feature = 'long_videos';" "long_videos is on"
 refuses_with "another function using the list" "create function public.zz_uses_list() returns bigint language sql security definer as \$f\$ select count(*) from ops.long_video_members \$f\$;" "another function uses an object of 20270203000000"

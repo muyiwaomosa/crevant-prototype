@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { adPlaces, TEST_ADS } from './testAds'
+import { adPlaces, adRows, adSite, firstAd, isAdAddress, TEST_ADS } from './testAds'
 import { adMoney } from './adTestResults'
 
 const posts = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
@@ -52,5 +52,28 @@ describe('what real ads would bring in', () => {
   it('has no price to name without a click, and says nothing before there are content views', () => {
     expect(adMoney({ viewed: 200, clicks: 0, contentViewsAds: 1000 }, 6, 1)!.cpc).toEqual({ perThousand: 0, needed: null })
     expect(adMoney({ viewed: 10, clicks: 1, contentViewsAds: 0 }, 6, 1)).toBeNull()
+  })
+})
+
+describe('managed test ads', () => {
+  it('start after the last one seen, so the same one never comes twice running', () => {
+    expect(firstAd(['a', 'b', 'c'], 'a', 0)).toBe(1)
+    expect(firstAd(['a', 'b', 'c'], 'c', 0.9)).toBe(0)
+    expect(firstAd(['a', 'b', 'c'], null, 0.5)).toBe(1)
+    expect(firstAd(['a', 'b', 'c'], 'gone', 0.99)).toBe(2)
+    expect(firstAd(['a'], 'a', 0.5)).toBe(0)
+  })
+  it('go after full rows of the Discover grid, at least that many posts apart, never last and never where something else is', () => {
+    expect(adRows(18, true, 5)).toEqual([6, 12, 18])
+    expect(adRows(18, false, 5)).toEqual([6, 12])
+    expect(adRows(18, true, 5, 12)).toEqual([6, 15])
+    expect(adRows(18, true, 3)).toEqual([3, 6, 9, 12, 15, 18])
+    expect(adRows(5, false, 5)).toEqual([])
+    expect(adRows(40, false, 30)).toEqual([30])
+  })
+  it('open only plain addresses', () => {
+    expect(isAdAddress('https://www.pesa.co/')).toBe(true)
+    for (const bad of ['http://www.pesa.co/', 'https://www.pesa.co/?ref=ada', 'https://www.pesa.co/#a', 'https://ada@pesa.co/', 'javascript:alert(1)', '//pesa.co']) expect(isAdAddress(bad)).toBe(false)
+    expect(adSite('https://www.pesa.co/')).toBe('pesa.co')
   })
 })

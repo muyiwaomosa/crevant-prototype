@@ -65,7 +65,9 @@ const laterHeld = (root) => [
       // Video measurement (20270202000000), the same.
       '20270202000000 independent from the start (video measurement; older test copies only)',
       // The pilot of longer videos (20270203000000), the same.
-      '20270203000000 independent from the start (longer videos pilot; older test copies only)'])
+      '20270203000000 independent from the start (longer videos pilot; older test copies only)',
+      // The ad campaigns (20270204000000), the same.
+      '20270204000000 independent from the start (ad campaigns; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

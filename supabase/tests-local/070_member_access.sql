@@ -136,7 +136,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- 20270202000000 (video measurement): a play, the founder's totals and assumptions.
              + case when to_regprocedure('public.app_founder_video_lab(integer)') is not null then 3 else 0 end
              -- 20270203000000 (longer videos pilot): the founder's list and its changes.
-             + case when to_regprocedure('public.app_founder_long_videos()') is not null then 2 else 0 end $$;
+             + case when to_regprocedure('public.app_founder_long_videos()') is not null then 2 else 0 end
+             -- 20270204000000 (ad campaigns): counting a shown test ad, and the founder's side.
+             + case when to_regprocedure('public.app_founder_ad_campaigns(integer)') is not null then 5 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

@@ -144,7 +144,9 @@ begin
                               -- 20270202000000 (video measurement) adds the Monetization Lab's totals and assumptions; checked in 160.
                               'app_founder_video_lab', 'app_founder_video_lab_save',
                               -- 20270203000000 (longer videos pilot) adds the founder's list; checked in 161.
-                              'app_founder_long_video_member', 'app_founder_long_videos'))
+                              'app_founder_long_video_member', 'app_founder_long_videos',
+                              -- 20270204000000 (ad campaigns) adds the founder's side; checked in 162.
+                              'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

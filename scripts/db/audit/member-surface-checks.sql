@@ -707,6 +707,10 @@ begin
   if to_regprocedure('public.app_founder_long_videos()') is not null then
     expected := expected || array['public.app_founder_long_videos()', 'public.app_founder_long_video_member(text,boolean)'];
   end if;
+  -- Ad campaigns (20270204000000): one member function (counts a shown test ad) and the founder's side; tested in 999994_ad_campaigns, checked in 162.
+  if to_regprocedure('public.app_founder_ad_campaigns(integer)') is not null then
+    expected := expected || array['public.app_ad_test_placed(uuid,text,integer,text)', 'public.app_founder_ad_campaigns(integer)', 'public.app_founder_ad_advertiser_save(uuid,text,boolean,text)', 'public.app_founder_ad_campaign_save(jsonb)', 'public.app_founder_ad_discover(boolean)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
