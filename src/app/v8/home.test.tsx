@@ -842,7 +842,7 @@ describe.each(['light', 'dark'] as const)('one post, the same colour and frame o
 
   it.each([
     ['a video without a poster', { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 12000, poster: false }, 16 / 9],
-    ['a tall photo', { kind: 'photo', width: 900, height: 1600, description: 'Poster' }, 0.8],
+    ['a tall photo', { kind: 'photo', width: 900, height: 1600, description: 'Poster' }, 9 / 16],
   ])('%s', async (_what, media, ratio) => {
     const P = post('same-post', PRIYA, 'Morning run by the river', { media: media as unknown as Post['media'] })
     const api = makeApi({ switches: { videoPosts: true, videoPlayback: true } })

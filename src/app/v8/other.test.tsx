@@ -447,7 +447,8 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
   // the Home card does (tileShape.ts frameRatio from the stored width and height).
   it.each([
     ['a landscape photo', { kind: 'photo', width: 1920, height: 1080, description: 'Poster' }, '1.778'],
-    ['a portrait photo', { kind: 'photo', width: 1080, height: 1920, description: 'Tall' }, '0.800'],
+    ['a portrait photo', { kind: 'photo', width: 1080, height: 1920, description: 'Tall' }, '0.563'],
+    ['a phone’s 3:4 photo', { kind: 'photo', width: 1200, height: 1600, description: 'Phone' }, '0.750'],
     ['a landscape video', { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true }, '1.778'],
     ['a portrait video', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: true }, '0.800'],
   ])('v8.3: %s keeps the Home card’s shape on its page', async (_name, media, ratio) => {
@@ -469,6 +470,11 @@ describe('the post page’s media: feed.css', () => {
     const frame = feedCss.slice(at, feedCss.indexOf('}', at))
     expect(frame).toMatch(/aspect-ratio: var\(--v8h-ratio\) !important;/)
     expect(frame).toMatch(/max-height: none !important;/)
+  })
+  it('a photo is whole inside its frame, never cropped', () => {
+    const at = feedCss.indexOf(":root[data-design-v3] .v8f-media [data-testid='post-photo'] img {")
+    expect(at).toBeGreaterThan(-1)
+    expect(feedCss.slice(at, feedCss.indexOf('}', at))).toMatch(/object-fit: contain;/)
   })
   it('every rule is gated on design_v3', () => {
     const selectors = [...feedCss.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@') && !/^(from|to|\d+%)$/.test(x))
