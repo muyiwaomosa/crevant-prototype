@@ -1,16 +1,21 @@
-> **Interim Early Access Policy v1.8. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.9. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.8-interim | Effective date: December 30, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.9-interim | Effective date: December 31, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.8
+## What changed in version 1.9
 
-* **Test ads:** we may show made up ads between posts on Home, always labelled "Test ad", to learn how ads would do before showing any real ones. We count how often they are seen, tapped, scrolled past and hidden, and how long and how often Splitpost is open while the test runs. Some members, picked by chance, may be shown no test ads so we can compare (sections 2, 3, 4, 5, 7, 8 and 10).
+* **Test ads with real businesses:** until now test ads were only for businesses that don't exist. Some may now show a real business and open its website in a new tab. We may share campaign totals with that business once at least 10 members have seen the ad. We don't tell that business who you are. The business hasn't paid for the ad (sections 2, 4, 5 and 8).
 
-The changes made in versions 1.1 to 1.7 are listed in section 11; the earlier texts are kept on file.
+* **Test ads on Discover:** they may now show there as well as on Home (sections 2, 4 and 8).
+
+* **Test ads in videos:** test ads may also come before and during videos of 3 minutes or more that you choose to open. They are always labelled "Test ad", you can skip each one after 5 seconds, and they never change your points (sections 2, 3, 4, 5, 8 and 10).
+* **How long videos are watched:** we say more plainly that we add up how long videos are watched and how much data they use, without keeping who watched (sections 2, 3 and 10).
+
+The changes made in versions 1.1 to 1.8 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -36,7 +41,11 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Notifications on your devices (only if you turn them on):** for each device, the address your browser gives us for notifications and the two keys used to encrypt them, and when it was added and last used. Also what you chose to hear about, quiet hours, whether names and words show, your time zone (for example "America/Toronto"), and up to what time we've already told you. We don't keep a copy of the notifications.
 
-**Test ads (only while the test runs):** for each test ad that comes on your screen: which one it was, its place on Home, when it appeared, and whether you had it in view, tapped it, scrolled on past it, carried on another way or hid it. For each visit to Splitpost: when it started and ended and how many seconds it was open on your screen, but not what you looked at. Also whether you were picked, by chance, for the group that is shown test ads or the group that isn't.
+**Test ads (only while the test runs):** for each test ad that comes on your screen: which one it was, whether it was on Home or on Discover and its place there, when it appeared, and whether you had it in view, tapped it (including a tap that opens a business's website), scrolled on past it, carried on another way or hid it. For each visit to Splitpost: when it started and ended and how many seconds it was open on your screen, but not what you looked at. Also whether you were picked, by chance, for the group that is shown test ads or the group that isn't.
+
+**Test ads in videos (only while that test runs):** the same as above for each test ad shown before or during a video, with where in the video it came, whether you let it finish or skipped it and after how many seconds, and whether you went on with the video afterwards. It records how long the video is, but not which video it was.
+
+**Watching videos, in totals (nothing that points to you):** for each time a video plays in the app: how long it played, how much of it was loaded, whether it was chosen or started by itself, how far it got in whole minutes, how long the video is, the day, whether it was a reaction, and whether the author or the Splitpost team was watching. We keep no name, no account, no post and no time of day with it, so we can't tell which plays were yours.
 
 **Viewing signals for Clique points:** when you open a post, our server starts a viewing session. The app reports the stretches of time the post was visible while you were active, and the server checks them against the real time that passed. We keep the session, those time stretches, whether the view qualified (once per post), and a reason code when a report is refused. We note when very many posts qualify in a short time; that note is never a reason for a hold on its own. We don't record what you were looking at beyond which post, and we don't use your camera, microphone or location.
 
@@ -73,7 +82,7 @@ We never collect payment details. We don't sell personal information.
 * To recognize contributions: Connection Points, simulated earnings, goals and referral eligibility.
 * To keep Splitpost safe: moderation, blocking, preventing fake accounts, self-referrals and abuse, and security.
 * To measure early access, in totals and trends. Splitpost staff see viewing signals only as totals (for example qualified views by format), never as a list of what you viewed. How members engage with sample creators (section 5) is measured separately from how they engage with genuine creators, so seeded content never inflates the figures we use to judge Splitpost.
-* **To learn how ads would do on Splitpost, and whether they put people off,** using what we record about test ads and visits (section 2). We compare it, in totals, with how many posts are viewed, liked, commented on, reposted and saved, and how many members come back, for members who are shown test ads and members who aren't. We also work out what real ads might bring in. Those amounts are simulated: no advertiser pays and nobody is paid. None of this decides what you see in Home or Discover, except that a test ad you hide isn't shown to you again.
+* **To learn how ads would do on Splitpost, and whether they put people off,** using what we record about test ads and visits (section 2). We compare it, in totals, with how many posts are viewed, liked, commented on, reposted and saved, and how many members come back, for members who are shown test ads and members who aren't. For test ads in videos we also compare how many people keep watching after an ad, by video length. We also work out what real ads might bring in, what sending videos costs us and what would be left for creators and for Splitpost. Those amounts are simulated: no advertiser pays and nobody is paid. None of this decides what you see in Home or Discover, except that a test ad you hide isn't shown to you again.
 * To see where joining goes wrong and fix it, using the registration steps (section 2), in totals by day and by link.
 * To contact you about your account, early access and changes to these documents.
 
@@ -81,7 +90,20 @@ We never collect payment details. We don't sell personal information.
 
 **Real advertising is switched off during early access.** No advertiser's ads are shown and no information is used to target ads. Your viewing signals, points, preferences, focus areas and creator profile are never used to choose an ad.
 
-**We may show test ads.** Splitpost makes them up, for businesses that don't exist, and always labels them "Test ad". Nothing is for sale, no advertiser is involved, and tapping one never takes you out of Splitpost. Nothing about you chooses which test ads you see. Whether you see any depends on the test: some members may be picked, by chance alone, to see none. Seeing, tapping or hiding a test ad never earns or costs points.
+**We may show test ads,** on Home and on Discover. Splitpost makes them and always labels them "Test ad". Some are for businesses that don't exist: nothing is for sale, and tapping one tells you so. Nothing about you chooses which test ads you see. Whether you see any depends on the test: some members may be picked, by chance alone, to see none. Seeing, tapping or hiding a test ad never earns or costs points.
+
+**Test ads for real businesses.** Some test ads show a real business. They are independent tests: the business doesn't pay for them, and it hasn't sponsored or endorsed Splitpost unless the ad says so. We show one only with the business's permission.
+* Tapping the button opens the business's website in a new tab. Splitpost stays open where you were.
+* The link is the same for everyone. It carries no name, account, referral code or anything else about you, and we ask your browser not to say which page you came from.
+* Like any website you visit, the business's site can see your internet address (IP address) and details of your browser and device, and may use cookies. Its own privacy notice applies there, not this one.
+* We count that you tapped. We don't know what you do on the business's website, and it doesn't tell us.
+* There are no trackers, pixels or advertising tools from other companies in Splitpost.
+
+**Test ads in videos.** The same labelled test ads may also come before and during videos. The rules:
+* only in videos of 3 minutes or more that you chose to open, never in videos that start by themselves on Home, in reactions or in your own videos;
+* one before the video. In videos of 8 minutes or more there may also be one part way through, and in videos of 15 minutes or more there may be two;
+* you can skip each one after 5 seconds, and the video then carries on from where it was;
+* watching, skipping or tapping one never earns or costs points, and never changes the points for watching the video.
 
 We will publish a new version of this notice before real advertising is turned on.
 
@@ -103,7 +125,7 @@ We will publish a new version of this notice before real advertising is turned o
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
 * **Notifications on your devices** can show a member's name and the first words of a comment on your lock screen, where anyone who can see your device can read them. Turn off "Show names and words" in Settings, Notifications, and they only say "New on Splitpost". What you write in a comment, reply or mention can appear this way on the device of the member it's for.
-* **What happened with test ads, and your visits,** are seen by Splitpost staff only as totals. Numbers for each test ad, and for each group, are shown only once at least 10 members are in them. No advertiser receives anything, and other members see nothing.
+* **What happened with test ads, on Home, on Discover and in videos, and your visits,** are seen by Splitpost staff only as totals. Numbers for each test ad, and for each group, are shown only once at least 10 members are in them. The creator of a video isn't told who saw, skipped or tapped a test ad in it. Once at least 10 members have seen an ad, we may share totals for that ad with the business, including how many people saw it, how often it appeared, clicks, skips and completed plays. We do not share individual activity, account details or information that could identify you. Other members see none of these records.
 
 ## 6. Service providers and where your information is processed
 
@@ -131,7 +153,7 @@ If a breach of security safeguards involving your information creates a real ris
 * **Official account:** unfollow it.
 * **Mentions:** to stop someone mentioning you, block them. After that they can't mention you, and their earlier mentions of you stop appearing in your Notifications. Muting a conversation stops mentions in its comments from appearing. To remove a mention you made, edit your post or comment; this deletes the record. Deleting the post or comment deletes the record too, unless the post or comment has been reported: then we keep the record with the report for as long as we keep the report (section 10). Your copy of your data includes mentions you made and mentions of you.
 * **Notifications on your devices:** off until you turn them on. Choose what you hear about, or turn them off, at any time in Settings, Notifications, or in your device's own settings. Signing out turns them off on that device; signing out of all devices turns them off everywhere.
-* **Test ads:** tap Hide on a test ad and you won't see that one again. Hide each of them and you'll see none.
+* **Test ads:** tap Hide on a test ad and you won't see that one again. That counts for Home, Discover and videos. Hide each of them and you'll see none.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
 * **Community Champions:** turn it on or off at any time in Community Champions (from My Split).
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
@@ -152,7 +174,8 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Posts, comments, photos (including photos in comments) and videos | Until you delete them or your account (files removed shortly after). If a comment was reported, the copy kept with the report includes its photo, for as long as the report is kept |
 | Mention records (who mentioned whom, where and when) | While the post or comment and both members' accounts exist. Removed when the text is edited so the mention is gone, when the post or comment is deleted, and when either member deletes their account. If the post or comment was reported, the record is kept with the report as evidence until the report's details are erased (90 days after it is resolved, unless a legal or safety hold applies). |
 | Notification addresses and keys; your notification choices and time zone | The address and keys: until you turn notifications off on that device, sign out of it, your browser's maker tells us the address no longer works, or you delete your account. We keep at most 10 devices. Your choices and time zone: until you delete your account |
-| Test ads you were shown and what you did, your visits while the test ran, and your group in the test | While your account exists; deleted with your account |
+| Test ads you were shown, on Home, on Discover and in videos, and what you did, your visits while the test ran, and your group in the test | While your account exists; deleted with your account |
+| How long videos were watched, in totals | Kept to measure early access. It holds nothing that points to you, so it can't be found or deleted for one account |
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
@@ -190,6 +213,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.7-interim (December 30, 2026):** phone notifications: the notification address, choices and time zone we keep if you turn them on, and the browser makers that deliver them (sections 2, 3, 5, 6, 7, 8 and 10).
 
 **Version 1.8-interim (December 30, 2026):** test ads: made up ads on Home, what we record about them and about visits while the test runs, the comparison with members who are shown none, and how long we keep it (sections 2, 3, 4, 5, 7, 8 and 10).
+
+**Version 1.9-interim (December 31, 2026):** test ads for real businesses, with links to their websites; test ads on Discover, and before and during videos of 3 minutes or more; what we record about them, and how long videos are watched and what sending them costs, in totals (sections 2, 3, 4, 5, 8 and 10).
 
 ## 12. Contact
 
