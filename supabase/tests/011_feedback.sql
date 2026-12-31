@@ -146,7 +146,9 @@ begin
                               -- 20270203000000 (longer videos pilot) adds the founder's list; checked in 161.
                               'app_founder_long_video_member', 'app_founder_long_videos',
                               -- 20270204000000 (ad campaigns) adds the founder's side; checked in 162.
-                              'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover'))
+                              'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover',
+                              -- 20270205000000 (video ads) adds the founder's totals and settings; checked in 163.
+                              'app_founder_ad_video', 'app_founder_ad_video_save'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

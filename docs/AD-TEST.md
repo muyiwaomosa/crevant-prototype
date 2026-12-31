@@ -76,6 +76,8 @@ The database shows a test ad only to someone who accepted 1.8 or later, even if 
 
 To start with pesa, in this order, each the founder's: approve the creatives; get pesa's permission; publish and require 1.9; apply the migration; add the files to the bucket as `pesa/send-home.webp` and so on; record the permission; turn on the ads (and turn off the made up ones, if only pesa's should show).
 
+Test ads before and during videos have their own switch, migration and page: docs/VIDEO-ADS.md.
+
 ## Turning it off
 The switch stops showing and counting at once; the results stay readable. One ad, or Discover, can be turned off by itself in Ad campaigns. Full removal: `scripts/db/staging-rollback-ad-campaigns.sql`, then `scripts/db/staging-rollback-ad-test.sql`.
 

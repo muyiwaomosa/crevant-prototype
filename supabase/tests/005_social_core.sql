@@ -349,6 +349,8 @@ declare
   long_videos text[] := array['app_founder_long_video_member', 'app_founder_long_videos'];
   -- Ad campaigns (20270204000000): checked in 162 and 999994_ad_campaigns.
   ad_campaigns text[] := array['app_ad_test_placed', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover'];
+  -- Test ads in videos (20270205000000): checked in 163 and 999995_video_ads.
+  video_ads text[] := array['app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_video', 'app_founder_ad_video_save'];
   push_notifications text[] := array['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
@@ -605,6 +607,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_ad_campaigns(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ad_campaigns) x);
+  end if;
+  if to_regprocedure('public.app_founder_ad_video(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || video_ads) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
@@ -994,8 +999,10 @@ begin
                                        then regexp_replace(p.prosrc, '\mops\.push_(settings|members|devices|notice_accepted|endpoint_ok)\M', '', 'g')
                                        -- Test ads (20270201000000, 20270204000000): each function pinned to its own ops.ad_test_* objects (checks 159 and 162).
                                        when n.nspname = 'public' and p.proname in ('app_ad_test', 'app_ad_test_shown', 'app_ad_test_mark', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save',
-                                                                                          'app_ad_test_placed', 'app_founder_ad_campaigns', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_discover')
-                                       then regexp_replace(p.prosrc, '\mops\.ad_test_(views|visits|settings?|group|notice_accepted|report|advertisers|campaigns|real_notice_accepted|file_ready|ads_for|card|counted)\M', '', 'g')
+                                                                                          'app_ad_test_placed', 'app_founder_ad_campaigns', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_discover',
+                                                                                          -- 20270205000000 (check 163).
+                                                                                          'app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_video', 'app_founder_ad_video_save')
+                                       then regexp_replace(p.prosrc, '\mops\.(ad_video_(views|settings?|spots|minutes)|ad_hidden|ad_file_bytes)\M|\mops\.ad_test_(views|visits|settings?|group|notice_accepted|report|advertisers|campaigns|real_notice_accepted|file_ready|ads_for|card|counted)\M', '', 'g')
                                        -- Longer videos pilot (20270203000000): the founder's list, and the two member functions that ask whether the caller is on it (check 161).
                                        when n.nspname = 'public' and p.proname in ('app_founder_long_videos', 'app_founder_long_video_member') then regexp_replace(p.prosrc, '\mops\.(long_video_members|video_member_bytes)\M', '', 'g')
                                        when n.nspname = 'public' and p.proname in ('app_video_status', 'app_video_upload_begin') then regexp_replace(p.prosrc, '\mops\.long_videos_for\M', '', 'g')

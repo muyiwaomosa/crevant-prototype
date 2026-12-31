@@ -711,6 +711,10 @@ begin
   if to_regprocedure('public.app_founder_ad_campaigns(integer)') is not null then
     expected := expected || array['public.app_ad_test_placed(uuid,text,integer,text)', 'public.app_founder_ad_campaigns(integer)', 'public.app_founder_ad_advertiser_save(uuid,text,boolean,text)', 'public.app_founder_ad_campaign_save(jsonb)', 'public.app_founder_ad_discover(boolean)'];
   end if;
+  -- Video ads (20270205000000): where they go for the caller, what happened to one, and the founder's side; tested in 999995_video_ads, checked in 163.
+  if to_regprocedure('public.app_founder_ad_video(integer)') is not null then
+    expected := expected || array['public.app_ad_video(uuid,boolean)', 'public.app_ad_video_shown(uuid,uuid,text,integer)', 'public.app_ad_video_mark(uuid,text,integer)', 'public.app_founder_ad_video(integer)', 'public.app_founder_ad_video_save(integer,integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

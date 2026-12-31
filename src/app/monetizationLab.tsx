@@ -2,19 +2,26 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, PageHeader, useToast } from '../components/ui'
 import { Field, Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type VideoLabBand, type VideoLabReport, type VideoLabSettings } from './api'
+import { messageFor, type AdTestReport, type VideoAdReport, type VideoLabBand, type VideoLabReport, type VideoLabSettings } from './api'
 import { useAppApi } from './AppApiContext'
 import { useFeedbackAccess } from './feedback'
-import { Lines, Note, PERIODS, Section, TD, TH, count, day, num } from './adTestResults'
+import { Lines, Note, PERIODS, Section, TARGET_PER_1000_VIEWS, TD, TH, count, day, num, rate } from './adTestResults'
+import { testAdName } from './testAds'
 
 /**
  * The founder's Monetization Lab (docs/VIDEO-MEASUREMENT.md): what videos of each length cost to deliver and what ads in them
- * could bring in. "Measured" is what members' plays added up to; "Simulated" is worked out from prices the founder assumes. No
- * ad is shown in any video, and nothing is earned, charged or paid.
+ * could bring in, with the test ads in videos (docs/VIDEO-ADS.md) once the database has them. "Measured" is what members' plays
+ * and ads added up to; "Simulated" is worked out from prices the founder assumes. No advertiser pays, and nothing is earned,
+ * charged or paid.
  */
 
 /** Below this many plays a length is worked out from the assumptions instead: a handful says nothing. */
 export const ENOUGH_PLAYS = 30
+/** The lengths of the ad rules (20270205000000); a database from before still has BAND_NAMES. */
+export const TIER_NAMES = { 1: 'Under 3 min', 2: '3 to 7 min', 3: '8 to 14 min', 4: '15 min or more' } as const
+const TIER_SECONDS = { 1: 60, 2: 300, 3: 660, 4: 1050 } as const
+/** Ads a video of this length can carry: one before it, and its breaks (ops.ad_video_spots). */
+export const adsIn = (seconds: number): { before: number; breaks: number } => (seconds < 180 ? { before: 0, breaks: 0 } : { before: 1, breaks: seconds < 480 ? 0 : seconds < 900 ? 1 : 2 })
 export const BAND_NAMES = { 1: 'Under 1 min', 2: '1 to 5 min', 3: '5 to 10 min', 4: 'Over 10 min' } as const
 /** Assumed until measured: a typical video of each length (seconds), and how big videos are today (bytes a second: 720p at 2.63 Mbps). */
 export const TYPICAL_SECONDS = { 1: 30, 2: 180, 3: 450, 4: 900 } as const
@@ -52,7 +59,7 @@ export function videoMoney(ads: number, gb: number, s: VideoLabSettings) {
 }
 
 /** 1,000 plays of each length (pure): from the plays so far once there are enough, from the assumptions until then. */
-export function labRow(b: VideoLabBand, s: VideoLabSettings): LabRow {
+export function labRow(b: VideoLabBand, s: VideoLabSettings, tiers = false): LabRow {
   const measured = b.plays >= ENOUGH_PLAYS
   let secondsEach: number
   let gb: number
@@ -62,12 +69,13 @@ export function labRow(b: VideoLabBand, s: VideoLabSettings): LabRow {
     gb = (1000 * b.bytes) / b.plays / 1e9
     ads = (1000 * (b.beforeAds + b.breakAds)) / b.plays
   } else {
-    const length = TYPICAL_SECONDS[b.band]
+    const length = (tiers ? TIER_SECONDS : TYPICAL_SECONDS)[b.band]
     const share = s.watch / 100
     secondsEach = length * share
     gb = (1000 * secondsEach * (b.fileSeconds > 0 ? b.fileBytes / b.fileSeconds : TODAY_BYTES_PER_SECOND)) / 1e9
-    // One ad before a video of 5 minutes or more; the assumed share of people is still there at each break.
-    ads = length >= 300 ? 1000 * (1 + share * BREAKS.filter((x) => length >= x.from).length) : 0
+    // The assumed share of people is still there at each break. (Before the ad rules: one before a video of 5 minutes or more.)
+    const { before, breaks } = tiers ? adsIn(length) : { before: length >= 300 ? 1 : 0, breaks: BREAKS.filter((x) => length >= x.from).length }
+    ads = 1000 * (before + share * breaks)
   }
   return { band: b.band, measured, secondsEach, gb, ads, ...videoMoney(ads, gb, s) }
 }
@@ -108,6 +116,7 @@ function Lab() {
   const api = useAppApi()
   const [days, setDays] = useState<number>(30)
   const [r, setR] = useState<VideoLabReport | null | undefined>(undefined)
+  const [ads, setAds] = useState<{ video: VideoAdReport | null; feed: AdTestReport | null }>({ video: null, feed: null })
   const [error, setError] = useState<unknown>(null)
   const [again, setAgain] = useState(0)
   const reload = useCallback(() => setAgain((n) => n + 1), [])
@@ -118,6 +127,9 @@ function Lab() {
       (x) => live && setR(x),
       (e) => live && setError(e),
     )
+    // The ads are extra: without them the rest of the lab stands.
+    const none = () => null
+    void Promise.all([(api.founderAdVideo?.(days) ?? Promise.resolve(null)).catch(none), (api.founderAdTest?.(days) ?? Promise.resolve(null)).catch(none)]).then(([video, feed]) => live && setAds({ video, feed }))
     return () => {
       live = false
     }
@@ -138,12 +150,12 @@ function Lab() {
           </button>
         ))}
       </div>
-      {error !== null ? <Message tone="error">{messageFor(error)}</Message> : r === undefined ? <Spinner label="Loading the lab…" /> : r === null ? <Message tone="info">The Monetization Lab isn&apos;t ready here yet.</Message> : <Report r={r} reload={reload} />}
+      {error !== null ? <Message tone="error">{messageFor(error)}</Message> : r === undefined ? <Spinner label="Loading the lab…" /> : r === null ? <Message tone="info">The Monetization Lab isn&apos;t ready here yet.</Message> : <Report r={r} ads={ads} reload={reload} />}
     </div>
   )
 }
 
-function Report({ r, reload }: { r: VideoLabReport; reload: () => void }) {
+function Report({ r, ads, reload }: { r: VideoLabReport; ads: { video: VideoAdReport | null; feed: AdTestReport | null }; reload: () => void }) {
   const s = r.settings
   const [f, setF] = useState({ cpm: String(s.cpmCents / 100), fill: String(s.fill), creator: String(s.creator), watch: String(s.watch), usd: String(s.usdPerGb), cad: String(s.cadPerUsd), date: s.rateDate })
   const v = { cpm: num(f.cpm, 0, 1000), fill: num(f.fill, 0, 100, true), creator: num(f.creator, 0, 100, true), watch: num(f.watch, 1, 100, true), usd: num(f.usd, 0, 10), cad: num(f.cad, 0.5, 3) }
@@ -154,18 +166,20 @@ function Report({ r, reload }: { r: VideoLabReport; reload: () => void }) {
     <>
       {!r.on && <Message tone="info">Video measurement is switched off, so nothing new is counted. Turn it on in Control Center, Operational switches.</Message>}
       <Watched r={r} />
+      {ads.video && <VideoAdsShown v={ads.video} reload={reload} />}
       <PerThousand r={r} s={now} />
       <SoFar r={r} s={now} />
+      {ads.video && <Together r={r} video={ads.video} feed={ads.feed} s={now} />}
       <Assumptions f={f} setF={setF} s={now} good={good} reload={reload} />
     </>
   )
 }
 
-function Heads() {
+function Heads({ tiers }: { tiers: boolean }) {
   return (
     <>
       {([1, 2, 3, 4] as const).map((b) => (
-        <TH key={b}>{BAND_NAMES[b]}</TH>
+        <TH key={b}>{(tiers ? TIER_NAMES : BAND_NAMES)[b]}</TH>
       ))}
     </>
   )
@@ -182,7 +196,7 @@ function Watched({ r }: { r: VideoLabReport }) {
   ]
   return (
     <Section title="How long people watch" testId="lab-watched">
-      <Table caption="Plays, watch time and data used, by video length" rows={rows.map(([label, of]) => [label, r.bands.map(of)])} />
+      <Table caption="Plays, watch time and data used, by video length" tiers={r.tiers === true} rows={rows.map(([label, of]) => [label, r.bands.map(of)])} />
       <Note>
         {r.since ? `Counted since ${day(`${r.since}T12:00:00`)}. ` : ''}Times are minutes and seconds. A play is a second or more; plays nobody chose are Home playing by itself. Your own plays, testers and Splitpost&apos;s accounts are left out here: {count(r.team.plays)}{' '}
         {r.team.plays === 1 ? 'play' : 'plays'}, {data(r.team.bytes / 1e9)}.
@@ -191,7 +205,7 @@ function Watched({ r }: { r: VideoLabReport }) {
   )
 }
 
-function Table({ caption, rows, head = 'Video length' }: { caption: string; rows: Array<readonly [string, string[]]>; head?: string }) {
+function Table({ caption, rows, tiers, head = 'Video length' }: { caption: string; rows: Array<readonly [string, string[]]>; tiers: boolean; head?: string }) {
   return (
     <div className="mt-2 overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full text-meta text-ink-900">
@@ -199,7 +213,7 @@ function Table({ caption, rows, head = 'Video length' }: { caption: string; rows
         <thead>
           <tr className="text-left text-ink-700">
             <TH first>{head}</TH>
-            <Heads />
+            <Heads tiers={tiers} />
           </tr>
         </thead>
         <tbody className="tabular-nums">
@@ -220,7 +234,8 @@ function Table({ caption, rows, head = 'Video length' }: { caption: string; rows
 }
 
 function PerThousand({ r, s }: { r: VideoLabReport; s: VideoLabSettings }) {
-  const rows = r.bands.map((b) => labRow(b, s))
+  const tiers = r.tiers === true
+  const rows = r.bands.map((b) => labRow(b, s, tiers))
   const best = rows.reduce((a, b) => (b.keeps > a.keeps ? b : a), rows[0])
   const lines: Array<readonly [string, (x: LabRow) => string]> = [
     ['Based on', (x) => (x.measured ? 'Plays' : 'A guess')],
@@ -235,15 +250,15 @@ function PerThousand({ r, s }: { r: VideoLabReport; s: VideoLabSettings }) {
   ]
   return (
     <Section title="What 1,000 plays would make" simulated testId="lab-thousand">
-      <p className="mt-1 text-body text-ink-700">In Canadian dollars. No ad is shown in any video, and no advertiser, payment or payout is involved.</p>
-      <Table caption="Simulated revenue, delivery cost and what Splitpost keeps for 1,000 plays, by video length" rows={lines.map(([label, of]) => [label, rows.map(of)])} />
+      <p className="mt-1 text-body text-ink-700">In Canadian dollars. No advertiser, payment or payout is involved.</p>
+      <Table caption="Simulated revenue, delivery cost and what Splitpost keeps for 1,000 plays, by video length" tiers={tiers} rows={lines.map(([label, of]) => [label, rows.map(of)])} />
       {best && best.keeps > 0 && (
         <p className="mt-3 text-body text-ink-900" data-testid="lab-best">
-          Splitpost keeps the most on videos of {BAND_NAMES[best.band].toLowerCase()}: {money(best.keeps)} for 1,000 plays.
+          Splitpost keeps the most on videos of {(tiers ? TIER_NAMES : BAND_NAMES)[best.band].toLowerCase()}: {money(best.keeps)} for 1,000 plays.
         </p>
       )}
       <Note>
-        Break even CPM is what 1,000 ads would have to pay for Splitpost&apos;s part to cover delivery. Videos under 5 minutes would carry no video ads, so here they only cost money; ads between posts are on the Ad test page. &quot;A guess&quot; uses your numbers
+        Break even CPM is what 1,000 ads would have to pay for Splitpost&apos;s part to cover delivery. Videos under {tiers ? 3 : 5} minutes carry no video ads, so here they only cost money; ads between posts are on the Ad test page. &quot;A guess&quot; uses your numbers
         below, until a length has {ENOUGH_PLAYS} plays.
       </Note>
     </Section>
@@ -271,6 +286,145 @@ function SoFar({ r, s }: { r: VideoLabReport; s: VideoLabSettings }) {
         ]}
       />
       <Note>Compare the data used with the usage page in Supabase once a month. Pictures, page loads and storing the files are not in this estimate.</Note>
+    </Section>
+  )
+}
+
+const SPOT_NAMES = { 0: 'Before the video', 1: 'During the video' } as const
+
+/** What the test ads in videos did, and how often they come. */
+function VideoAdsShown({ v, reload }: { v: VideoAdReport; reload: () => void }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [copy, setCopy] = useState<ReadonlyMap<string, string>>(new Map())
+  useEffect(() => {
+    let live = true
+    api.founderAdCampaigns?.(7).then(
+      (c) => live && c && setCopy(new Map(c.campaigns.map((x) => [x.ad, `${x.name}: ${x.headline}`]))),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  const save = async (s: VideoAdReport['settings']) => {
+    if (busy || !api.founderAdVideoSave) return
+    setBusy(true)
+    try {
+      await api.founderAdVideoSave(s)
+      toast({ tone: 'success', title: 'Saved' })
+      reload()
+    } catch (x) {
+      toast({ tone: 'danger', title: "That couldn't be saved", body: messageFor(x) })
+    }
+    setBusy(false)
+  }
+  const counts = (label: string, c: VideoAdReport['bySpot'][number] | VideoAdReport['byAd'][number]) => [label, [count(c.started), rate(c.finished, c.started), rate(c.skipped, c.started), count(c.clicks), rate(c.clicks, c.started)]] as const
+  const rows = [...v.bySpot.map((c) => counts(SPOT_NAMES[c.spot], c)), ...[...v.byAd].sort((a, b) => b.clicks / b.started - a.clicks / a.started).map((c) => counts(copy.get(c.ad) ?? testAdName(c.ad), c))]
+  return (
+    <Section title="Ads in videos" testId="lab-video-ads">
+      <p className="mt-1 text-body text-ink-700" data-testid="lab-video-ads-state">
+        {v.on ? (v.ready > 0 ? `On, with ${count(v.ready)} ${v.ready === 1 ? 'ad' : 'ads'} that ${v.ready === 1 ? 'has' : 'have'} a video.` : 'On, but no ad that is on has a video, so none shows.') : 'Off. Turn them on in Control Center, Operational switches, Test ads in videos.'}
+      </p>
+      <Lines
+        rows={[
+          ['Shown', count(v.shown)],
+          ['Played', count(v.started), v.failed > 0 ? `${count(v.failed)} couldn't, and the video went straight on` : undefined],
+          ['In view for 2 seconds', count(v.viewed), 'Viewable'],
+          ['Members reached', count(v.members), v.members > 0 ? `${(v.started / v.members).toFixed(1)} times each` : undefined],
+          ['Watched to the end', rate(v.finished, v.started)],
+          ['Skipped', rate(v.skipped, v.started), v.skipped > 0 ? `After ${Math.round(v.skippedAt)} seconds on average` : undefined],
+          ['Clicks to the website', count(v.clicks)],
+          ['Click rate', rate(v.clicks, v.viewed), 'Of viewable ads'],
+          ['Left before the ad played', rate(v.leftBefore, v.settled)],
+          ['Left during the ad', rate(v.leftDuring, v.settled)],
+          ['Left right after the ad', rate(v.leftAfter, v.settled), 'Didn\'t go on with the video for 10 seconds'],
+          ['Hidden', count(v.hidden)],
+        ]}
+      />
+      {rows.length > 0 && (
+        <div className="mt-3 overflow-x-auto" role="region" aria-label="Ads in videos by place and by ad" tabIndex={0}>
+          <table className="w-full text-meta text-ink-900">
+            <caption className="sr-only">Ads in videos by place and by ad, best click rate first</caption>
+            <thead>
+              <tr className="text-left text-ink-700">
+                <TH first>Place or ad</TH>
+                {['Played', 'To the end', 'Skipped', 'Clicks', 'CTR'].map((h) => (
+                  <TH key={h}>{h}</TH>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {rows.map(([label, cells]) => (
+                <tr key={label} className="border-t border-hairline">
+                  <th scope="row" className="py-2 text-left font-normal">
+                    {label}
+                  </th>
+                  {cells.map((c, i) => (
+                    <TD key={i}>{c}</TD>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {(
+          [
+            ['Videos with ads', v.settings.oneIn, [1, 2, 3, 5, 10], (n: number) => (n === 1 ? 'Every one' : `1 in ${n}`), (n: number) => ({ ...v.settings, oneIn: n })],
+            ['Ads during a video', v.settings.breaks, [2, 1, 0], (n: number) => (n === 2 ? 'Up to 2' : n === 1 ? 'Only 1' : 'None'), (n: number) => ({ ...v.settings, breaks: n })],
+          ] as const
+        ).map(([label, value, options, name, next]) => (
+          <label key={label} className="block text-sm font-semibold text-ink-900">
+            {label}
+            <select className="mt-1.5 min-h-[50px] w-full border border-ink-200 bg-paper px-3.5 text-base font-normal text-ink-900" value={value} disabled={busy} onChange={(e) => void save(next(Number(e.target.value)))}>
+              {[...new Set([...options, value])].map((n) => (
+                <option key={n} value={n}>
+                  {name(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <Note>
+        One before a video of 3 minutes or more, one more from 8 minutes and two more from 15. Members in the ad free group see none. {v.since ? `Counted since ${day(v.since)}; ` : ''}your own views and testers are left out, and each place and ad shows here from 10
+        members.
+      </Note>
+    </Section>
+  )
+}
+
+export type AllAds = { feed: number; video: number; revenue: number; creators: number; cost: number; keeps: number; /** For 1,000 valid content views of members who are shown ads; null before there are any. */ perThousand: number | null }
+/** The ads that were really shown, at the assumed prices (pure): feed ads at the Ad test page's CPM and shares, video ads at the lab's. */
+export function allAds(r: VideoLabReport, video: Pick<VideoAdReport, 'viewed' | 'bytes'>, feed: Pick<AdTestReport, 'viewed' | 'contentViewsAds' | 'settings'> | null, s: VideoLabSettings): AllAds {
+  const inFeed = feed ? (feed.viewed * feed.settings.cpmCents) / 100_000 : 0
+  const inVideo = (video.viewed * s.cpmCents) / 100_000
+  const creators = (inFeed * (feed?.settings.creator ?? 0)) / 100 + (inVideo * s.creator) / 100
+  const cost = ((r.bands.reduce((n, b) => n + b.bytes, 0) + r.team.bytes + video.bytes) / 1e9) * cadPerGb(s)
+  const revenue = inFeed + inVideo
+  return { feed: inFeed, video: inVideo, revenue, creators, cost, keeps: revenue - creators - cost, perThousand: feed && feed.contentViewsAds > 0 ? (1000 * revenue) / feed.contentViewsAds : null }
+}
+
+function Together({ r, video, feed, s }: { r: VideoLabReport; video: VideoAdReport; feed: AdTestReport | null; s: VideoLabSettings }) {
+  const a = allAds(r, video, feed, s)
+  return (
+    <Section title="The ads people really saw" simulated testId="lab-together">
+      <p className="mt-1 text-body text-ink-700">If every test ad in view this period had been paid for, in Canadian dollars.</p>
+      <Lines
+        rows={[
+          ['Ads between posts', money(a.feed), feed ? `${count(feed.viewed)} in view, at CA$${(feed.settings.cpmCents / 100).toFixed(2)} for 1,000` : 'No feed ad results here'],
+          ['Ads in videos', money(a.video), `${count(video.viewed)} in view, at CA$${(s.cpmCents / 100).toFixed(2)} for 1,000`],
+          ['Together', money(a.revenue)],
+          ['For 1,000 valid content views', a.perThousand === null ? 'No views yet' : money(a.perThousand), `The goal is CA$${TARGET_PER_1000_VIEWS}`],
+          ['Creators', money(a.creators)],
+          ['Delivery cost', money(a.cost), 'Every video, and the ads themselves'],
+          ['Splitpost keeps', money(a.keeps), a.revenue > 0 ? `${Math.round((100 * a.keeps) / a.revenue)}% of what ads bring in` : 'After creators and delivery'],
+        ]}
+      />
+      <Note>Prices and shares for ads between posts are on the Ad test page; the ones for videos are below. A valid content view is the first time a member sees a post by someone else.</Note>
     </Section>
   )
 }

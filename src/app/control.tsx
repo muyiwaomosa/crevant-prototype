@@ -768,6 +768,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Video measurement',
     body: "Counts how long videos are watched and estimates how much data they use, by video length, for the Monetization Lab in Control Center. Totals only: nothing says who watched, which video it was or at what time. It shows no ads, costs nothing extra and changes no points, rewards or views. Off: nothing is counted; the totals so far stay.",
   },
+  ad_test_video: {
+    title: 'Test ads in videos',
+    body: "Shows test ads before and during videos of 3 minutes or more that a member chose to play: one before the video, one more from 8 minutes, two more from 15. Each can be skipped after 5 seconds, and the video carries on from where it was. Never in reactions, videos that play by themselves or a member's own. The ads are the campaigns in Ad campaigns that are on and have a video; how often, and the results, are in the Monetization Lab. Only members who accepted Privacy Notice 1.9 are shown any. No advertiser pays, and no points or rewards change. Apart from Test ads in the feed. Off: none is shown or counted; the results so far stay.",
+  },
   long_videos: {
     title: 'Longer videos',
     body: "Lets you and the members listed under Longer videos pilot post videos of up to 20 minutes, with 3 GB of space for their videos. Everyone else stays at 5 minutes and 1 GB, and reactions stay at 5 minutes for all. Everyone can watch the longer videos. No ads, points or rewards change. Off: new uploads are back to 5 minutes; longer videos already posted keep playing.",

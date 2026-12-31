@@ -71,3 +71,24 @@ describe('test ads', () => {
     await expect(f.api.founderAdCampaigns!(30)).resolves.toBeNull()
   })
 })
+
+describe('test ads in videos', () => {
+  const client = (rpc: (fn: string, args: unknown) => unknown) =>
+    ({ rpc: vi.fn(async (fn: string, args: unknown) => rpc(fn, args)), storage: { from: (b: string) => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://files.test/${b}/${p}` } }) }) } }) as unknown as SupabaseClient
+  const card = { ad: 'pesa_family', name: 'pesa', made_up: false, headline: 'Support', body: 'Send money', cta: 'Visit pesa.co', url: 'https://www.pesa.co/', image: 'pesa/family.webp', image_alt: 'Two people', image_focus: null, video: 'pesa/family.mp4' }
+  it('reads where they go and which, from the public bucket', async () => {
+    const c = client(() => ({ data: { spots: [0, 4], ads: [card] }, error: null }))
+    expect(await createSupabaseApi(c, 'u').adVideo!('p1', false)).toMatchObject({ spots: [0, 4], ads: [{ id: 'pesa_family', video: 'https://files.test/ad-creatives/pesa/family.mp4', url: 'https://www.pesa.co/' }] })
+    expect(c.rpc).toHaveBeenCalledWith('app_ad_video', { p_post: 'p1', p_preview: false })
+  })
+  it('is null on a database without them, and a lost count disturbs nothing', async () => {
+    const c = client((fn) => {
+      if (fn === 'app_ad_video_mark') throw new Error('offline')
+      return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${fn}(p) in the schema cache` } }
+    })
+    const api = createSupabaseApi(c, 'u')
+    expect([await api.adVideo!('p1', false), await api.founderAdVideo!(30)]).toEqual([null, null])
+    await expect(api.adVideoShown!('i', 'p1', 'pesa_family', 0)).resolves.toBeUndefined()
+    await expect(api.adVideoMark!('i', 'skip', 6)).resolves.toBeUndefined()
+  })
+})
