@@ -26,6 +26,8 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270203000000', name: 'long_video_pilot', file: 'supabase/migrations/20270203000000_long_video_pilot.sql', rollback: 'scripts/db/staging-rollback-long-video-pilot.sql', phrase: 'REMOVE LONG VIDEO PILOT' },
+  { version: '20270202000000', name: 'video_measurement', file: 'supabase/migrations/20270202000000_video_measurement.sql', rollback: 'scripts/db/staging-rollback-video-measurement.sql', phrase: 'REMOVE VIDEO MEASUREMENT' },
   { version: '20270201000000', name: 'ad_test', file: 'supabase/migrations/20270201000000_ad_test.sql', rollback: 'scripts/db/staging-rollback-ad-test.sql', phrase: 'REMOVE TEST ADS' },
   { version: '20270131990000', name: 'push_notifications', file: 'supabase/migrations/20270131990000_push_notifications.sql', rollback: 'scripts/db/staging-rollback-push-notifications.sql', phrase: 'REMOVE PUSH NOTIFICATIONS' },
   { version: '20270131980000', name: 'v83_comment_photos', file: 'supabase/migrations/20270131980000_v83_comment_photos.sql', rollback: 'scripts/db/staging-rollback-v83-comment-photos.sql', phrase: 'REMOVE V83 COMMENT PHOTOS' },

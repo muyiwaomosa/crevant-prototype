@@ -76,6 +76,26 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_video_play": {
+      "migration": "20270202000000_video_measurement.sql",
+      "note": "Behind video_measurement (off, and absent on member Production, so nothing listens to a video). A failed report is ignored. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
+    },
+    "app_founder_video_lab": {
+      "migration": "20270202000000_video_measurement.sql",
+      "note": "Founder only. founderVideoLab returns null when missing: Control Center shows no way to the Monetization Lab and its page says it is not ready. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
+    },
+    "app_founder_video_lab_save": {
+      "migration": "20270202000000_video_measurement.sql",
+      "note": "Founder only. Called only from the Monetization Lab, which needs app_founder_video_lab; a failure is shown and nothing is saved. Tests: src/app/monetizationLab.test.tsx; src/app/videoMeasure.test.tsx; src/app/api.videoLab.test.ts."
+    },
+    "app_founder_long_videos": {
+      "migration": "20270203000000_long_video_pilot.sql",
+      "note": "Founder only. founderLongVideos returns null when missing, and the Longer videos pilot panel shows nothing. Tests: src/app/longVideoPilot.test.tsx."
+    },
+    "app_founder_long_video_member": {
+      "migration": "20270203000000_long_video_pilot.sql",
+      "note": "Founder only. Called only from the Longer videos pilot panel, which needs app_founder_long_videos; a failure is shown and nothing changes. Tests: src/app/longVideoPilot.test.tsx."
     }
   }
 }

@@ -190,7 +190,8 @@ export function SequencedTake({
   return (
     <SequencePlayer
       original={playerOriginal}
-      pieces={pieces.map((p) => ({ placement: p.placement, atMs: p.atMs, text: p.text, clipSrc: p.clip ? (clips?.[`${takeId}:${p.position}`]?.src ?? null) : null, durationMs: p.durationMs }))}
+      measure={{ original: original?.id, take: takeId }}
+      pieces={pieces.map((p) => ({ position: p.position, placement: p.placement, atMs: p.atMs, text: p.text, clipSrc: p.clip ? (clips?.[`${takeId}:${p.position}`]?.src ?? null) : null, durationMs: p.durationMs }))}
       creditName={creditName}
       autoStart
       {...(mentionLinks ? { renderText: (text: string) => <MentionText text={text} /> } : {})}

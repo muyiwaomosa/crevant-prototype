@@ -697,6 +697,16 @@ begin
                                   'public.app_ad_test_visit(uuid,integer)', 'public.app_founder_ad_test(integer)',
                                   'public.app_founder_ad_test_save(integer,integer,integer,integer,integer,integer)'];
   end if;
+  -- Video measurement (20270202000000): the app's report of a play (members only, needs video_measurement; keeps no member) and the
+  -- founder's totals and assumptions (founder only inside); tested in 999992_video_measurement, checked in 160.
+  if to_regprocedure('public.app_founder_video_lab(integer)') is not null then
+    expected := expected || array['public.app_video_play(uuid,uuid,boolean,bigint,bigint,integer,integer)', 'public.app_founder_video_lab(integer)',
+                                  'public.app_founder_video_lab_save(integer,integer,integer,integer,numeric,numeric,date)'];
+  end if;
+  -- Longer videos pilot (20270203000000): the founder's list (founder only inside); tested in 999993_long_video_pilot, checked in 161.
+  if to_regprocedure('public.app_founder_long_videos()') is not null then
+    expected := expected || array['public.app_founder_long_videos()', 'public.app_founder_long_video_member(text,boolean)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
@@ -1033,8 +1043,9 @@ begin
                    or (id = 'ad-creatives' and name = 'ad-creatives' and public is true and file_size_limit = 8388608
                        and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'video/mp4']
                        and pg_catalog.to_regprocedure('ads.creative_ready(uuid)') is not null)
-                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB.
-                   or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = 115343360
+                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB
+                   -- (250 MiB with the pilot of longer videos, 20270203000000).
+                   or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = case when pg_catalog.to_regprocedure('public.app_founder_long_videos()') is null then 115343360 else 262144000 end
                        and allowed_mime_types = array['video/mp4', 'image/jpeg'] and pg_catalog.to_regclass('ops.video_device_tests') is not null)
                    -- Profile covers (20261231500000): the private profile-covers bucket, JPEG only, at most 300 KB.
                    or (id = 'profile-covers' and name = 'profile-covers' and public is false and file_size_limit = 307200

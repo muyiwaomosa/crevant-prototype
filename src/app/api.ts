@@ -1231,6 +1231,8 @@ export type Features = {
   pushNotifications?: boolean
   /** Test ads in the feed (ad_test, 20270201000000; created off, absent means off). adTest then says whether this member is shown them. */
   adTest?: boolean
+  /** Video measurement (video_measurement, 20270202000000; created off, absent means off): videoMeasure.ts reports each play. */
+  videoMeasurement?: boolean
   /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
@@ -1661,6 +1663,32 @@ export type SwitchFeature =
   | 'push_notifications'
   /** Test ads in the feed (20270201000000): made up ads, counted (created off; on only after privacy notice 1.8). */
   | 'ad_test'
+  /** Watch time and delivery of videos, in totals (20270202000000; created off). */
+  | 'video_measurement'
+  | 'long_videos'
+/** One play of a video so far (videoMeasure.ts): reported again as it goes on, each time with the whole play. */
+export type VideoPlayReport = { id: string; post: string; /** A reaction's clip at this place, else the post's video. */ piece: number | null; chosen: boolean; watchedMs: number; loadedMs: number; /** Bit m: it played through minute m. */ passed: number }
+/** Totals of one video length: 1 under 1 minute, 2 from 1 to 5, 3 from 5 to 10, 4 from 10 minutes. */
+export type VideoLabBand = {
+  band: 1 | 2 | 3 | 4
+  plays: number
+  chosen: number
+  /** Seconds, all plays and chosen ones. */
+  watched: number
+  watchedChosen: number
+  /** Estimated delivery. */
+  bytes: number
+  /** Places a video ad could have gone: before the video, and at breaks in it. */
+  beforeAds: number
+  breakAds: number
+  /** The published videos of this length. */
+  videos: number
+  fileBytes: number
+  fileSeconds: number
+}
+export type VideoLabSettings = { cpmCents: number; fill: number; creator: number; watch: number; usdPerGb: number; cadPerUsd: number; rateDate: string }
+export type LongVideoPilot = { on: boolean; members: Array<{ username: string; displayName: string; videos: number; usedBytes: number }> }
+export type VideoLabReport = { on: boolean; since: string | null; bands: VideoLabBand[]; team: { plays: number; watched: number; bytes: number }; settings: VideoLabSettings }
 /** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
 export type AdTestState = { show: boolean; every: number; hidden: string[] }
 /** What the founder sets: how often, the ad free group, and the assumptions of the simulation (money in cents, shares in percent). */
@@ -2275,6 +2303,14 @@ export interface AppApi {
   /** Founder: what happened to the test ads, in totals. Null when the database doesn't have them. */
   founderAdTest?(days: number): Promise<AdTestReport | null>
   founderAdTestSave?(s: AdTestSettings): Promise<void>
+  /** Video measurement (20270202000000, awaiting its own member Production release). Never throws: a lost report is lost. */
+  videoPlay?(r: VideoPlayReport): Promise<void>
+  /** Founder: the Monetization Lab's totals and assumptions. Null when the database doesn't have them. */
+  founderVideoLab?(days: number): Promise<VideoLabReport | null>
+  founderVideoLabSave?(s: VideoLabSettings): Promise<void>
+  /** Longer videos pilot (20270203000000), founder only: who may post up to 20 minutes; null on a database without it. */
+  founderLongVideos?(): Promise<LongVideoPilot | null>
+  founderLongVideoMember?(username: string, allowed: boolean): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -2888,6 +2924,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 export class AppApiError extends Error {
   /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
   sqlstate?: string
+  /** For video_too_long and video_too_large: this member's limit, when it is longer than five minutes. */
+  videoMaxSeconds?: number
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -3094,7 +3132,9 @@ const MESSAGES: Record<string, string> = {
   segment_point_outside: 'A moment you chose is past the end of the original.',
   pauses_too_close: 'Leave at least a second between pauses.',
   segments_too_long: 'Your clips together can run up to 5 minutes.',
-  video_quota: "You've used your 1 GB of video. Delete an older video post to add a new one.",
+  pilot_full: 'The pilot is full: up to 10 members. Remove someone first.',
+  member_not_found: "There is no active member with that username.",
+  video_quota: "You've used all your space for videos. Delete an older video post to add a new one.",
   video_codec: "That video couldn't be used. Please choose another one.",
   video_dimensions: "That video couldn't be used. Please choose another one.",
   video_size: 'Something went wrong with that video. Please add it again.',
@@ -3102,7 +3142,7 @@ const MESSAGES: Record<string, string> = {
   not_mp4: "That video couldn't be used. Please choose another one.",
   upload_missing: "The upload didn't finish. Please add the video again.",
   video_upload_failed: "We couldn't upload your video right now. Please try again.",
-  video_source_too_large: 'That video is too large to prepare here. Please choose one under 2 GB.',
+  video_source_too_large: 'That video is too large to prepare here. Please choose a smaller one: up to 5 minutes, under 2 GB; longer ones, under 6 GB.',
   video_not_supported: "This browser can't prepare videos. Please update it, or try Chrome or Safari.",
   video_hevc: "This phone saved the video in a format (HEVC) this browser can't convert. In your camera settings choose Most Compatible (iPhone) or turn off HEVC (Android), record again, and try once more.",
   video_not_readable: "We couldn't read that video. Please choose another one.",
@@ -3117,6 +3157,9 @@ const MESSAGES: Record<string, string> = {
 
 export function messageFor(error: unknown): string {
   const code = error instanceof AppApiError ? error.code : 'unknown'
+  const minutes = error instanceof AppApiError && error.videoMaxSeconds ? Math.floor(error.videoMaxSeconds / 60) : 0
+  if (minutes > 5 && code === 'video_too_long') return `That video is longer than ${minutes} minutes. Please trim it and try again.`
+  if (minutes > 5 && code === 'video_too_large') return MESSAGES.video_too_large.replace('up to 5 minutes', `up to ${minutes} minutes`)
   return MESSAGES[code] ?? MESSAGES.unknown
 }
 
@@ -6331,6 +6374,70 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async adTestVisit(id, seconds) {
       await client.rpc('app_ad_test_visit', { p_id: id, p_seconds: seconds }).then(undefined, () => undefined)
     },
+    async videoPlay(r) {
+      await client
+        .rpc('app_video_play', { p_id: r.id, p_post: r.post, p_chosen: r.chosen, p_watched_ms: r.watchedMs, p_loaded_ms: r.loadedMs, p_passed: r.passed, p_piece: r.piece })
+        .then(undefined, () => undefined)
+    },
+    async founderLongVideos() {
+      const { data, error } = await client.rpc('app_founder_long_videos')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_long_videos')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { on?: unknown; members?: Array<Record<string, unknown>> }
+      return {
+        on: r.on === true,
+        members: (r.members ?? []).map((m) => ({ username: String(m.username ?? ''), displayName: String(m.display_name ?? ''), videos: Number(m.videos ?? 0), usedBytes: Number(m.used_bytes ?? 0) })),
+      }
+    },
+    async founderLongVideoMember(username, allowed) {
+      const { error } = await client.rpc('app_founder_long_video_member', { p_username: username, p_allowed: allowed })
+      if (error) throw toAppError(error)
+    },
+    async founderVideoLabSave(s) {
+      const { error } = await client.rpc('app_founder_video_lab_save', {
+        p_cpm_cents: s.cpmCents,
+        p_fill: s.fill,
+        p_creator: s.creator,
+        p_watch: s.watch,
+        p_usd_per_gb: s.usdPerGb,
+        p_cad_per_usd: s.cadPerUsd,
+        p_rate_date: s.rateDate,
+      })
+      if (error) throw toAppError(error)
+    },
+    async founderVideoLab(days) {
+      const { data, error } = await client.rpc('app_founder_video_lab', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_video_lab')) return null
+        throw toAppError(error)
+      }
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const team = (r.team ?? {}) as Rec
+      const s = (r.settings ?? {}) as Rec
+      return {
+        on: r.on === true,
+        since: typeof r.since === 'string' ? r.since : null,
+        bands: ((r.bands ?? []) as Rec[]).map((b) => ({
+          band: n(b.band) as VideoLabBand['band'],
+          plays: n(b.plays),
+          chosen: n(b.chosen),
+          watched: n(b.watched),
+          watchedChosen: n(b.watched_chosen),
+          bytes: n(b.bytes),
+          beforeAds: n(b.before_ads),
+          breakAds: n(b.break_ads),
+          videos: n(b.videos),
+          fileBytes: n(b.file_bytes),
+          fileSeconds: n(b.file_seconds),
+        })),
+        team: { plays: n(team.plays), watched: n(team.watched), bytes: n(team.bytes) },
+        settings: { cpmCents: n(s.cpm_cents), fill: n(s.fill), creator: n(s.creator), watch: n(s.watch), usdPerGb: n(s.usd_per_gb), cadPerUsd: n(s.cad_per_usd), rateDate: String(s.rate_date ?? '') },
+      }
+    },
     async founderAdTestSave(s) {
       const { error } = await client.rpc('app_founder_ad_test_save', {
         p_every: s.every,
@@ -7685,7 +7792,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true, videoMeasurement: r.video_measurement === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

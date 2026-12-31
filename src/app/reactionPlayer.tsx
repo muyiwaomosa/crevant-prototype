@@ -6,6 +6,7 @@ import type { Post, ReactionOriginal, TakePiece, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { clock, originalAt, reactionTimeline, segmentAt, spokenTime, type Timeline } from './reactionTimeline'
 import { useVideoLinks } from './video'
+import { measured } from './videoMeasure'
 import { PhotoThumb } from './media'
 import { TEXT_SHOW_MS } from './takeSequence'
 import { LOWERED_VOLUME } from './reactionQuestions'
@@ -213,7 +214,10 @@ export function ReactionPlayer({
   identity = false,
   leadWithReaction = false,
   handoffId,
+  measure,
 }: {
+  /** What each video is, for the watch time totals (videoMeasure.ts): the original's post, the reaction's post and each clip's place in it. */
+  measure?: { original?: string | null; take: string; pieces: number[] }
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
   /** The clips' posters where the server has them (the first is shown in the small window before playback). */
@@ -656,6 +660,7 @@ export function ReactionPlayer({
       muted={!started || origSound === 'muted'}
       preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
       aria-label={`Original by ${creditName}`}
+      {...measured(measure?.original)}
       onWaiting={originalWaiting}
       onPlaying={originalPlaying}
       className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[cinema ? 'cover' : fitOf(true, originalSmall)])}
@@ -675,6 +680,7 @@ export function ReactionPlayer({
             clipRefs.current[k] = el
           }}
           src={k === 0 ? clipSource(c, clipPosters[0]) : c}
+          {...measured(measure?.take, measure?.pieces[k], true)}
           poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
           playsInline
           preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
@@ -1051,6 +1057,7 @@ export function RecordedReaction({
         identity={identity}
         leadWithReaction={leadWithReaction}
         handoffId={takeId}
+        measure={{ original: original?.id, take: takeId, pieces: timeline.segments.map((s) => pieces[s.index].position) }}
         autoStart={autoStart}
       />
   )
@@ -1083,7 +1090,10 @@ export function WrittenReactionPlayer({
   label,
   autoStart = false,
   identity = false,
+  measureOriginal,
 }: {
+  /** The original's post, for the watch time totals (videoMeasure.ts). */
+  measureOriginal?: string | null
   original: PlayerOriginal004B
   text: string
   /** The moment of the original the words belong to. */
@@ -1247,6 +1257,7 @@ export function WrittenReactionPlayer({
           playsInline
           preload={started ? 'auto' : original.poster ? 'none' : 'metadata'}
           aria-label={`Original by ${creditName}`}
+          {...measured(measureOriginal)}
           onTimeUpdate={(e) => setT(nowMs(e.currentTarget))}
           onEnded={() => {
             setPlaying(false)
@@ -1336,7 +1347,7 @@ export function WrittenReaction({
       : { kind: 'gone' }
   return (
     <div className="grid gap-1" data-testid="written-reaction">
-      <WrittenReactionPlayer original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} identity={identity} />
+      <WrittenReactionPlayer measureOriginal={original?.id} original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} identity={identity} />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
           Watch {creditName}&apos;s original

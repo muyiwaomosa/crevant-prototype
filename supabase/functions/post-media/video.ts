@@ -14,8 +14,10 @@
 // The reader never decodes media and never trusts a box length beyond the
 // file: a malformed or hostile header is refused, not followed.
 
-export const MAX_VIDEO_BYTES = 115_343_360
-export const MAX_VIDEO_MS = 300_000
+// The most any video may be (the pilot of longer videos, 20270203000000: 20 minutes, 250 MiB, half a second for rounding).
+// Who may go past 5 minutes and 110 MB is the database's to say: before a file is sent and again once it is here.
+export const MAX_VIDEO_BYTES = 262_144_000
+export const MAX_VIDEO_MS = 1_200_500
 export const MAX_LONG_EDGE = 1280
 export const MAX_SHORT_EDGE = 720
 const MAX_MOOV_BYTES = 8 * 1024 * 1024
