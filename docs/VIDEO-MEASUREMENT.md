@@ -63,13 +63,16 @@ Counted only on videos of 5 minutes or more by someone else that the member chos
 itself. One before the video. From 8 minutes, one more at 6 minutes; from 14 minutes, another at 12. None falls in the last 2 minutes.
 A break counts only when playback passed it.
 
+From migration `20270205000000` on, the lengths and places follow the test ads in videos instead: under 3 minutes, 3 to 7, 8 to 14, and 15 or
+more (docs/VIDEO-ADS.md). Plays from before are read by the new rules too, by their length and the minutes played.
+
 ## What it does not know
 
 * Delivery is an estimate from the browser. Pictures, page loads, a video opened again after its link was renewed, and the first
   moments read to draw a video without a poster are not in it. Compare it with the Supabase usage page once a month.
 * The full price is shown even while the 250 GB included in the plan cover it, so the real bill can be lower.
 * Storing the files is not in it (US$0.0213 for each GB a month after 100 GB).
-* A real ad would make some people leave. That is only measured once there are simulated video ads.
+* A real ad would make some people leave. That is only measured while the test ads in videos run (docs/VIDEO-ADS.md).
 
 ## Undoing it
 

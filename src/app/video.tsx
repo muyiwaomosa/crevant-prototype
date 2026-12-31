@@ -28,6 +28,7 @@ import { formatDuration, formatMb, formatSeconds, originalMaxSeconds, prepareAnd
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
+import { useVideoAds, VideoAd } from './v8/videoAds'
 import { takeHandoff, useIsPostPage, writeHandoff, type PlaybackHandoff } from './playbackHandoff'
 
 /**
@@ -274,6 +275,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
   const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // Test ads (ad_test_video, v8/videoAds.tsx): only once the member chose to play, over the paused video.
+  const ads = useVideoAds(ref, post, counted && !bare && !bleed)
   // Playback hand-off (founder report, Dec 26; playbackHandoff.ts). The player whose post is the page (the post page)
   // carries on from where the same video was on the screen before (Home's card), playing if it was playing, with the
   // same sound; every other player (Home's card on Back) only takes the moment, and plays by the rules it has today.
@@ -377,7 +380,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
   const engage = () => {
     if (counted && ref.current) markChosen(ref.current)
-    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
+    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended && !ads.before()) completion.onPlay()
   }
   return (
     <div className={bare ? 'absolute inset-0' : bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={bare ? undefined : (e) => e.stopPropagation()} onPointerDown={bare ? undefined : (e) => e.stopPropagation()}>
@@ -436,7 +439,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             // the start of the file (metadata), never the whole video, until the member presses play.
             src={links.poster ? links.src : `${links.src}#t=0.1`}
             poster={links.poster ?? undefined}
-            controls={!bare}
+            controls={!bare && !ads.now}
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
@@ -458,6 +461,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
               if (counted) markChosen(e.currentTarget)
+              if (ads.before()) return
               completion.onPlay()
             }}
             onTimeUpdate={(e) => {
@@ -466,13 +470,17 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
                 const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : media.durationMs / 1000
                 setProgress(total > 0 ? Math.min(1, Math.max(0, v.currentTime / total)) : 0)
               }
-              if (auto.engaged()) completion.onTimeUpdate()
+              if (auto.engaged()) {
+                completion.onTimeUpdate()
+                ads.onTime(e.currentTarget)
+              }
             }}
             onPause={(e) => {
               syncCue(e.currentTarget)
               if (auto.engaged()) completion.onPause()
             }}
-            onSeeking={() => {
+            onSeeking={(e) => {
+              ads.onSeek(e.currentTarget)
               if (appSeek.current) appSeek.current = false
               else if (!auto.engaged()) engage()
               if (auto.engaged()) completion.onSeeking()
@@ -480,6 +488,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             onEnded={(e) => {
               syncCue(e.currentTarget)
               if (auto.engaged()) completion.onEnded()
+              ads.onEnded()
             }}
             onPlaying={() => resumeAt.current === null && setCovering(false)}
             onSeeked={() => setCovering(false)}
@@ -500,6 +509,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             data-testid="post-video-player"
           />
         )}
+        {ads.now && <VideoAd key={ads.now.key} ads={ads} ad={ads.now.ad} sound={ref.current?.muted === false} />}
         {links && mutedPlay && !broken && !bare && (
           <>
             <button

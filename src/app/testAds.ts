@@ -15,6 +15,9 @@ export type TestAdCopy = {
   url?: string
 }
 
+/** One with a video, for videos (20270205000000). */
+export type VideoAdCopy = TestAdCopy & { video: string }
+
 /** `id` is what is counted (ops.ad_test_views.ad): never reuse one for a different ad, or its results would mix. */
 export const TEST_ADS: readonly TestAdCopy[] = [
   { id: 'baking', name: 'Nettlewood Bakes', line: 'Learn to bake your first sourdough', button: 'See the class', image: '/media/landing/photos/hero-bread-960.webp', alt: 'A fresh loaf of bread on a table', focus: '50% 60%' },

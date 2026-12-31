@@ -20,7 +20,7 @@ const ENOUGH = 1000
 
 export const count = (n: number) => n.toLocaleString('en-CA')
 const money = (n: number) => `CA$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const rate = (part: number, of: number) => (of > 0 ? `${((100 * part) / of).toFixed(1)}%` : 'None yet')
+export const rate = (part: number, of: number) => (of > 0 ? `${((100 * part) / of).toFixed(1)}%` : 'None yet')
 const each = (n: number, of: number, digits = 1) => (of > 0 ? (n / of).toFixed(digits) : 'None yet')
 export const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })
 const time = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(Math.round(seconds % 60)).padStart(2, '0')}s`
@@ -95,7 +95,7 @@ export function AdPreviewPanel() {
           </button>
         </div>
         <p id="ad-preview-what" className="mt-2 text-body text-ink-700">
-          Shows you the test ads in your own Home and Discover, on this device only, with any that still wait for a business&apos;s permission. No member sees them because of this, nothing you do with them is counted, and
+          Shows you the test ads on your own Home, on Discover and in videos of 3 minutes or more, on this device only, with any that still wait for a business&apos;s permission. No member sees them because of this, nothing you do with them is counted, and
           no other switch changes.
         </p>
         {on && (
