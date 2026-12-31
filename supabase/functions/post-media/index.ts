@@ -40,6 +40,7 @@
 // of a test ad's picture or video, 20270204000000).
 import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
+import { settleUnreadBody } from '../_shared/unread-body.ts'
 
 // Which projects this function may serve, and which browser origins may call
 // it there, come only from ../_shared/policy.ts (references generated from
@@ -249,7 +250,10 @@ Deno.serve(async (req) => {
     headers['Access-Control-Allow-Headers'] += ', x-upload-id'
   }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'X-Content-Type-Options': 'nosniff' } })
-  const respond = (res: Response) => {
+  // Every answer below goes through here, after its decision is made. A refusal (such as 401) never reads the body, and
+  // an answer sent over an unread body can be lost by the platform, so a small one is read and discarded first.
+  const respond = async (res: Response) => {
+    await settleUnreadBody(req)
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
     res.headers.set('X-Content-Type-Options', 'nosniff')
     return res
@@ -258,7 +262,7 @@ Deno.serve(async (req) => {
     return respond(new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
   }
   try {
-    return respond(await handle(req, action, deps))
+    return await respond(await handle(req, action, deps))
   } catch {
     log('unexpected_error')
     return respond(new Response(JSON.stringify({ error: 'unknown' }), { status: 500, headers: { 'Content-Type': 'application/json' } }))

@@ -180,6 +180,93 @@ verify fail "post-media on member Production: not verifiable as deployed while p
 # (the passing member post-media check above used a copy of the config with post-media approved)
 
 reset
+# 2a. As hosted: post-media in a worker behind a main service, called without a session by a gateway-like client. It
+# reuses its connections and always sends the whole body, but the small body arrives in two pieces after the headers. When
+# an answer goes out over the unread body, the runtime logs "user body write aborted" and closes the connection, so the next
+# request on it can get no answer (a hosted caller would see a 504 after 150 seconds). The control copy is the same
+# function without its settleUnreadBody call: it must lose requests, so this test can't pass by not looking.
+worker_copy() { # worker_copy <name>: a copy of post-media, and the main service that starts it as a worker
+  local dir; dir=$(copy "$1" post-media)
+  mkdir -p "$dir/supabase/functions/worker-main"
+  cat > "$dir/supabase/functions/worker-main/index.ts" <<'MAIN'
+Deno.serve(async (req: Request) => {
+  const envVars = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'].map((k) => [k, Deno.env.get(k) ?? ''])
+  // deno-lint-ignore no-explicit-any
+  const worker = await (globalThis as any).EdgeRuntime.userWorkers.create({
+    servicePath: '/home/deno/functions/post-media', memoryLimitMb: 256, workerTimeoutMs: 600_000, noModuleCache: false,
+    envVars, forceCreate: false, cpuTimeSoftLimitMs: 60_000, cpuTimeHardLimitMs: 120_000,
+  })
+  return await worker.fetch(req)
+})
+MAIN
+  echo "$dir"
+}
+cat > "$TMP/late-body.mjs" <<'LATE'
+// late-body.mjs <port> small|large|stalled: what became of the requests, e.g. "600 x 401".
+//   small    600 whole 2 byte bodies, each in two pieces 0 to 4 ms apart, on 4 reused connections
+//   large    5 bodies declared as 1 MB, of which a little is sent
+//   stalled  5 bodies declared as 2 bytes, of which nothing is sent
+import net from 'node:net'
+const [port, kind] = process.argv.slice(2)
+const small = kind === 'small'
+const [declared, body, count] = { small: [2, '{}', 600], large: [1_000_000, 'x'.repeat(1000), 5], stalled: [2, '', 5] }[kind]
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const tally = {}
+let left = count
+async function lane() {
+  let socket = null, got = '', closed = true
+  while (left-- > 0) {
+    if (closed) {
+      const s = net.connect(Number(port), '127.0.0.1')
+      socket = s
+      closed = false
+      s.setNoDelay()
+      s.on('data', (d) => { if (s === socket) got += d })
+      for (const e of ['end', 'close', 'error']) s.on(e, () => { if (s === socket) closed = true })
+      await new Promise((r) => { s.once('connect', r); s.once('error', r) })
+    }
+    got = ''
+    const began = Date.now()
+    socket.write(`POST /post-media/cleanup HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${declared}\r\n\r\n`)
+    const sent = (async () => {
+      for (const piece of small ? [...body] : [body]) {
+        await wait(small ? Math.random() * 4 : 20)
+        if (piece && !closed) socket.write(piece)
+      }
+    })()
+    while (!got.includes('"not_signed_in"}') && !closed && Date.now() - began < 5000) await wait(1)
+    await sent
+    const r = got ? got.slice(9, 12) : closed ? 'lost' : 'no answer'
+    tally[r] = (tally[r] ?? 0) + 1
+    if (!small || r !== '401') { socket.destroy(); closed = true }
+  }
+  socket?.destroy()
+}
+await Promise.all([1, 2, 3, 4].map(lane))
+console.log(Object.entries(tally).map(([k, v]) => `${v} x ${k}`).join(', '))
+LATE
+SETTLED=$(worker_copy settled); UNSETTLED=$(worker_copy unsettled)
+sed -i '/^    await settleUnreadBody(req)$/d' "$UNSETTLED/supabase/functions/post-media/index.ts"
+grep -q 'await settleUnreadBody' "$UNSETTLED/supabase/functions/post-media/index.ts" && bad "could not build the control copy"
+aborts() { docker logs "$1" 2>&1 | grep -c 'user body write aborted' || true; }
+for c in settled unsettled; do
+  root=$SETTLED; [ $c = unsettled ] && root=$UNSETTLED
+  P=$(start "fnpol-$c" "$root" worker-main "https://$STAGING.supabase.co" -v "$root/supabase/functions/post-media:/home/deno/functions/post-media:ro")
+  before=$(aborts "fnpol-$c"); answers=$(node "$TMP/late-body.mjs" "$P" small); sleep 1; n=$(( $(aborts "fnpol-$c") - before ))
+  if [ $c = unsettled ]; then
+    if [ "$n" -gt 0 ] && grep -q ' x lost' <<<"$answers"; then ok "control: without settling the body it is cut short and later requests are lost ($n cut short; $answers)"; else bad "control: the copy without the fix lost nothing ($n cut short; $answers), so the check above proves nothing"; fi
+  elif [ "$answers" = "600 x 401" ] && [ "$n" -eq 0 ]; then
+    ok "post-media refuses 600 calls without a session on reused connections: every one answered, no small body cut short"
+  else bad "post-media with a small late body: $answers, $n bodies cut short"; fi
+done
+# The function itself never waits for a caller without a session: a large body is not read, a stalled one is given up.
+P=$(start fnpol-settled-direct "$SETTLED" post-media "https://$STAGING.supabase.co")
+for kind in large stalled; do
+  answers=$(node "$TMP/late-body.mjs" "$P" $kind)
+  if [ "$answers" = "5 x 401" ]; then ok "a $kind body without a session is refused by the function within 5 seconds, not waited for"; else bad "a $kind body without a session: $answers"; fi
+done
+
+reset
 # 2b. An unstamped copy (the repository as is) and a permissive CORS copy.
 U=$(mktemp -d -p "$TMP"); mkdir -p "$U/supabase"; cp -r supabase/functions "$U/supabase/functions"
 P=$(start fnpol-unstamped "$U" avatar "https://$STAGING.supabase.co")
