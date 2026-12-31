@@ -12,6 +12,16 @@ PRESENT="to_regclass('ops.ad_test_campaigns') is not null"
 NEXT_SQL=scripts/db/staging-rollback-long-video-pilot.sql
 NEXT_LABEL='longer videos'
 . scripts/db/rollback-ext-lib.sh
+# 20270205000000 (video ads) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (ad_test_video is created off and stays off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270205000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE VIDEO ADS' -f scripts/db/staging-rollback-video-ads.sql 2>&1); then
+    ok "20270205000000 (video ads, newer) rolled back first"
+  else
+    bad "the newer 20270205000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 U=00000000-0000-4000-8000-0000ad7e5902
 cleanup() { q "delete from auth.users where id = '$U';" >/dev/null 2>&1; }
 trap cleanup EXIT

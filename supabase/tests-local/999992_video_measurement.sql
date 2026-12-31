@@ -3,7 +3,8 @@
 --   1. Off by default: nothing can be recorded; the founder still reads the (empty) totals.
 --   2. A play is recorded from the server's own length and size, only grows, and names no member; bad reports are refused.
 --   3. Only a video the caller can see; a reaction's clip by its place.
---   4. Ad chances: only videos of 5 minutes or more by someone else that were chosen, breaks only where playback passed them.
+--   4. Ad chances (by 20270205000000's rules): only videos of 3 minutes or more by someone else that were chosen, breaks only where
+--      playback passed them.
 --   5. The founder's and testers' plays are kept apart. 6. The assumptions: the founder's alone, bounded, each change kept.
 --   7. No point, viewing session, view or ad row is written.
 --
@@ -98,16 +99,16 @@ select pg_temp.ok(pg_temp.play('02', 'b4', '91', true, 5000, 5000) ->> 'error' =
 delete from social.blocks where blocker_id = pg_temp.u('03');
 delete from ops.video_plays;
 
--- 4. Ad chances. 9 minutes: before it, and at 6 minutes. 15 minutes: before it, at 6 and at 12.
+-- 4. Ad chances. 9 minutes: before it, and at 4 minutes. 15 minutes: before it, at 5 and at 10.
 select pg_temp.play('02', 'c1', '93', true, 60000, 90000, 2),                  -- stopped after a minute: before only
-       pg_temp.play('02', 'c2', '93', true, 500000, 540000, 510),              -- minutes 1 to 8: before and at 6
+       pg_temp.play('02', 'c2', '93', true, 500000, 540000, 510),              -- minutes 1 to 8: before and at 4
        pg_temp.play('02', 'c3', '93', false, 500000, 540000, 510),             -- Home playing by itself: none
        pg_temp.play('03', 'c4', '93', true, 500000, 540000, 510),              -- the author's own: none
-       pg_temp.play('02', 'c5', '94', true, 900000, 900000, (1 << 15) - 2),    -- all of it: before, at 6 and at 12
+       pg_temp.play('02', 'c5', '94', true, 900000, 900000, (1 << 15) - 2),    -- all of it: before, at 5 and at 10
        pg_temp.play('02', 'c6', '92', true, 120000, 120000, 2);                -- 2 minutes: none
-select pg_temp.ok(pg_temp.band(3) = '{"band": 3, "plays": 4, "chosen": 3, "watched": 1560, "watched_chosen": 1060, "bytes": 171000000, "before_ads": 2, "break_ads": 1, "videos": 1, "file_bytes": 54000000, "file_seconds": 540}', '5 to 10 minutes: ' || pg_temp.band(3)::text);
-select pg_temp.ok(pg_temp.band(4) @> '{"plays": 1, "before_ads": 1, "break_ads": 2, "bytes": 90000000}', 'from 10 minutes: ' || pg_temp.band(4)::text);
-select pg_temp.ok(pg_temp.band(2) @> '{"plays": 1, "before_ads": 0, "break_ads": 0}', 'under 5 minutes no video ad');
+select pg_temp.ok(pg_temp.band(3) = '{"band": 3, "plays": 4, "chosen": 3, "watched": 1560, "watched_chosen": 1060, "bytes": 171000000, "before_ads": 2, "break_ads": 1, "videos": 1, "file_bytes": 54000000, "file_seconds": 540}', '8 to 14 minutes: ' || pg_temp.band(3)::text);
+select pg_temp.ok(pg_temp.band(4) @> '{"plays": 1, "before_ads": 1, "break_ads": 2, "bytes": 90000000}', 'from 15 minutes: ' || pg_temp.band(4)::text);
+select pg_temp.ok(pg_temp.band(1) @> '{"plays": 1, "before_ads": 0, "break_ads": 0}', 'under 3 minutes no video ad');
 
 -- 5. The founder and testers.
 select pg_temp.play('01', 'd1', '94', true, 900000, 900000, (1 << 15) - 2), pg_temp.play('04', 'd2', '91', true, 40000, 40000);

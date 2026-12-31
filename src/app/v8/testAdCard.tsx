@@ -100,7 +100,7 @@ export function useTestAds(before: number, where: AdWhere = 'home'): TestAdPlace
 }
 
 /** A link out: a new tab, so Splitpost stays where it was; no referrer and no handle on this page. */
-const out = (href: string) => ({ href, target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' as const })
+export const outLink = (href: string) => ({ href, target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' as const })
 
 export function TestAd({ place }: { place: TestAdPlace }) {
   const api = useAppApi()
@@ -181,10 +181,10 @@ export function TestAd({ place }: { place: TestAdPlace }) {
       {ad.url ? (
         <>
           {/* The picture goes where the button goes; people using a keyboard or a screen reader get the one link. */}
-          <a className="v8ta-pic" tabIndex={-1} aria-hidden="true" {...out(ad.url)} onClick={() => mark('click')} onAuxClick={(e) => e.button === 1 && mark('click')}>
+          <a className="v8ta-pic" tabIndex={-1} aria-hidden="true" {...outLink(ad.url)} onClick={() => mark('click')} onAuxClick={(e) => e.button === 1 && mark('click')}>
             <img src={ad.image} alt="" loading="lazy" />
           </a>
-          <a className="v8ta-go" {...out(ad.url)} onClick={() => mark('click')} onAuxClick={(e) => e.button === 1 && mark('click')}>
+          <a className="v8ta-go" {...outLink(ad.url)} onClick={() => mark('click')} onAuxClick={(e) => e.button === 1 && mark('click')}>
             {ad.button}
             <ExternalLink aria-hidden="true" />
             <span className="sr-only"> (opens in a new tab)</span>

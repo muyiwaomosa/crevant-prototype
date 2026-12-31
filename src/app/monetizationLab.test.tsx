@@ -7,8 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import axe from 'axe-core'
 import { AuthProvider } from '../auth/AuthProvider'
 import MemberRoutes from './MemberRoutes'
-import type { AppApi, VideoLabBand, VideoLabReport, VideoLabSettings } from './api'
-import { cadPerGb, labRow, videoMoney } from './monetizationLab'
+import type { AdTestReport, AppApi, VideoAdReport, VideoLabBand, VideoLabReport, VideoLabSettings } from './api'
+import { adsIn, allAds, cadPerGb, labRow, videoMoney } from './monetizationLab'
 
 const S: VideoLabSettings = { cpmCents: 600, fill: 100, creator: 50, watch: 50, usdPerGb: 0.09, cadPerUsd: 1.4426, rateDate: '2026-12-30' }
 const none = (band: VideoLabBand['band']): VideoLabBand => ({ band, plays: 0, chosen: 0, watched: 0, watchedChosen: 0, bytes: 0, beforeAds: 0, breakAds: 0, videos: 0, fileBytes: 0, fileSeconds: 0 })
@@ -44,6 +44,19 @@ describe('the money', () => {
     const seen = labRow({ ...none(4), plays: 100, chosen: 60, watched: 30_000, bytes: 10e9, beforeAds: 50, breakAds: 30 }, S)
     expect(seen).toMatchObject({ measured: true, secondsEach: 300, gb: 100, ads: 800 })
   })
+  it('puts ads where the rules say, by length', () => {
+    expect([179, 180, 479, 480, 899, 900, 1200].map((x) => adsIn(x).before + adsIn(x).breaks)).toEqual([0, 1, 1, 2, 2, 3, 3])
+    expect(([1, 2, 3, 4] as const).map((b) => labRow(none(b), S, true).ads)).toEqual([0, 1000, 1500, 2000])
+  })
+  it('adds up the ads that were in view, at each place’s own price and share', () => {
+    const lab = { ...REPORT, bands: [{ ...none(3), bytes: 8e9 }], team: { plays: 0, watched: 0, bytes: 1e9 } }
+    const feed = { viewed: 2000, contentViewsAds: 5000, settings: { every: 5, control: 0, cpmCents: 500, cpcCents: 50, creator: 40, fanPool: 0 } }
+    const a = allAds(lab, { viewed: 1000, bytes: 1e9 }, feed, S)
+    expect(a).toMatchObject({ feed: 10, video: 6, revenue: 16, creators: 7, perThousand: 3.2 })
+    expect(a.cost).toBeCloseTo(1.29834, 5)
+    expect(a.keeps).toBeCloseTo(7.70166, 5)
+    expect(allAds(lab, { viewed: 0, bytes: 0 }, null, S)).toMatchObject({ revenue: 0, perThousand: null })
+  })
 })
 
 const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
@@ -52,7 +65,14 @@ const REPORT: VideoLabReport = {
   on: true, since: '2026-12-30', team: { plays: 3, watched: 60, bytes: 1e9 }, settings: S,
   bands: [{ ...none(1), plays: 40, chosen: 10, watched: 400, watchedChosen: 200, bytes: 2e8, videos: 8 }, none(2), { ...none(3), plays: 50, chosen: 50, watched: 9000, watchedChosen: 9000, bytes: 4e9, beforeAds: 50, breakAds: 10 }, none(4)],
 }
-function makeApi(report: VideoLabReport | null, founder: boolean) {
+const ADS: VideoAdReport = {
+  on: true, settings: { oneIn: 1, breaks: 2 }, ready: 6, since: at, shown: 210, started: 200, viewed: 150, finished: 60, skipped: 120, skippedAt: 7.4, clicks: 3, members: 40, hidden: 2, failed: 10,
+  settled: 200, leftBefore: 4, leftDuring: 16, leftAfter: 10, bytes: 7e8,
+  bySpot: [{ spot: 0, started: 150, finished: 40, skipped: 95, clicks: 2, members: 40 }, { spot: 1, started: 50, finished: 20, skipped: 25, clicks: 1, members: 15 }],
+  byAd: [{ ad: 'pesa_family', started: 100, finished: 30, skipped: 60, clicks: 1, members: 30 }, { ad: 'pesa_send_home', started: 100, finished: 30, skipped: 60, clicks: 2, members: 30 }],
+}
+const FEED = { viewed: 1000, contentViewsAds: 4000, settings: { every: 5, control: 0, cpmCents: 500, cpcCents: 50, creator: 50, fanPool: 0 } } as unknown as AdTestReport
+function makeApi(report: VideoLabReport | null, founder: boolean, ads: VideoAdReport | null = null) {
   const known = {
     accessState: async () => ({ status: 'active', expiresAt: null }),
     ownProfile: async () => ({ ...ME, createdAt: at }) as never,
@@ -64,6 +84,10 @@ function makeApi(report: VideoLabReport | null, founder: boolean) {
     features: async () => ({ ads: false, designV2: true, designV3: true }) as never,
     founderVideoLab: vi.fn(async (_days: number) => report),
     founderVideoLabSave: vi.fn(async (_s: VideoLabSettings) => {}),
+    founderAdVideo: vi.fn(async (_days: number) => ads),
+    founderAdVideoSave: vi.fn(async (_s: VideoAdReport['settings']) => {}),
+    founderAdTest: async () => FEED,
+    founderAdCampaigns: async () => ({ campaigns: [{ ad: 'pesa_family', name: 'pesa', headline: 'Support your family from abroad.' }] }) as never,
   }
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof typeof t] : async () => null) }) as unknown as AppApi & typeof known
 }
@@ -90,6 +114,8 @@ describe('the page', () => {
     open(api)
     const thousand = await screen.findByTestId('lab-thousand')
     expect(thousand.textContent).toContain('Simulated')
+    // A database without the ads in videos: the lab as before.
+    expect([screen.queryByTestId('lab-video-ads'), screen.queryByTestId('lab-together')]).toEqual([null, null])
     expect(screen.getByTestId('lab-watched').textContent).toContain('Measured')
     expect(cells(screen.getByTestId('lab-watched'), 'Watched, each play')).toEqual(['0:10', 'None', '3:00', 'None'])
     expect(cells(thousand, 'Based on')).toEqual(['Plays', 'A guess', 'Plays', 'A guess'])
@@ -109,6 +135,25 @@ describe('the page', () => {
     fireEvent.change(screen.getByLabelText(/One US dollar/), { target: { value: '1.39' } })
     fireEvent.click(screen.getByRole('button', { name: 'Keep these numbers' }))
     await waitFor(() => expect(api.founderVideoLabSave).toHaveBeenCalledWith({ ...S, cpmCents: 2000, cadPerUsd: 1.39 }))
+    const r = await axe.run(screen.getByTestId('monetization-lab'), { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((x) => x.id)).toEqual([])
+  })
+  it('shows what the ads in videos did, what they would have brought in, and sets how often they come', async () => {
+    const api = makeApi({ ...REPORT, tiers: true }, true, ADS)
+    open(api)
+    const shown = await screen.findByTestId('lab-video-ads')
+    expect(shown.textContent).toContain('Measured')
+    expect(shown.textContent).toContain('On, with 6 ads that have a video.')
+    for (const x of ['Watched to the end30.0%', 'After 7 seconds on average60.0%', 'Of viewable ads2.0%', 'Left before the ad played2.0%', 'Left during the ad8.0%', 'for 10 seconds5.0%', '5.0 times each40']) expect(shown.textContent).toContain(x)
+    await waitFor(() => expect(within(shown).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['Before the video', 'During the video', 'pesa_send_home', 'pesa: Support your family from abroad.']))
+    expect(cells(shown, 'During the video')).toEqual(['50', '40.0%', '50.0%', '1', '2.0%'])
+    expect(within(screen.getByTestId('lab-watched')).getAllByRole('columnheader').map((x) => x.textContent)).toEqual(['Video length', 'Under 3 min', '3 to 7 min', '8 to 14 min', '15 min or more'])
+    const all = screen.getByTestId('lab-together')
+    expect(all.textContent).toContain('Simulated')
+    // $5.00 between posts and $0.90 in videos, over 4,000 valid content views.
+    for (const x of ['$5.00', '$0.90', 'Together$5.90', 'The goal is CA$10$1.48']) expect(all.textContent).toContain(x)
+    fireEvent.change(within(shown).getByLabelText('Videos with ads'), { target: { value: '3' } })
+    await waitFor(() => expect(api.founderAdVideoSave).toHaveBeenCalledWith({ oneIn: 3, breaks: 2 }))
     const r = await axe.run(screen.getByTestId('monetization-lab'), { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
     expect(r.violations.map((x) => x.id)).toEqual([])
   })

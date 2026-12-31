@@ -116,6 +116,26 @@
     "app_founder_ad_discover": {
       "migration": "20270204000000_ad_campaigns.sql",
       "note": "Founder only. As app_founder_ad_advertiser_save. Tests: src/app/v8/testAdsManaged.test.tsx."
+    },
+    "app_ad_video": {
+      "migration": "20270205000000_video_ads.sql",
+      "note": "Called only while app_features names ad_test_video as on, which only a database with it does, or for the founder's own preview; when missing or failing the video plays with no ad. Tests: src/app/v8/videoAds.test.tsx."
+    },
+    "app_ad_video_shown": {
+      "migration": "20270205000000_video_ads.sql",
+      "note": "Called only for an ad app_ad_video returned; a failure is ignored. Tests: src/app/v8/videoAds.test.tsx."
+    },
+    "app_ad_video_mark": {
+      "migration": "20270205000000_video_ads.sql",
+      "note": "As app_ad_video_shown. Tests: src/app/v8/videoAds.test.tsx."
+    },
+    "app_founder_ad_video": {
+      "migration": "20270205000000_video_ads.sql",
+      "note": "Founder only. founderAdVideo returns null when missing, and the lab leaves the measured ads and their settings out. Tests: src/app/monetizationLab.test.tsx."
+    },
+    "app_founder_ad_video_save": {
+      "migration": "20270205000000_video_ads.sql",
+      "note": "Founder only. Called only from the settings app_founder_ad_video filled. Tests: src/app/monetizationLab.test.tsx."
     }
   }
 }
