@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { Camera, Images, PenLine, Video } from 'lucide-react'
 import type { QuickPick } from '../quickPicks'
 import { STORY_LIMIT } from '../postExtras'
+import { MAX_SECONDS } from '../videoPrep'
 import { readLabel } from './story'
 import { colourStyle } from './person'
 import './profile-create.css'
@@ -10,7 +11,7 @@ import './profile-create.css'
  * v8 redesign (design_v3 only), Create (bucket profile-create).
  *
  * V8QuickPicks: the Create sheet's tiles in colour, Library ("Photos, videos"), Photo ("Take one") and Video (the
- * server's own limit, app_video_status max_seconds), with "Text post" as a link while text alone can post. The same
+ * server's own limit, app_video_status max_seconds, but never more than the camera records), with "Text post" as a link while text alone can post. The same
  * picks and the same rules as QuickPickTiles: nothing opens by itself, the camera or the device's picker open only
  * from the member's tap. Browsers can't list a phone's photos, so there is no camera-roll grid: Library opens the
  * standard file picker.
@@ -46,7 +47,7 @@ export function V8QuickPicks({
     [
       { id: 'library', label: 'Library', sub: 'Photos, videos', name: 'Library: choose a photo or video', Icon: Images },
       { id: 'photo', label: 'Photo', sub: 'Take one', name: 'Photo: take a photo', Icon: Camera },
-      { id: 'video', label: 'Video', sub: videoLimitLabel(maxSeconds), name: 'Video: record a video', Icon: Video },
+      { id: 'video', label: 'Video', sub: videoLimitLabel(typeof maxSeconds === 'number' ? Math.min(maxSeconds, MAX_SECONDS) : maxSeconds), name: 'Video: record a video', Icon: Video },
     ] as Tile[]
   ).filter((t) => offered[t.id] === true)
   const media = offered.photo || offered.video

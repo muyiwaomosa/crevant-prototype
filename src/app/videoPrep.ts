@@ -23,38 +23,52 @@ import { AppApiError, type AppApi, type VideoPurpose, type VideoUploadTicket, ty
  *      is 50 MB), the video is prepared once more to fit under 50 MB and sent
  *      again, so the post still goes out (v8.3).
  *   4. Verify: the server reads the stored file's header and refuses anything
- *      that isn't H.264 within 1280 x 720, five minutes and 110 MB.
+ *      that isn't H.264 within 1280 x 720 and the length and size limits.
  *   5. Poster: one frame as a JPEG, through the same checks as a photo.
+ *
+ * Longer originals (docs/video-ads/LONG-VIDEO-COMPRESSION.md): where the server
+ * lets a member post originals over five minutes (at most 20), those videos, and
+ * only those, get their own lower bitrate and larger size limit (the
+ * LONG_VIDEO_ constants), and their converted file is collected in pieces
+ * instead of one block of memory. Videos up to five minutes are prepared
+ * exactly as before, and reactions stay at five minutes.
  *
  * mediabunny (MPL-2.0) is loaded only when a video is chosen, so the app's
  * main bundle doesn't grow.
  */
 
 /**
- * The longest original video the server accepts today (app_video_status max_seconds, app_video_upload_begin,
- * svc_video_upload_stored and the post-media Edge Function all say 300 s). SP-PRODUCT-007 Extended video support asks
- * for 15 minutes for original posts; that needs the server changes in docs/sp-product-007/EXTENDED-VIDEO.md first,
- * so the app never promises more than the server takes.
+ * The longest video everyone can post, and the limit whenever the server doesn't say otherwise (app_video_status
+ * max_seconds). Videos up to this length are prepared exactly as they always were.
  */
 export const MAX_SECONDS = 300
-/** Reactions (single takes and sequenced clips, in all): the existing limit, unchanged by the 15-minute amendment. */
+/** Reactions (single takes and sequenced clips, in all): the existing limit, unchanged by longer originals. */
 export const REACTION_MAX_SECONDS = 300
-/** The most an original video may ever run once the server allows it (SP-PRODUCT-007: 15 minutes). */
-export const ORIGINAL_MAX_SECONDS_CEILING = 900
+/** The most an original video may ever run, for the members the server allows it (20 minutes). */
+export const ORIGINAL_MAX_SECONDS_CEILING = 1200
 
 /**
  * The limit for an original video: what the server reports (app_video_status max_seconds), never more than the
- * 15-minute ceiling and never less than the existing limit. A missing or unreadable answer means the existing limit,
- * so the app only offers longer videos once the server says it takes them.
+ * 20-minute ceiling and never less than the existing limit. A missing or unreadable answer means the existing limit,
+ * so the app only offers longer videos once the server says it takes them from this member.
  */
 export function originalMaxSeconds(serverMaxSeconds: number | null | undefined): number {
   if (typeof serverMaxSeconds !== 'number' || !Number.isFinite(serverMaxSeconds)) return MAX_SECONDS
   return Math.min(ORIGINAL_MAX_SECONDS_CEILING, Math.max(MAX_SECONDS, Math.floor(serverMaxSeconds)))
 }
 
-/** Whether a video of this length fits a limit (the half-second allowance the header check has always given). */
+/**
+ * Whether a video of this length fits a limit. The five-minute limit keeps the half-second allowance the header check
+ * has always given. A longer limit has none: the server counts to the millisecond, and a long video must not be
+ * converted for many minutes only to be refused.
+ */
 export function withinLimit(seconds: number, maxSeconds: number): boolean {
-  return Number.isFinite(seconds) && seconds > 0 && seconds <= maxSeconds + 0.5
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= maxSeconds + (maxSeconds > MAX_SECONDS ? 0 : 0.5)
+}
+
+/** A video over five minutes (past the allowance above), which gets the LONG_VIDEO_ settings. */
+export function isLongVideo(seconds: number): boolean {
+  return Number.isFinite(seconds) && seconds > 0 && !withinLimit(seconds, MAX_SECONDS)
 }
 export const MAX_SOURCE_BYTES = 2 * 1024 * 1024 * 1024
 /** The largest prepared file the server takes (110 MiB: the bucket, app_video_upload_begin and the Edge Function). */
@@ -72,6 +86,33 @@ export const SIZE_HEADROOM = 0.9
 export const CONTAINER_RESERVE_BYTES = 1_048_576
 /** The least the picture gets, however long the video (a 15-minute video at 110 MB still gets more than this). */
 export const MIN_VIDEO_BPS = 400_000
+
+/**
+ * Videos over five minutes only (measured in docs/video-ads/LONG-VIDEO-COMPRESSION.md). The server's limits for them
+ * (bucket, app_video_upload_begin, svc_video_upload_stored, post-media/video.ts) must be LONG_VIDEO_MAX_OUTPUT_BYTES.
+ */
+/** The largest prepared file over five minutes (250 MiB). */
+export const LONG_VIDEO_MAX_OUTPUT_BYTES = 262_144_000
+/** The size a long video aims at or below: from about 17 minutes the picture's bitrate eases down to keep to it. */
+export const LONG_VIDEO_TARGET_BYTES = 200_000_000
+/** The most the picture gets at 1280 x 720 in a long video (bits per second). */
+export const LONG_VIDEO_TARGET_BPS = 1_500_000
+/** Sound converted for a long video (bits per second). */
+export const LONG_VIDEO_AUDIO_BPS = 96_000
+/** AAC sound up to this bitrate is copied into a long video as it is; above it, it is converted where the browser can. */
+export const LONG_VIDEO_AUDIO_COPY_BPS = 144_000
+/** Seconds between key frames in a long video (2 in a short one). */
+export const LONG_VIDEO_KEYFRAME_SECONDS = 5
+/** A long file already within every other limit is sent as it is up to this total bitrate (bits per second). */
+export const LONG_VIDEO_PASS_THROUGH_BPS = 1_800_000
+
+/** The largest prepared file for a video of this length: the server's own limit too, where it says a smaller one. */
+export function outputLimit(seconds: number, serverMaxBytes?: number | null): number {
+  if (!isLongVideo(seconds)) return MAX_OUTPUT_BYTES
+  const server = typeof serverMaxBytes === 'number' && Number.isFinite(serverMaxBytes) && serverMaxBytes > 0 ? serverMaxBytes : LONG_VIDEO_MAX_OUTPUT_BYTES
+  return Math.min(LONG_VIDEO_MAX_OUTPUT_BYTES, server)
+}
+
 /** Sound copied as it is (AAC) whose bitrate the file doesn't say is counted at this, to be safe. */
 export const COPIED_AUDIO_ASSUMED_BPS = 256_000
 /**
@@ -83,14 +124,17 @@ export const STORAGE_FALLBACK_BYTES = 52_428_800
 /**
  * The picture's bitrate for a conversion: the most the output size deserves (2.5 Mbps at 1280 x 720, less for smaller
  * pictures, never below 40% of it), lowered only as far as needed for the whole video (picture and sound) to fit under
- * the limit with SIZE_HEADROOM and CONTAINER_RESERVE_BYTES to spare. Never below MIN_VIDEO_BPS.
+ * the limit with SIZE_HEADROOM and CONTAINER_RESERVE_BYTES to spare. Never below MIN_VIDEO_BPS. A video over five
+ * minutes starts from LONG_VIDEO_TARGET_BPS instead, and also keeps to LONG_VIDEO_TARGET_BYTES.
  */
 export function planVideoBitrate(o: { seconds: number; width: number; height: number; audioBps: number; maxBytes?: number }): number {
   const size = targetSize(o.width, o.height)
   const share = (size.width * size.height) / (1280 * 720)
-  const cap = Math.round(TARGET_VIDEO_BPS * Math.min(1, Math.max(0.4, share)))
+  const long = isLongVideo(o.seconds)
+  const cap = Math.round((long ? LONG_VIDEO_TARGET_BPS : TARGET_VIDEO_BPS) * Math.min(1, Math.max(0.4, share)))
   const seconds = Number.isFinite(o.seconds) && o.seconds > 1 ? o.seconds : 1
-  const usableBytes = (o.maxBytes ?? MAX_OUTPUT_BYTES) * SIZE_HEADROOM - CONTAINER_RESERVE_BYTES
+  const limitBytes = (o.maxBytes ?? outputLimit(o.seconds)) * SIZE_HEADROOM
+  const usableBytes = (long ? Math.min(LONG_VIDEO_TARGET_BYTES, limitBytes) : limitBytes) - CONTAINER_RESERVE_BYTES
   const fit = Math.floor((usableBytes * 8) / seconds - Math.max(0, o.audioBps))
   return Math.max(MIN_VIDEO_BPS, Math.min(cap, fit))
 }
@@ -110,6 +154,19 @@ export function plannedAudioBps(c: Pick<VideoCheck, 'audioCodec' | 'audioBitsPer
   if (c.audioCodec !== 'aac') return TARGET_AUDIO_BPS
   const known = c.audioBitsPerSecond
   return typeof known === 'number' && Number.isFinite(known) && known > 0 ? Math.min(512_000, Math.round(known)) : COPIED_AUDIO_ASSUMED_BPS
+}
+
+/**
+ * What happens to a video's sound. Up to five minutes, as always: AAC is copied, anything else is converted at the AAC
+ * target. Over five minutes, sound to convert gets LONG_VIDEO_AUDIO_BPS, and AAC above LONG_VIDEO_AUDIO_COPY_BPS (or
+ * of unknown bitrate) is converted too, but only where the browser can encode AAC (`canEncodeAac`): several can't, and
+ * there it is copied, never dropped.
+ */
+export function planAudio(c: Pick<VideoCheck, 'audioCodec' | 'audioBitsPerSecond' | 'seconds'>, canEncodeAac: boolean): { copy: boolean; bps: number } {
+  const bps = plannedAudioBps(c)
+  if (!isLongVideo(c.seconds) || c.audioCodec === null) return { copy: c.audioCodec === 'aac', bps }
+  if (c.audioCodec === 'aac' && (bps <= LONG_VIDEO_AUDIO_COPY_BPS || !canEncodeAac)) return { copy: true, bps }
+  return { copy: false, bps: LONG_VIDEO_AUDIO_BPS }
 }
 
 /** The size a conversion should come out at (picture, sound and the index): what the tests and the device page show. */
@@ -155,8 +212,11 @@ export function targetSize(width: number, height: number): { width: number; heig
   return { width: even(width), height: even(height) }
 }
 
-/** Whether a checked file can be sent as it is (no conversion), within maxBytes (the server's limit by default). */
-export function canPassThrough(c: VideoCheck, maxBytes: number = MAX_OUTPUT_BYTES): boolean {
+/**
+ * Whether a checked file can be sent as it is (no conversion), within maxBytes (the server's limit by default). A file
+ * over five minutes must also be about as small as a converted one would be: a long, high-bitrate file is converted.
+ */
+export function canPassThrough(c: VideoCheck, maxBytes: number = outputLimit(c.seconds)): boolean {
   return (
     c.container === 'mp4' &&
     !c.fragmented &&
@@ -164,8 +224,8 @@ export function canPassThrough(c: VideoCheck, maxBytes: number = MAX_OUTPUT_BYTE
     (c.audioCodec === null || c.audioCodec === 'aac') &&
     Math.max(c.width, c.height) <= 1280 &&
     Math.min(c.width, c.height) <= 720 &&
-    c.bytes <= Math.min(MAX_OUTPUT_BYTES, maxBytes) &&
-    c.bitsPerSecond <= PASS_THROUGH_BPS
+    c.bytes <= Math.min(outputLimit(c.seconds), maxBytes) &&
+    c.bitsPerSecond <= (isLongVideo(c.seconds) ? LONG_VIDEO_PASS_THROUGH_BPS : PASS_THROUGH_BPS)
   )
 }
 
@@ -258,7 +318,8 @@ export type ConvertOptions = { maxBytes?: number }
  * much as it overshot plus the headroom. Only then is it refused as too large.
  */
 export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (fraction: number) => void, signal?: AbortSignal, options: ConvertOptions = {}): Promise<Prepared> {
-  const maxBytes = Math.min(MAX_OUTPUT_BYTES, options.maxBytes ?? MAX_OUTPUT_BYTES)
+  const limit = outputLimit(check.seconds)
+  const maxBytes = Math.min(limit, options.maxBytes ?? limit)
   if (canPassThrough(check, maxBytes)) {
     onProgress(1)
     return { file, check, converted: false, output: { width: check.width, height: check.height, bytes: file.size }, dropped: [] }
@@ -267,17 +328,18 @@ export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (f
   const mb = await load()
   if (!(await mb.canEncodeVideo('avc'))) throw new AppApiError('video_not_supported')
   const size = targetSize(check.width, check.height)
-  const audioBps = plannedAudioBps(check)
-  let videoBps = planVideoBitrate({ seconds: check.seconds, width: check.width, height: check.height, audioBps, maxBytes })
+  const long = isLongVideo(check.seconds)
+  const canEncodeAac = long && check.audioCodec === 'aac' ? await mb.canEncodeAudio('aac', { ...LONG_AUDIO_SHAPE, bitrate: LONG_VIDEO_AUDIO_BPS }).catch(() => false) : false
+  const audio = planAudio(check, canEncodeAac)
+  let videoBps = planVideoBitrate({ seconds: check.seconds, width: check.width, height: check.height, audioBps: audio.bps, maxBytes })
   for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await encodeOnce(mb, file, check, size, videoBps, (p) => onProgress(attempt === 0 ? p * 0.999 : p), signal)
-    if (out.buffer.byteLength <= maxBytes) {
-      const blob = new Blob([out.buffer], { type: 'video/mp4' })
+    const out = await encodeOnce(mb, file, check, size, videoBps, audio, (p) => onProgress(attempt === 0 ? p * 0.999 : p), signal)
+    if (out.blob.size <= maxBytes) {
       onProgress(1)
-      return { file: blob, check, converted: true, output: { width: size.width, height: size.height, bytes: blob.size }, dropped: out.dropped }
+      return { file: out.blob, check, converted: true, output: { width: size.width, height: size.height, bytes: out.blob.size }, dropped: out.dropped }
     }
     // The encoder overshot: once more, lower by the overshoot and the headroom (never below the floor).
-    videoBps = retryVideoBps(videoBps, audioBps, out.buffer.byteLength, maxBytes)
+    videoBps = retryVideoBps(videoBps, audio.bps, out.blob.size, maxBytes)
     onProgress(0)
   }
   throw new AppApiError('video_too_large')
@@ -285,27 +347,40 @@ export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (f
 
 type Mediabunny = Awaited<ReturnType<typeof load>>
 
+/** What a long video's sound is converted to: asked of the browser first, then used, so the two can't differ. */
+const LONG_AUDIO_SHAPE = { numberOfChannels: 2, sampleRate: 48_000 }
+/** A long video's file is handed on in pieces of this size. */
+const PIECE_BYTES = 4 * 1024 * 1024
+
 async function encodeOnce(
   mb: Mediabunny,
   file: Blob,
   check: VideoCheck,
   size: { width: number; height: number },
   videoBps: number,
+  audio: { copy: boolean; bps: number },
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
-): Promise<{ buffer: ArrayBuffer; dropped: string[] }> {
+): Promise<{ blob: Blob; dropped: string[] }> {
+  const long = isLongVideo(check.seconds)
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS })
-  const target = new mb.BufferTarget()
-  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+  // Up to five minutes: the whole file in memory, its index in front (as always). Longer: pieces the browser may keep
+  // out of the page's memory, the index written last and then moved to the front.
+  const memory = long ? null : new mb.BufferTarget()
+  const pieces = long ? new BlobPieces() : null
+  const target = memory ?? new mb.StreamTarget(new WritableStream({ write: (c) => pieces!.write(c.data, c.position) }), { chunked: true, chunkSize: PIECE_BYTES })
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: long ? false : 'in-memory' }), target })
   const conversion = await mb.Conversion.init({
     input,
     output,
     tracks: 'primary',
     // Rotation is baked into the frames (BL-003), so a phone's portrait video is stored
     // upright and its recorded size is the size people see.
-    video: { codec: 'avc', width: size.width, height: size.height, fit: 'contain', frameRate: 30, bitrate: videoBps, keyFrameInterval: 2, allowTransformationMetadata: false },
+    // mediabunny already asks for variable bitrate and quality over latency, and for High profile except in Safari,
+    // whose encoder stalls on it, so nothing more is set here.
+    video: { codec: 'avc', width: size.width, height: size.height, fit: 'contain', frameRate: 30, bitrate: videoBps, keyFrameInterval: long ? LONG_VIDEO_KEYFRAME_SECONDS : 2, allowTransformationMetadata: false },
     // AAC sound is copied as it is; other sound is converted to AAC where the browser can.
-    audio: check.audioCodec === 'aac' ? { codec: 'aac' } : { codec: 'aac', bitrate: TARGET_AUDIO_BPS },
+    audio: audio.copy ? { codec: 'aac' } : { codec: 'aac', bitrate: long ? audio.bps : TARGET_AUDIO_BPS, ...(long ? LONG_AUDIO_SHAPE : {}) },
   })
   const dropped = conversion.discardedTracks.map((d) => `${d.track.type}: ${d.reason}`)
   // Never publish sound without a picture.
@@ -326,9 +401,80 @@ async function encodeOnce(
     input.dispose?.()
   }
   if (signal?.aborted) throw new AppApiError('video_canceled')
-  const buffer = target.buffer
+  if (pieces) return { blob: await indexFirst(pieces.blob()), dropped }
+  const buffer = memory?.buffer
   if (!buffer) throw new AppApiError('video_not_readable')
-  return { buffer, dropped }
+  return { blob: new Blob([buffer], { type: 'video/mp4' }), dropped }
+}
+
+/**
+ * A file written piece by piece, each piece handed to the browser as a Blob straight away, so the page never holds the
+ * whole file: where a Blob's bytes live is the browser's business (Chrome moves them to disk; see the document above
+ * for iPhone). Writes go at the end, except the few that come back to fill in a length.
+ */
+export class BlobPieces {
+  private parts: Blob[] = []
+  private size = 0
+  write(data: Uint8Array<ArrayBuffer>, position: number): void {
+    if (position > this.size) throw new Error('gap in the file')
+    if (position === this.size) this.parts.push(new Blob([data]))
+    else {
+      const all = new Blob(this.parts)
+      this.parts = [all.slice(0, position), new Blob([data]), all.slice(position + data.byteLength)]
+    }
+    this.size = Math.max(this.size, position + data.byteLength)
+  }
+  blob(): Blob {
+    return new Blob(this.parts, { type: 'video/mp4' })
+  }
+}
+
+/**
+ * Moves an MP4's index (moov) from the end to just before the media (mdat), so playback can start before the whole file
+ * has arrived. Only the index is read into memory; the media stays where the browser keeps it. The index's chunk
+ * offsets move by its own length. A file whose index is already in front comes back unchanged.
+ */
+export async function indexFirst(file: Blob): Promise<Blob> {
+  let mdat = -1
+  let off = 0
+  while (off + 8 <= file.size) {
+    const h = await bytesOf(file, off, Math.min(file.size, off + 16))
+    const type = boxType(h, 4)
+    let len = u32(h, 0)
+    if (len === 1 && h.length >= 16) len = u32(h, 8) * 2 ** 32 + u32(h, 12)
+    else if (len === 0) len = file.size - off
+    if (len < 8 || off + len > file.size) break
+    if (type === 'mdat' && mdat < 0) mdat = off
+    if (type === 'moov') {
+      if (mdat < 0) return file
+      const moov = await bytesOf(file, off, off + len)
+      shiftChunkOffsets(moov, 8, moov.length, len)
+      return new Blob([file.slice(0, mdat), moov as Uint8Array<ArrayBuffer>, file.slice(mdat, off), file.slice(off + len)], { type: 'video/mp4' })
+    }
+    off += len
+  }
+  throw new AppApiError('video_not_readable')
+}
+
+/** Adds `by` to every chunk offset (stco, co64) in an index. */
+function shiftChunkOffsets(b: Uint8Array, start: number, end: number, by: number): void {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  for (let o = start; o + 8 <= end; ) {
+    const len = u32(b, o)
+    if (len < 8 || o + len > end) throw new AppApiError('video_not_readable')
+    const type = boxType(b, o + 4)
+    if (type === 'trak' || type === 'mdia' || type === 'minf' || type === 'stbl') shiftChunkOffsets(b, o + 8, o + len, by)
+    else if (type === 'stco' || type === 'co64') {
+      const wide = type === 'co64'
+      const n = u32(b, o + 12)
+      for (let i = 0; i < n; i++) {
+        const at = o + 16 + i * (wide ? 8 : 4)
+        if (wide) view.setBigUint64(at, view.getBigUint64(at) + BigInt(by))
+        else view.setUint32(at, view.getUint32(at) + by)
+      }
+    }
+    o += len
+  }
 }
 
 /**
@@ -434,6 +580,12 @@ export type PipelineResult = {
   ms: { check: number; convert: number; upload: number; verify: number }
 }
 
+/**
+ * What the server allows this member's originals (app_video_status max_seconds and max_bytes). Left out, a video may run
+ * five minutes, as reactions always may.
+ */
+export type OriginalLimits = { maxSeconds?: number | null; maxBytes?: number | null }
+
 /** Steps 1 to 5 for one file, with timings (the device test page shows them). */
 export async function prepareAndUpload(
   api: AppApi,
@@ -446,19 +598,23 @@ export async function prepareAndUpload(
     convert: convertVideo,
     poster: posterFrom,
   },
+  limits: OriginalLimits = {},
 ): Promise<PipelineResult> {
+  const maxSeconds = originalMaxSeconds(limits.maxSeconds)
   const release = await keepAwake()
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
   try {
     on.stage('checking')
     let t = now()
-    const check = await steps.check(file)
+    const check = await steps.check(file, maxSeconds)
     const checkMs = now() - t
     if (signal?.aborted) throw new AppApiError('video_canceled')
     on.stage('converting')
     on.progress(0)
     t = now()
-    let prepared = await steps.convert(file, check, on.progress, signal)
+    const long = isLongVideo(check.seconds)
+    // Up to five minutes nothing is passed on, as always.
+    let prepared = await (long ? steps.convert(file, check, on.progress, signal, { maxBytes: outputLimit(check.seconds, limits.maxBytes) }) : steps.convert(file, check, on.progress, signal))
     let convertMs = prepared.converted ? now() - t : 0
     on.stage('uploading')
     on.progress(0)
@@ -474,7 +630,8 @@ export async function prepareAndUpload(
     } catch (e) {
       // Storage refused a file the database allowed: its project-wide limit is lower (Supabase's default is 50 MB).
       // Prepared once more to fit under that, and sent again; anything else, or a file already that small, stops here.
-      if (!(e instanceof AppApiError && e.code === 'video_storage_limit') || prepared.file.size <= STORAGE_FALLBACK_BYTES || signal?.aborted) throw e
+      // So does a video over five minutes: 50 MB would ruin its picture after a second long conversion.
+      if (!(e instanceof AppApiError && e.code === 'video_storage_limit') || long || prepared.file.size <= STORAGE_FALLBACK_BYTES || signal?.aborted) throw e
       on.stage('converting')
       on.progress(0)
       const c = now()
@@ -508,6 +665,10 @@ export async function prepareAndUpload(
     }
     on.stage('done')
     return { uploadId: ticket.uploadId, prepared, verified, poster, ms: { check: checkMs, convert: convertMs, upload: uploadMs, verify: verifyMs } }
+  } catch (e) {
+    // The message then names this member's own limit instead of five minutes.
+    if (e instanceof AppApiError && maxSeconds > MAX_SECONDS) e.videoMaxSeconds = maxSeconds
+    throw e
   } finally {
     release()
   }

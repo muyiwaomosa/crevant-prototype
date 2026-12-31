@@ -2888,6 +2888,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 export class AppApiError extends Error {
   /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
   sqlstate?: string
+  /** For video_too_long and video_too_large: this member's limit, when it is longer than five minutes. */
+  videoMaxSeconds?: number
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -3117,6 +3119,9 @@ const MESSAGES: Record<string, string> = {
 
 export function messageFor(error: unknown): string {
   const code = error instanceof AppApiError ? error.code : 'unknown'
+  const minutes = error instanceof AppApiError && error.videoMaxSeconds ? Math.floor(error.videoMaxSeconds / 60) : 0
+  if (minutes > 5 && code === 'video_too_long') return `That video is longer than ${minutes} minutes. Please trim it and try again.`
+  if (minutes > 5 && code === 'video_too_large') return MESSAGES.video_too_large.replace('up to 5 minutes', `up to ${minutes} minutes`)
   return MESSAGES[code] ?? MESSAGES.unknown
 }
 
