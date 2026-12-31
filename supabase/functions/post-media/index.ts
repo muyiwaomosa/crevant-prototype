@@ -226,6 +226,11 @@ const deps: Deps = {
 
 Deno.serve(async (req) => {
   const headers: Record<string, string> = { ...corsHeaders(role, req.headers.get('origin')), [BUILD_HEADER]: BUILD_ID }
+  const action = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
+  // The browser sends the upload ID with the JPEG. Keep the shared origin policy intact.
+  if (action === 'video-poster' && headers['Access-Control-Allow-Headers']) {
+    headers['Access-Control-Allow-Headers'] += ', x-upload-id'
+  }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'X-Content-Type-Options': 'nosniff' } })
   const respond = (res: Response) => {
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
@@ -235,7 +240,6 @@ Deno.serve(async (req) => {
   if (!configured) {
     return respond(new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
   }
-  const action = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
   try {
     return respond(await handle(req, action, deps))
   } catch {
