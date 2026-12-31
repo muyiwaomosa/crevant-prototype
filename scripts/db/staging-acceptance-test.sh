@@ -139,7 +139,14 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
 vf_switches false
-# The video measurement (20270202000000) goes first of all, when it is recorded (video_measurement is created off and nothing here
+# The pilot of longer videos (20270203000000) goes first of all, when it is recorded (long_videos is created off and nothing here
+# turns it on), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270203000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE LONG VIDEO PILOT' \
+    -f scripts/db/staging-rollback-long-video-pilot.sql >/dev/null 2>&1 || fail "the longer videos rollback"
+  LONG_VIDEOS_ROLLED_BACK=1
+fi
+# the video measurement (20270202000000), when it is recorded (video_measurement is created off and nothing here
 # turns it on), then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270202000000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE VIDEO MEASUREMENT' \
@@ -588,6 +595,10 @@ fi
 if [ -n "${VIDEO_MEASUREMENT_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270202000000_video_measurement.sql >/dev/null || fail "20270202000000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270202000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${LONG_VIDEOS_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270203000000_long_video_pilot.sql >/dev/null || fail "20270203000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270203000000') on conflict do nothing" >/dev/null
 fi
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 

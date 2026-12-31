@@ -458,7 +458,7 @@ describe('v8.3: what members read about video size', () => {
     expect(tooLarge).toMatch(/up to 5 minutes/)
     expect(storage).toMatch(/code VIDEO-SIZE-LIMIT/)
     // The source limit and the length limit are unchanged.
-    expect(messageFor(new AppApiError('video_source_too_large'))).toMatch(/under 2 GB/)
+    expect(messageFor(new AppApiError('video_source_too_large'))).toMatch(/under 2 GB; longer ones, under 6 GB/)
     expect(messageFor(new AppApiError('video_too_long'))).toMatch(/five minutes/)
   })
 })

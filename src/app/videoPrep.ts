@@ -273,8 +273,8 @@ export async function isFragmentedMp4(file: Blob): Promise<boolean> {
 }
 
 /** Step 1: reads the header only. Throws an AppApiError with the member's message. */
-export async function checkVideo(file: Blob, maxSeconds: number = MAX_SECONDS): Promise<VideoCheck> {
-  if (file.size > MAX_SOURCE_BYTES) throw new AppApiError('video_source_too_large')
+export async function checkVideo(file: Blob, maxSeconds: number = MAX_SECONDS, maxSourceBytes: number = MAX_SOURCE_BYTES): Promise<VideoCheck> {
+  if (file.size > maxSourceBytes) throw new AppApiError('video_source_too_large')
   if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') throw new AppApiError('video_not_supported')
   const mb = await load()
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS })
@@ -585,7 +585,7 @@ export type PipelineResult = {
  * What the server allows this member's originals (app_video_status max_seconds and max_bytes). Left out, a video may run
  * five minutes, as reactions always may.
  */
-export type OriginalLimits = { maxSeconds?: number | null; maxBytes?: number | null }
+export type OriginalLimits = { maxSeconds?: number | null; maxBytes?: number | null; maxSourceBytes?: number | null }
 
 /** Steps 1 to 5 for one file, with timings (the device test page shows them). */
 export async function prepareAndUpload(
@@ -607,7 +607,9 @@ export async function prepareAndUpload(
   try {
     on.stage('checking')
     let t = now()
-    const check = await steps.check(file, maxSeconds)
+    // A longer video may come from a larger file (20 minutes of 1080p from an iPhone is about 2.6 GB). It is read in pieces.
+    const source = maxSeconds > MAX_SECONDS ? Math.max(MAX_SOURCE_BYTES, limits.maxSourceBytes ?? 0) : MAX_SOURCE_BYTES
+    const check = await (source > MAX_SOURCE_BYTES ? steps.check(file, maxSeconds, source) : steps.check(file, maxSeconds))
     const checkMs = now() - t
     if (signal?.aborted) throw new AppApiError('video_canceled')
     on.stage('converting')

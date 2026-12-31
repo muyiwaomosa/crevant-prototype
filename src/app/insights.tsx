@@ -29,6 +29,7 @@ import { AdPreviewPanel, AdTestLink } from './adTestResults'
 import { MonetizationLabLink } from './monetizationLab'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
+import { LongVideoPilotPanel } from './longVideoPilot'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
 import { NOT_MEASURED, NO_IDENTITIES, SwipeViews, fmtCount, postInsightsPath } from './postInsights'
@@ -1049,6 +1050,7 @@ export function ControlCenterPage() {
         <GoalsPanel />
         <ActivationPanel />
         <VideoReadinessPanel />
+        <LongVideoPilotPanel />
         <PrivacyRequestsPanel />
       </section>
     </div>

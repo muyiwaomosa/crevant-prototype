@@ -244,12 +244,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   const links = !entry || entry.state === 'loading' ? undefined : entry.links
   // An expired link (or a dropped connection): ask once for a fresh one and carry on where it stopped.
   // A second failure with a fresh link is a real playback failure: say so, with a way to try again.
+  const failedAt = useRef(0)
   function failed() {
-    if (retried.current) {
+    // A link lasts 30 minutes, so a long video paused for a while can need a new one more than once. Two failures within a
+    // minute are a video that can't be played.
+    if (retried.current && Date.now() - failedAt.current < 60_000) {
       setBroken(true)
       return
     }
     retried.current = true
+    failedAt.current = Date.now()
     resumeAt.current = ref.current?.currentTime ?? null
     ctx.request(post.id, true)
   }
@@ -585,7 +589,7 @@ export function useVideoJob(purpose: VideoPurpose, limits?: OriginalLimits | nul
           },
           ctl.signal,
           undefined,
-          { maxSeconds: limits?.maxSeconds, maxBytes: limits?.maxBytes },
+          { maxSeconds: limits?.maxSeconds, maxBytes: limits?.maxBytes, maxSourceBytes: limits?.maxSourceBytes },
         )
         if (ctl.signal.aborted) return null
         setJob((j) => ({ ...j, stage: 'done', progress: 1, result }))
@@ -595,7 +599,7 @@ export function useVideoJob(purpose: VideoPurpose, limits?: OriginalLimits | nul
         return null
       }
     },
-    [api, purpose, limits?.maxSeconds, limits?.maxBytes],
+    [api, purpose, limits?.maxSeconds, limits?.maxBytes, limits?.maxSourceBytes],
   )
   const cancel = useCallback(() => {
     abort.current?.abort()
