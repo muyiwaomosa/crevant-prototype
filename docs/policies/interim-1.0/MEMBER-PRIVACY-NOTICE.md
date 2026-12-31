@@ -8,7 +8,7 @@ This notice covers the Splitpost member app (app.splitpost.ca) during controlled
 
 ## What changed in version 1.9
 
-* **Test ads with real businesses:** until now test ads were only for businesses that don't exist. Some may now show a real business and open its website in a new tab. We may share campaign totals with that business once at least 10 members have seen the ad. We don't tell that business who you are. The business hasn't paid for the ad (sections 2, 4, 5 and 8).
+* **Test ads with real businesses:** until now test ads were only for businesses that don't exist. Some may now show a real business and open its website in a new tab. We don't tell that business who you are. The business hasn't paid for the ad (sections 2, 4, 5 and 8).
 
 * **Test ads on Discover:** they may now show there as well as on Home (sections 2, 4 and 8).
 
@@ -125,7 +125,7 @@ We will publish a new version of this notice before real advertising is turned o
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
 * **Notifications on your devices** can show a member's name and the first words of a comment on your lock screen, where anyone who can see your device can read them. Turn off "Show names and words" in Settings, Notifications, and they only say "New on Splitpost". What you write in a comment, reply or mention can appear this way on the device of the member it's for.
-* **What happened with test ads, on Home, on Discover and in videos, and your visits,** are seen by Splitpost staff only as totals. Numbers for each test ad, and for each group, are shown only once at least 10 members are in them. The creator of a video isn't told who saw, skipped or tapped a test ad in it. Once at least 10 members have seen an ad, we may share totals for that ad with the business, including how many people saw it, how often it appeared, clicks, skips and completed plays. We do not share individual activity, account details or information that could identify you. Other members see none of these records.
+* **What happened with test ads, on Home, on Discover and in videos, and your visits,** are seen by Splitpost staff only as totals. Numbers for each test ad, and for each group, are shown only once at least 10 members are in them. The creator of a video isn't told who saw, skipped or tapped a test ad in it. The businesses in test ads receive nothing from us about you, and other members see nothing.
 
 ## 6. Service providers and where your information is processed
 
