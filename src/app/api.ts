@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { notePolicyRefusal } from './policyRefusal'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
+import { isAdAddress, type TestAdCopy } from './testAds'
 import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
 import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
 import { toFounderGlance, type FounderGlance } from './founderGlanceModel'
@@ -1690,7 +1691,41 @@ export type VideoLabSettings = { cpmCents: number; fill: number; creator: number
 export type LongVideoPilot = { on: boolean; members: Array<{ username: string; displayName: string; videos: number; usedBytes: number }> }
 export type VideoLabReport = { on: boolean; since: string | null; bands: VideoLabBand[]; team: { plays: number; watched: number; bytes: number }; settings: VideoLabSettings }
 /** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
-export type AdTestState = { show: boolean; every: number; hidden: string[] }
+export type AdTestState = {
+  show: boolean
+  every: number
+  hidden: string[]
+  /** The founder's campaigns this member may be shown (20270204000000); absent on a database without them. */
+  ads?: TestAdCopy[]
+  /** Whether they also show on Discover. */
+  discover?: boolean
+}
+/** Test advertisers and campaigns (20270204000000), for the founder. */
+export type AdAdvertiser = { id: string; name: string; madeUp: boolean; permission: string | null; permissionAt: string | null }
+export type AdCampaignDraft = {
+  /** What it is counted by; null for a new one. */
+  ad: string | null
+  advertiser: string
+  headline: string
+  body: string
+  cta: string
+  url: string
+  image: string
+  imageAlt: string
+  video: string
+  enabled: boolean
+}
+export type AdCampaign = Omit<AdCampaignDraft, 'ad'> & { ad: string; madeUp: boolean; name: string; imageReady: boolean; videoReady: boolean; /** As a member gets it. */ copy: TestAdCopy }
+export type AdPlaceResult = { ad: string; place: 'home' | 'discover'; shown: number; viewed: number; clicks: number; hidden: number; members: number }
+export type AdCampaigns = {
+  discover: boolean
+  advertisers: AdAdvertiser[]
+  campaigns: AdCampaign[]
+  /** In the ad-creatives bucket. */
+  files: Array<{ path: string; type: string | null }>
+  /** Genuine members only, each ad and place from 10 members. */
+  results: AdPlaceResult[]
+}
 /** What the founder sets: how often, the ad free group, and the assumptions of the simulation (money in cents, shares in percent). */
 export type AdTestSettings = { every: number; control: number; cpmCents: number; cpcCents: number; creator: number; fanPool: number }
 export type AdTestGroup = {
@@ -2296,13 +2331,19 @@ export interface AppApi {
    * otherwise. Recording one never throws: a count that is lost is lost, Home is not disturbed.
    */
   adTest?(): Promise<AdTestState | null>
-  adTestShown?(id: string, ad: string, slot: number): Promise<void>
+  /** `place`: only for the founder's campaigns, on a database that has them. */
+  adTestShown?(id: string, ad: string, slot: number, place?: 'home' | 'discover'): Promise<void>
   adTestMark?(id: string, what: 'view' | 'click' | 'pass' | 'stay' | 'hide'): Promise<void>
   /** Splitpost is open: how many seconds of this visit so far. */
   adTestVisit?(id: string, seconds: number): Promise<void>
   /** Founder: what happened to the test ads, in totals. Null when the database doesn't have them. */
   founderAdTest?(days: number): Promise<AdTestReport | null>
   founderAdTestSave?(s: AdTestSettings): Promise<void>
+  /** Founder: test advertisers and campaigns (20270204000000, awaiting its own member Production release). Null when the database doesn't have them. */
+  founderAdCampaigns?(days: number): Promise<AdCampaigns | null>
+  founderAdAdvertiserSave?(a: { id: string | null; name: string; madeUp: boolean; permission: string }): Promise<string>
+  founderAdCampaignSave?(c: AdCampaignDraft): Promise<string>
+  founderAdDiscover?(on: boolean): Promise<void>
   /** Video measurement (20270202000000, awaiting its own member Production release). Never throws: a lost report is lost. */
   videoPlay?(r: VideoPlayReport): Promise<void>
   /** Founder: the Monetization Lab's totals and assumptions. Null when the database doesn't have them. */
@@ -3120,6 +3161,10 @@ const MESSAGES: Record<string, string> = {
   not_tester: 'Only the founder and testers can run the video device test.',
   // v8.3: the app now fits every video of up to 5 minutes under the limit as it gets it ready, so this is only seen when
   // even that couldn't (never for a normal phone video). The words say what the member can do; no file sizes.
+  ad_name_taken: 'There is already an advertiser with that name.',
+  ad_address: 'A real business needs its web address. A made up one has none.',
+  ad_permission_needed: "Record the business's permission first. Its ads can't be turned on without it.",
+  ad_file_missing: "The ad's picture isn't there yet, or isn't a JPEG, PNG or WebP. Add it first.",
   video_too_large: "That video is too large to post, even after we made it smaller. Videos can be up to 5 minutes. Please trim it or choose another one.",
   // v8.3: Storage refused a file the database allowed (its project-wide upload limit is lower), even after the app made
   // it fit under 50 MB. The code lets the founder find it.
@@ -5165,9 +5210,22 @@ export const DELETION_REGISTER_RPCS: ReadonlySet<string> = new Set([
   'app_mod_hide', 'app_mod_restore', 'app_mod_enforce', 'app_mod_lift', 'app_mod_decide_appeal',
 ])
 
+type AdCardRow = { ad: string; name: string; made_up: boolean; headline: string; body: string | null; cta: string; url: string | null; image: string; image_alt: string; image_focus: string | null }
+
 export function createSupabaseApi(client: SupabaseClient, userId: string): AppApi {
   // PTS-2: whether this database accepts a playback speed with each video part (false after its first refusal).
   let videoRatesAccepted = true
+  /** A campaign as the card shows it: the app's own pictures by their path, the rest from the public ad-creatives bucket. An address that isn't a plain one is never followed. */
+  const adCopy = (r: AdCardRow): TestAdCopy => ({
+    id: r.ad,
+    name: r.name,
+    line: r.made_up || !r.body ? r.headline : r.body,
+    button: r.cta,
+    image: r.image.startsWith('/media/') ? r.image : client.storage.from('ad-creatives').getPublicUrl(r.image).data.publicUrl,
+    alt: r.image_alt,
+    ...(r.image_focus ? { focus: r.image_focus } : {}),
+    ...(!r.made_up && r.url && isAdAddress(r.url) ? { url: r.url } : {}),
+  })
   async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(fn, args)
     if (error) throw toAppError(error)
@@ -6360,12 +6418,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_ad_test')) return null
         throw toAppError(error)
       }
-      const r = (data ?? {}) as { available?: unknown; show?: unknown; every?: unknown; hidden?: unknown }
+      const r = (data ?? {}) as { available?: unknown; show?: unknown; every?: unknown; hidden?: unknown; ads?: unknown; discover?: unknown }
       if (r.available !== true) return null
       const every = Number(r.every)
-      return { show: r.show === true, every: every >= 3 ? every : 5, hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [] }
+      return { show: r.show === true, every: every >= 3 ? every : 5, hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [],
+        ...(Array.isArray(r.ads) ? { ads: (r.ads as AdCardRow[]).map(adCopy), discover: r.discover === true } : {}) }
     },
-    async adTestShown(id, ad, slot) {
+    async adTestShown(id, ad, slot, place) {
+      if (place) {
+        await client.rpc('app_ad_test_placed', { p_id: id, p_ad: ad, p_slot: slot, p_place: place }).then(undefined, () => undefined)
+        return
+      }
       await client.rpc('app_ad_test_shown', { p_id: id, p_ad: ad, p_slot: slot }).then(undefined, () => undefined)
     },
     async adTestMark(id, what) {
@@ -6438,6 +6501,32 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         settings: { cpmCents: n(s.cpm_cents), fill: n(s.fill), creator: n(s.creator), watch: n(s.watch), usdPerGb: n(s.usd_per_gb), cadPerUsd: n(s.cad_per_usd), rateDate: String(s.rate_date ?? '') },
       }
     },
+    async founderAdCampaigns(days) {
+      const { data, error } = await client.rpc('app_founder_ad_campaigns', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ad_campaigns')) return null
+        throw toAppError(error)
+      }
+      type Row = Record<string, unknown>
+      const r = (data ?? {}) as { discover?: unknown; advertisers?: Row[]; campaigns?: Array<AdCardRow & Row>; files?: Row[]; results?: Row[] }
+      const text = (v: unknown) => (typeof v === 'string' ? v : '')
+      return {
+        discover: r.discover === true,
+        advertisers: (r.advertisers ?? []).map((a) => ({ id: String(a.id), name: String(a.name), madeUp: a.made_up === true, permission: (a.permission as string | null) ?? null, permissionAt: (a.permission_at as string | null) ?? null })),
+        campaigns: (r.campaigns ?? []).map((c) => ({
+          ad: c.ad, advertiser: String(c.advertiser), name: c.name, madeUp: c.made_up, headline: c.headline, body: text(c.body), cta: c.cta, url: text(c.url),
+          image: c.image, imageAlt: c.image_alt, video: text(c.video), enabled: c.enabled === true, imageReady: c.image_ready === true, videoReady: c.video_ready === true, copy: adCopy(c),
+        })),
+        files: (r.files ?? []).map((f) => ({ path: String(f.path), type: (f.type as string | null) ?? null })),
+        results: (r.results ?? []).map((x) => ({ ad: String(x.ad), place: x.place === 'discover' ? ('discover' as const) : ('home' as const), shown: Number(x.shown), viewed: Number(x.viewed), clicks: Number(x.clicks), hidden: Number(x.hidden), members: Number(x.members) })),
+      }
+    },
+    founderAdAdvertiserSave: (a) => rpc<string>('app_founder_ad_advertiser_save', { p_id: a.id, p_name: a.name, p_made_up: a.madeUp, p_permission: a.permission }),
+    founderAdCampaignSave: (c) =>
+      rpc<string>('app_founder_ad_campaign_save', {
+        p: { ad: c.ad, advertiser: c.advertiser, headline: c.headline, body: c.body, cta: c.cta, url: c.url, image: c.image, image_alt: c.imageAlt, video: c.video, enabled: c.enabled },
+      }),
+    founderAdDiscover: (on) => rpc<void>('app_founder_ad_discover', { p_on: on }),
     async founderAdTestSave(s) {
       const { error } = await client.rpc('app_founder_ad_test_save', {
         p_every: s.every,

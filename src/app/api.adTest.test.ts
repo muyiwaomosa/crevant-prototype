@@ -52,4 +52,22 @@ describe('test ads', () => {
     })
     expect((await api({ data: { ...data, groups: null, by_ad: null } }).api.founderAdTest!(30))).toMatchObject({ groups: null, byAd: null })
   })
+  it('carry the founder\'s campaigns, with pictures from storage and only plain addresses', async () => {
+    const row = { ad: 'pesa_family', name: 'pesa', made_up: false, headline: 'Support your family', body: 'Send money', cta: 'Visit pesa.co', url: 'https://www.pesa.co/', image: 'pesa/family.webp', image_alt: 'Two people', image_focus: null }
+    const made = { ...row, ad: 'walks', name: 'Hollowfern Trails', made_up: true, body: null, url: null, image: '/media/x.jpg', image_focus: '50% 60%' }
+    const rpc = vi.fn(() => Promise.resolve({ data: { available: true, show: true, every: 5, hidden: [], discover: true, ads: [row, made, { ...row, url: 'https://www.pesa.co/?u=me' }] }, error: null }))
+    const storage = { from: (b: string) => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.test/${b}/${path}` } }) }) }
+    const r = await createSupabaseApi({ rpc, storage } as unknown as SupabaseClient, 'me').adTest!()
+    expect(r!.discover).toBe(true)
+    expect(r!.ads![0]).toEqual({ id: 'pesa_family', name: 'pesa', line: 'Send money', button: 'Visit pesa.co', image: 'https://files.test/ad-creatives/pesa/family.webp', alt: 'Two people', url: 'https://www.pesa.co/' })
+    expect(r!.ads![1]).toEqual({ id: 'walks', name: 'Hollowfern Trails', line: 'Support your family', button: 'Visit pesa.co', image: '/media/x.jpg', alt: 'Two people', focus: '50% 60%' })
+    expect(r!.ads![2].url).toBeUndefined()
+  })
+  it('count a campaign with where it was, and never throw', async () => {
+    const t = api({ error: MISSING })
+    await t.api.adTestShown!('i', 'walks', 1, 'discover')
+    expect(t.rpc.mock.calls).toEqual([['app_ad_test_placed', { p_id: 'i', p_ad: 'walks', p_slot: 1, p_place: 'discover' }]])
+    const f = api({ error: { ...MISSING, message: 'Could not find the function public.app_founder_ad_campaigns(p_days) in the schema cache' } })
+    await expect(f.api.founderAdCampaigns!(30)).resolves.toBeNull()
+  })
 })

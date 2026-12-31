@@ -62,7 +62,21 @@ Give it at least 30 days and about 1,000 ads seen before going by it. People tap
 
 The database shows a test ad only to someone who accepted 1.8 or later, even if the switch is turned on early.
 
+## Campaigns, real businesses and Discover (founder, Dec 31, 2026)
+**State: built, not on member Production.** Migration `20270204000000_ad_campaigns.sql`. It adds no switch: `ad_test` stays the one for test ads in the feed, and everything new starts off. It builds on pull request 511 (the pesa cards behind a check in the app) and replaces that check with one in the database.
+
+* **Control Center, Ad campaigns** (`/app/control/ad-campaigns`, `src/app/adCampaigns.tsx`): the advertisers, made up or real, and each ad's words, picture, button, address, and whether it is on. The four made up ads are there as they were, on. pesa's six are there, off.
+* **A real business** needs its permission on record (who agreed, when, to what) before any of its ads can be turned on; clearing it turns them all off. Members are shown its ads only after accepting Privacy Notice 1.9. The database checks both, not only the app. Every one says "Test ad" and "Independent test ad. Not sponsored or endorsed by …".
+* **A tap** opens the business's website in a new tab, so Splitpost stays where it was. The address can hold nothing after ? or #, it is the same for everyone, and the browser is told to send no referrer. Nothing about the member goes to the business.
+* **Files:** pictures and videos are in the public `ad-creatives` bucket (20261209000000), added in the Supabase dashboard; 1600 by 1000 fits the card. An ad can't be turned on until its picture is there. A file in the bucket can be opened by anyone who has its exact address.
+* **Turns:** the ads that are on take turns in order, starting after the last one seen, so the same ad never comes twice running unless it is the only one on.
+* **Discover:** off until the founder turns on "Also on Discover". One after full rows of the For you grid, at least as many posts apart as on Home (6 when that is 5), never next to Creators you may like. Only for members on 1.9.
+* **Results:** each ad on Home and on Discover, from 10 members each: in view, members and how often each, clicks, click rate, hide rate. Best click rate first. Ad test keeps the totals of both places.
+* **Preview test ads** shows the founder the ads that are on, and a real business's whose picture is there but which wait for permission, on Home and Discover. Nothing is counted.
+
+To start with pesa, in this order, each the founder's: approve the creatives; get pesa's permission; publish and require 1.9; apply the migration; add the files to the bucket as `pesa/send-home.webp` and so on; record the permission; turn on the ads (and turn off the made up ones, if only pesa's should show).
+
 ## Turning it off
-The switch stops showing and counting at once; the results stay readable. Full removal: `scripts/db/staging-rollback-ad-test.sql`.
+The switch stops showing and counting at once; the results stay readable. One ad, or Discover, can be turned off by itself in Ad campaigns. Full removal: `scripts/db/staging-rollback-ad-campaigns.sql`, then `scripts/db/staging-rollback-ad-test.sql`.
 
 This is apart from real, managed advertising (docs/ADVERTISING.md, switch `ads`), which stays off and unchanged.

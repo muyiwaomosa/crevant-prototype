@@ -95,7 +95,7 @@ export function AdPreviewPanel() {
           </button>
         </div>
         <p id="ad-preview-what" className="mt-2 text-body text-ink-700">
-          Shows you the real test ads in your own Home, on this device only. No member sees them because of this, nothing you do with them is counted, and
+          Shows you the test ads in your own Home and Discover, on this device only, with any that still wait for a business&apos;s permission. No member sees them because of this, nothing you do with them is counted, and
           no other switch changes.
         </p>
         {on && (
@@ -134,7 +134,7 @@ function Results() {
   }, [api, days, again])
   return (
     <div className="space-y-4" data-testid="ad-test-results">
-      <PageHeader title="Ad test" subtitle="What people do when an ad shows up on Home." />
+      <PageHeader title="Ad test" subtitle="What people do when a test ad shows up." />
       <div role="group" aria-label="Period" className="flex gap-2">
         {PERIODS.map((p) => (
           <button
@@ -208,6 +208,7 @@ function Report({ r, reload }: { r: AdTestReport; reload: () => void }) {
             ['Click rate (CTR)', rate(r.clicks, r.viewed), 'Clicks out of viewable impressions'],
           ]}
         />
+        {r.byAd !== null && <Note>Which ad and which place did best is in Ad campaigns.</Note>}
         <Note>Your own visits, testers and Splitpost&apos;s accounts are never counted.</Note>
       </Section>
 
