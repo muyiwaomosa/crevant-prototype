@@ -40,12 +40,18 @@ export function tileShape(post: Pick<Post, 'media'>): TileShape | null {
   return m ? shapeOf(m.width, m.height) : null
 }
 
+/** The tallest and widest frame a photo gets. One beyond them (a long screenshot, a strip) is still whole, inside it. */
+export const PHOTO_FRAME_MIN = 9 / 16
+export const PHOTO_FRAME_MAX = 3
+
 /**
  * The shape of a picture post's media frame on the Home card, and on its post page (the same framing, so opening a post
- * never crops or zooms the picture): a portrait is shown square (cropped from the centre), or 4:5 in the immersive card. */
+ * never crops or zooms the picture). A photo keeps its own shape and is never cropped (founder, Dec 31, 2026: "the full
+ * pics are shown"; feed.css). A portrait video is shown square (cropped from the centre), or 4:5 in the immersive card. */
 export function frameRatio(media: Post['media'], dark: boolean): number {
   const w = media?.width ?? 0
   const h = media?.height ?? 0
   const r = w > 0 && h > 0 ? w / h : 4 / 3
+  if (media?.kind === 'photo') return Math.min(PHOTO_FRAME_MAX, Math.max(PHOTO_FRAME_MIN, r))
   return Math.min(1.91, Math.max(dark ? 0.8 : 1, r))
 }
