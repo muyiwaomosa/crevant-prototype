@@ -12,7 +12,7 @@ Founder, Dec 31, 2026: simulated ads before and during videos, to learn how peop
 | 8 minutes to under 15 | 1 | 1, in the middle |
 | 15 minutes or more | 1 | 2, a third and two thirds through |
 
-The request said 3 to 7, 8 to 14 and 15 to 20 minutes; the minutes between (7 to 8, 14 to 15) go with the shorter length. Breaks fall on whole minutes. A break comes when playback reaches its minute, not when the member jumps past it. Each place is used once for each video until the app is closed.
+The request said 3 to 7, 8 to 14 and 15 to 20 minutes; the minutes between (7 to 8, 14 to 15) go with the shorter length. Breaks fall on whole minutes. A break comes when playback reaches its minute, not when the member jumps past it. Each place is used once for each video until the app is closed. A slim line at the foot of the video has a yellow mark at each ad still to come; paused, a label gives the times, and the last 5 seconds before an ad count down. A phone's own full screen shows only the video, so the marks aren't there.
 
 Never: in a reaction, in a video Home plays by itself, for a member watching their own video, for anyone who hasn't accepted Privacy Notice 1.9, or for the ad free group of the Ad test. Turning a video's sound on is choosing to watch it, so the ad before it comes then.
 

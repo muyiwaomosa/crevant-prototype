@@ -50,6 +50,8 @@ export type VideoAds = {
   mark: (what: Mark, seconds?: number) => void
   done: (how: 'finish' | 'skip' | 'hide' | 'fail', seconds?: number) => void
   preview: boolean
+  /** The moments in the video (seconds) where an ad is still to come. */
+  breaks: number[]
 }
 
 export function useVideoAds(ref: RefObject<HTMLVideoElement | null>, post: Post, can: boolean): VideoAds {
@@ -62,6 +64,8 @@ export function useVideoAds(ref: RefObject<HTMLVideoElement | null>, post: Post,
   const key = `${preview ? 'preview:' : ''}${post.id}`
   const [now, setNow] = useState<{ id: string; ad: VideoAdCopy; full: boolean } | null>(null)
   const nowRef = useRef(now)
+  // The plan is kept outside React: its arrival draws the marks (VideoAdMarks).
+  const [, arrived] = useState(0)
   nowRef.current = now
   // Each step waits for the one before, so nothing is marked on a row that isn't there yet.
   const line = useRef<Promise<void>>(Promise.resolve())
@@ -76,6 +80,7 @@ export function useVideoAds(ref: RefObject<HTMLVideoElement | null>, post: Post,
     api.adVideo!(post.id, preview).then(
       (p) => {
         k.plan = p
+        arrived((n) => n + 1)
       },
       () => {
         // Asked again the next time this video is on screen.
@@ -112,7 +117,9 @@ export function useVideoAds(ref: RefObject<HTMLVideoElement | null>, post: Post,
     after.current = null
   }
 
+  const plan = asks ? kept.get(key) : undefined
   return {
+    breaks: plan?.plan?.ads.length ? plan.plan.spots.flatMap((m, i) => (i > 0 && !plan.done.has(i) ? [m * 60] : [])) : [],
     before: () => {
       // Something else (a headset, the keyboard) pressed play under the ad: the ad stays.
       if (nowRef.current) {
@@ -179,6 +186,49 @@ function enterFullScreen(el: HTMLVideoElement) {
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** The last seconds before an ad, when the video says so. */
+const SOON = 5
+
+/**
+ * Where the ads are (founder, Jan 1, 2027: "a ticker or sign to know where the ads show up"): a slim line along the foot of a video
+ * the member chose to play, filled as it plays, with a yellow mark at each ad still to come. Paused, a label gives the times; the
+ * last 5 seconds count down. The browser draws its own timeline, which can't be marked, and its full screen shows only the video.
+ */
+export function VideoAdMarks({ video, breaks, lengthMs, chosen }: { video: HTMLVideoElement | null; breaks: number[]; lengthMs: number; /** The member chose to play it. */ chosen: () => boolean }) {
+  const [, moved] = useState(0)
+  useEffect(() => {
+    if (!video) return
+    const draw = () => moved((n) => n + 1)
+    const on = ['play', 'pause', 'timeupdate', 'seeked', 'ended', 'loadedmetadata'] as const
+    for (const e of on) video.addEventListener(e, draw)
+    return () => {
+      for (const e of on) video.removeEventListener(e, draw)
+    }
+  }, [video])
+  if (!video || breaks.length === 0 || !chosen()) return null
+  const total = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : lengthMs / 1000
+  const at = video.currentTime
+  const next = breaks.find((b) => b > at)
+  const left = next === undefined ? Infinity : Math.ceil(next - at)
+  const word = video.paused ? (video.ended ? null : `${breaks.length > 1 ? 'Ads' : 'Ad'} at ${breaks.map(clock).join(' and ')}`) : left <= SOON ? `Ad in ${left}` : null
+  return (
+    <>
+      {word && (
+        <span className="pointer-events-none absolute left-2 top-2 z-[2] inline-flex items-center gap-1.5 bg-black/70 px-2 py-1 text-caption font-semibold tabular-nums text-white" data-testid="video-ad-soon">
+          <span className="size-2 bg-lp-saffron" aria-hidden="true" />
+          {word}
+        </span>
+      )}
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-1 bg-black/45" aria-hidden="true" data-testid="video-ad-marks">
+        <span className="absolute inset-y-0 left-0 bg-white/80" style={{ width: `${Math.min(100, (at / total) * 100)}%` }} />
+        {breaks.map((b) => (
+          <span key={b} className="absolute inset-y-0 w-2 -translate-x-1/2 bg-lp-saffron" style={{ left: `${(b / total) * 100}%` }} data-at={b} />
+        ))}
+      </span>
+    </>
+  )
+}
 
 /** One test ad over the player: labelled, with its link all the way through, and Skip after 5 seconds of it. */
 export function VideoAd({ ads, ad, sound }: { ads: VideoAds; ad: VideoAdCopy; /** The video's own sound is on. */ sound: boolean }) {

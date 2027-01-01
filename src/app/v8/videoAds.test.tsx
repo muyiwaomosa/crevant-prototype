@@ -223,3 +223,43 @@ it('the founder’s preview works while it is off, on their own video too, and c
   expect(playing.get(main())).toBe(true)
   expect(log).toEqual([])
 })
+
+describe('where the ads are', () => {
+  const marks = () => Array.from(screen.queryByTestId('video-ad-marks')?.querySelectorAll('[data-at]') ?? []).map((m) => [m.getAttribute('data-at'), (m as HTMLElement).style.left])
+  const label = () => screen.queryByTestId('video-ad-soon')?.textContent ?? null
+  const skipAd = async () => {
+    act(() => to(adPlayer(), 6))
+    await act(async () => fireEvent.click(screen.getByTestId('video-ad-skip')))
+  }
+
+  it('marks each ad still to come once the member plays it, says when paused, counts down, and drops a used one', async () => {
+    plan = async () => ({ spots: [0, 3, 6], ads: [ad('pesa_family')] })
+    await open(post({}, 12))
+    expect(marks()).toEqual([])
+    await press()
+    expect(screen.queryByTestId('video-ad-marks')).toBeNull()
+    await skipAd()
+    act(() => to(main(), 10))
+    expect(marks()).toEqual([['180', '25%'], ['360', '50%']])
+    expect(label()).toBeNull()
+    act(() => main().pause())
+    expect(label()).toBe('Ads at 3:00 and 6:00')
+    await press()
+    act(() => to(main(), 176.2))
+    expect(label()).toBe('Ad in 4')
+    act(() => to(main(), 179.5))
+    await act(async () => to(main(), 180.1))
+    await skipAd()
+    act(() => to(main(), 181))
+    expect(marks()).toEqual([['360', '50%']])
+  })
+
+  it('none on a video with no ads in it', async () => {
+    plan = async () => ({ spots: [0], ads: [ad('pesa_family')] })
+    await open()
+    await press()
+    await skipAd()
+    act(() => to(main(), 10))
+    expect(screen.queryByTestId('video-ad-marks')).toBeNull()
+  })
+})
