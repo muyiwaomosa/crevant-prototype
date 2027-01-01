@@ -34,12 +34,20 @@ describe('the reaction thumbnail: a sequenced video reaction', () => {
     expect(screen.getByTestId('v8-reaction-thumb').hasAttribute('data-has-own')).toBe(true)
     expect(takeClipLinks).toHaveBeenCalledWith([ID])
   })
-  it('without a poster: the neutral video card, never the words, and no read', () => {
-    const takeClipLinks = vi.fn()
-    show(data({ sequence: seq(false) }), { takeClipLinks } as Partial<AppApi>)
-    expect(screen.getByTestId('v8-reaction-video-neutral')).toBeTruthy()
+  it.each([true, false])("without a poster (the database says %s): its first clip's own frame, never a blank tile or the words", async (says) => {
+    const takeClipLinks = vi.fn(async () => ({ [`${ID}:1`]: { src: '/c/seq.mp4', poster: null } }))
+    show(data({ sequence: seq(says) }), { takeClipLinks } as Partial<AppApi>)
+    expect((await screen.findByTestId('v8-reaction-frame')).getAttribute('src')).toBe('/c/seq.mp4#t=0.5')
     expect(screen.queryByText('Wow')).toBeNull()
-    expect(takeClipLinks).not.toHaveBeenCalled()
+    expect(takeClipLinks).toHaveBeenCalledTimes(1)
+  })
+  it('with no clip to show: the neutral video card, never the words', async () => {
+    const takeClipLinks = vi.fn(async () => ({}))
+    show(data({ sequence: seq(false) }), { takeClipLinks } as Partial<AppApi>)
+    await waitFor(() => expect(takeClipLinks).toHaveBeenCalled())
+    expect(screen.getByTestId('v8-reaction-video-neutral')).toBeTruthy()
+    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
+    expect(screen.queryByText('Wow')).toBeNull()
   })
   it('a words reaction shows its words, without quote marks, and the original’s creator in the corner when it has no picture', () => {
     show(data({ creator: MARCUS }), {})

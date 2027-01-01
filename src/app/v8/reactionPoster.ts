@@ -87,6 +87,13 @@ export async function sequencePoster(api: Pick<AppApi, 'takeClipLinks'>, takeId:
   return (await takeClipPicture(api, takeId))?.poster ?? null
 }
 
+/** A sequenced video reaction's first clip as a picture: its poster, else (founder, Dec 31: blank blue tiles) the clip's
+ * file for its own still frame, as any video without a poster shows. Asked whether or not the database says a poster is
+ * there. Null: not a sequenced video, no clip to show, or not yet known. */
+export function useSequencePicture(takeId: string | null, media: ReactionMediaInfo | null | undefined): TakeClipPicture | null {
+  return useTakeClipPicture(takeId !== null && media?.kind === 'video' && media.source === 'sequence' ? takeId : null) ?? null
+}
+
 /** The poster of a sequenced video reaction, or null (not a sequence, no poster, or not yet known). */
 export function useSequencePoster(takeId: string | null, media: ReactionMediaInfo | null | undefined): string | null {
   const pic = useTakeClipPicture(takeId !== null && wantsSequencePoster(media) ? takeId : null)
