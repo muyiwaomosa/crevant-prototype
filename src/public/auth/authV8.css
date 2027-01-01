@@ -672,6 +672,13 @@
   box-shadow: 0 16px 28px -18px rgb(16 26 54 / 0.6);
   transform: rotate(-3deg);
 }
+/* The logo stands on its own, straight, with no colour block behind it. */
+[data-look='v8'] [data-testid='welcome-screen-1'] .welcome-art {
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  transform: none;
+}
 [data-look='v8'] [data-testid='welcome-screen-2'] .welcome-art {
   background: #1f4a86;
 }

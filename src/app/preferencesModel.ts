@@ -10,7 +10,7 @@
 // lifestyle dimension is not repeated: everyday interests stand for it.
 import type { Features, Topic } from './api'
 import type { IntroductionChoice } from './api/focus'
-import type { TaxonomyMapping, TaxonomyNode } from './api/taxonomy'
+import type { TaxonomyNode } from './api/taxonomy'
 
 /** Which parts of the 08 flow are switched on. null: the BL-005 flow (a switch off, or the functions absent, as on member Production). */
 export type PreferencesFlow = { creator: boolean; observedSummary: boolean; loyalty: boolean }
@@ -185,15 +185,6 @@ export function specialtiesOf(nodes: TaxonomyNode[], subject: string): MattersCh
   return nodes.filter((n) => n.kind === 'topic' && n.parent === subject).sort(bySort).map((n) => ({ id: n.id, label: nodeLabel(n), sensitivity: n.sensitivity }))
 }
 
-/**
- * Subjects started from what matters (no double picking): the subjects whose interest the member chose in step 3.
- * Only standard ones are pre-ticked; elevated and high ones are offered unticked, because subjects can be shown on a
- * profile (content taxonomy creator_subject_rules).
- */
-export function prefilledSubjects(nodes: TaxonomyNode[], interestSlugs: string[]): string[] {
-  return nodes.filter((n) => n.kind === 'interest' && n.legacySlug && interestSlugs.includes(n.legacySlug) && n.sensitivity === 'standard').map((n) => n.id)
-}
-
 /** Background types offered: those that need no consent wording (Faith and values waits for approved wording, 24 section 5). */
 export function backgroundChoices(nodes: TaxonomyNode[]): MattersChoice[] {
   return nodes.filter((n) => n.kind === 'background_type' && n.sensitivity !== 'high').sort(bySort).map((n) => ({ id: n.id, label: nodeLabel(n), sensitivity: n.sensitivity }))
@@ -209,32 +200,3 @@ export const OBSERVED_WORDING = { recommendation_signal: 'observed-signal-v1', p
 
 /** The later prompt for background (00o10): after the third post. Illustrative. */
 export const LATER_PROMPT_AFTER_POSTS = 3
-
-// ---------------------------------------------------------------------------
-// First run's optional "What matters to you right now?" (onboarding correction).
-
-/**
- * The life areas, those related to the interests just chosen first: a life area explores taxonomy topics
- * (needs matrix `explores`), and a topic belongs to an interest that maps to a social.topics slug. Nothing is hidden;
- * without mappings (or interests) the order is unchanged.
- */
-export function relevantGroupsFirst(groups: MattersGroup[], nodes: TaxonomyNode[], mappings: TaxonomyMapping[], interestSlugs: string[]): MattersGroup[] {
-  if (interestSlugs.length === 0 || mappings.length === 0) return groups
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const interestOf = (id: string): TaxonomyNode | undefined => {
-    let n = byId.get(id)
-    for (let i = 0; n && n.kind !== 'interest' && i < 4; i++) n = n.parent ? byId.get(n.parent) : undefined
-    return n?.kind === 'interest' ? n : undefined
-  }
-  const relevant = new Set(
-    mappings
-      .filter((m) => m.relation === 'explores')
-      .filter((m) => {
-        const slug = interestOf(m.to)?.legacySlug
-        return !!slug && interestSlugs.includes(slug)
-      })
-      .map((m) => m.from),
-  )
-  if (relevant.size === 0) return groups
-  return [...groups.filter((g) => relevant.has(g.id)), ...groups.filter((g) => !relevant.has(g.id))]
-}

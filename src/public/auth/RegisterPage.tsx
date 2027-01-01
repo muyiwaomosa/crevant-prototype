@@ -6,7 +6,7 @@ import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, PasswordField, Unavailable } from './AuthUi'
 import { NAME_LOOKS_LIKE_PASSWORD, nameAndPasswordProblem } from '../../auth/credentialSafety'
-import { passwordProblem } from './SetPasswordPage'
+import { MIN_PASSWORD_LENGTH, passwordProblem, weakPasswordMessage } from './SetPasswordPage'
 import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
 import { completePolicySet, type ApprovedPolicy } from '../policies/approved'
@@ -465,7 +465,7 @@ export function RegisterPage({
     if (refusal) setError(refusal)
     else if (err.status === 429 || errCode === 'over_request_rate_limit' || errCode === 'over_email_send_rate_limit') setError('Too many attempts. Please wait a few minutes and try again.')
     else if (errCode === 'signup_disabled') setError("Registration isn't open yet. Please check back soon.")
-    else if (errCode === 'weak_password') setError('Choose a stronger password: longer, and not one that has appeared in a data breach.')
+    else if (errCode === 'weak_password') setError(weakPasswordMessage(err))
     else if (errCode === 'captcha_failed') setError("The security check didn't pass. Please try again.")
     else if (errCode === 'email_address_invalid') setError('Enter a valid email address.')
     // Anything else (including an address that already has an account) gets
@@ -525,7 +525,7 @@ export function RegisterPage({
           required
         />
         <Field id="email" name="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={`At least ${MIN_PASSWORD_LENGTH} characters.`} required />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>

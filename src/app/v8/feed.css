@@ -135,6 +135,25 @@
 :root[data-design-v3] .v8f-media [data-testid='photo-expand-hint'] {
   display: none;
 }
+/* A photo is never cropped (founder, Dec 31, 2026): its frame has its own shape (tileShape.ts frameRatio), and where the frame
+   is held shorter the photo is whole inside it, on the same photo blurred (cover.tsx). */
+:root[data-design-v3] .v8f-media [data-testid='post-photo'] img {
+  object-fit: contain;
+}
+:root[data-design-v3] .v8f-media[data-tall] [data-testid='post-photo'] {
+  background: none;
+}
+:root[data-design-v3] .v8f-media[data-tall='tall'] > .v8f-back {
+  display: none;
+}
+@media (min-width: 900px) {
+  :root[data-design-v3] .v8f-media [data-media-frame='photo'] {
+    max-height: 85vh !important;
+  }
+  :root[data-design-v3] .v8f-media[data-tall='tall'] > .v8f-back {
+    display: block;
+  }
+}
 /* A landscape one, whole, in a tall cover. */
 :root[data-design-v3] .v8f-cover[data-fit='stage'] {
   display: flex;
