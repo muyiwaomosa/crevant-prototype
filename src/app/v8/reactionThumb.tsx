@@ -6,7 +6,7 @@ import { usePhotoLinks } from '../media'
 import { useVideoLinks } from '../video'
 import { markMediaBroken } from '../mosaicGrid'
 import { personStyle } from './person'
-import { useSequencePoster, useTakeClipPicture, type TakeClipPicture } from './reactionPoster'
+import { useSequencePicture, useTakeClipPicture, type TakeClipPicture } from './reactionPoster'
 import { useFeaturesState } from '../onboarding'
 import { VideoFrame } from './videoFrame'
 import './reactionThumb.css'
@@ -158,13 +158,13 @@ export function useFrontIsPicture(d: ReactionThumbData): boolean {
 /** A recorded reaction's own picture (its first clip), or null when it has other media, or words. */
 function useClipPic(d: ReactionThumbData): Pic | null {
   // v8.3: a sequenced video reaction has no own media to sign; its first clip's poster stands in, so the front card
-  // always has a picture when the database says there is one (else the neutral video card, as for any video).
-  const seq = useSequencePoster(d.own ? null : d.id, d.sequence)
+  // always has a picture: without a poster, that clip's own frame over the neutral video card, as for any video.
+  const seq = useSequencePicture(d.own ? null : d.id, d.sequence)
   // A take that may be a recorded video reaction (no own media, nothing said): its first clip's poster, else that
   // clip's own frame, with a play badge. A take with no clips is a words reaction and keeps the words card.
   const clip = useTakeClip(d)
   return !d.own && d.sequence?.kind === 'video'
-      ? { src: seq, video: true, placeholder: !seq }
+      ? { src: seq?.poster ?? null, video: true, placeholder: !seq?.poster, frame: seq?.poster ? null : (seq?.frame ?? null) }
       : !d.own && clip
         ? { src: clip.poster, video: true, placeholder: !clip.poster, frame: clip.poster ? null : clip.frame }
         : null
