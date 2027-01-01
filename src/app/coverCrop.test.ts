@@ -12,18 +12,18 @@ describe('the ideal sizes, as plain guidance', () => {
       'Landscape (16:9) 1920 x 1080',
     ])
   })
-  it('names the nearest size for the video and what Home shows of it (Home holds 4:5 to 1.91:1)', () => {
+  it('names the nearest size for the video and what Discover shows of it (Home shows it whole)', () => {
     expect(MEDIA_RATIO_MIN).toBe(0.8)
     expect(MEDIA_RATIO_MAX).toBe(1.91)
     expect(coverGuide(720 / 1280)).toMatchObject({ shape: 'full-portrait', ideal: '1080 x 1920' })
-    expect(coverGuide(720 / 1280).note).toMatch(/middle 4:5 \(1080 x 1350\)/)
+    expect(coverGuide(720 / 1280).note).toMatch(/Home shows all of it\. Discover shows the middle/)
     expect(coverGuide(4 / 5)).toEqual({ shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: null, tile: null })
     expect(coverGuide(3 / 4).shape).toBe('portrait')
     expect(coverGuide(1)).toMatchObject({ shape: 'square', ideal: '1080 x 1080', note: null })
     expect(coverGuide(1280 / 720)).toMatchObject({ shape: 'landscape', ideal: '1920 x 1080', note: null })
     expect(coverGuide(4 / 3).shape).toBe('landscape')
-    // Wider than Home's frame: the middle shows.
-    expect(coverGuide(2.4).note).toMatch(/middle 1\.91:1/)
+    // Wider than Discover's tile: the middle shows there.
+    expect(coverGuide(2.4).note).toMatch(/^Discover shows the middle 16:9/)
     expect(coverGuide(Number.NaN).shape).toBe('landscape')
   })
 })
@@ -102,14 +102,14 @@ describe('the Thumbnail sheet\'s text is readable in both skins (WCAG AA 4.5:1)'
 describe('v8.3 the Thumbnail picker marks what a post tile shows (tileShape.ts)', () => {
   it('marks the middle 4:5 of a 9:16 video, the middle 16:9 of a 4:3 one, and nothing when the tile shows it whole', () => {
     expect(coverGuide(9 / 16).tile).toBeCloseTo(4 / 5)
-    expect(coverGuide(9 / 16).note).toMatch(/Home and Discover show the middle 4:5/)
+    expect(coverGuide(9 / 16).note).toMatch(/Discover shows the middle/)
     expect(coverGuide(4 / 3)).toMatchObject({ shape: 'landscape', note: expect.stringMatching(/Discover shows the middle 16:9/) })
     expect(coverGuide(4 / 3).tile).toBeCloseTo(16 / 9)
     expect(coverGuide(16 / 9).tile).toBeNull()
     expect(coverGuide(1920 / 1088).tile).toBeNull()
     expect(coverGuide(1).tile).toBeNull()
     expect(coverGuide(1.1)).toMatchObject({ shape: 'square', tile: 1 })
-    expect(coverGuide(2.4).note).toMatch(/Discover the middle 16:9/)
+    expect(coverGuide(2.4).note).toMatch(/Discover shows the middle 16:9/)
   })
   it('uses the tiles\' thresholds: square from 0.9:1, landscape from 1.2:1', () => {
     expect(coverGuide(0.89).shape).toBe('portrait')
