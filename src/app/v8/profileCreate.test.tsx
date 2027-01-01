@@ -268,6 +268,8 @@ describe("someone else's profile", () => {
     const { api } = makeApi(V3)
     renderAt('/app/u/noor', api)
     await waitFor(() => expect(within(screen.getByTestId('profile-grid')).getAllByTestId('grid-tile').length).toBeGreaterThan(1))
+    // The shape of a phone's photo, so one shows whole (founder, Jan 1, 2027); Discover keeps its squares.
+    expect(screen.getByTestId('profile-grid').querySelector('.v8g')!.hasAttribute('data-tall')).toBe(true)
     const empty = () => {
       const tile = screen.getByTestId('profile-grid').querySelector('[data-post-id="n1"]')
       return !!tile && !tile.textContent && !tile.querySelector('img, svg')
