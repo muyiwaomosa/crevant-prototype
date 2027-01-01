@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { authV8On, useAuthV8Dark } from '../public/auth/authV8'
 import { AuthV8Collage, AuthV8Wordmark } from '../public/auth/AuthV8Frame'
 import '../public/auth/authV8.css'
+import { SplitpostLogo } from '../logo/SplitpostLogo'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 
 /**
@@ -13,7 +14,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Poin
  * other first-run tips, so an interrupted member resumes where they left off;
  * "Let's get started" marks them seen and they never come back.
  *
- * The wording and the illustrations are locked: do not edit them.
+ * The wording and the illustrations are locked: do not edit them. The first
+ * screen shows the official logo itself (founder, Dec 31, 2026), not a drawing.
  */
 
 export const WELCOME_SCREEN_COUNT = 4
@@ -43,17 +45,6 @@ function saveWelcomeProgress(memberId: string, v: number | 'done') {
 
 // ---------------------------------------------------------------------------
 // The illustrations (locked geometry).
-
-export function WelcomeIllustration1() {
-  return (
-    <svg viewBox="0 0 240 125" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-testid="welcome-illustration-1">
-      <rect x="86" y="20" width="68" height="82" rx="15" fill="none" stroke="#FAF7F1" strokeWidth="2" />
-      <path d="M95 34 L145 34 L145 52 L95 65Z" fill="#FAF7F1" />
-      <path d="M95 74 L145 61 L145 88 L95 88Z" fill="#A8D9CF" />
-      <path d="M78 75 L162 53" stroke="#F6B888" strokeWidth="4" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 export function WelcomeIllustration2() {
   return (
@@ -107,7 +98,7 @@ const SCREENS: Screen[] = [
   {
     eyebrow: 'WELCOME TO SPLITPOST',
     headline: 'You deserve a split.',
-    illustration: <WelcomeIllustration1 />,
+    illustration: <SplitpostLogo className="mx-auto block h-28 w-28" />,
     body: (
       <>
         <p className={bodyClass}>You create. You watch. You connect. You support.</p>

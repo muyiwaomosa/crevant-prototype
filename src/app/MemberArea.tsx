@@ -67,10 +67,8 @@ import { CreateSheet } from './quickPicks'
  * First run (SP-ACT-001 R1.10, with the founder-approved onboarding
  * correction): the confirmation link, the four welcome screens (welcome.tsx,
  * once), the name (prefilled from registration), what brings you to
- * Splitpost, your interests, what matters to you right now (optional) and,
- * for members who create and share, what they share (firstRun.tsx; the
- * questions other than name and interests need the 08 switches), then
- * Discover. No tour on the way: it stays under Help. The optional consents
+ * Splitpost (needs the 08 switches), your interests and an optional profile
+ * picture (firstRun.tsx), then Discover. No tour on the way: it stays under Help. The optional consents
  * are asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
  * area's shell once the member can use the app; before that (no pilot
  * access, setup not finished) it stands alone, so members can always reach

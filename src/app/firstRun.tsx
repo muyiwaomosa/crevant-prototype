@@ -1,71 +1,55 @@
 import clsx from 'clsx'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Camera, Check } from 'lucide-react'
 import { Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type MyDetails } from './api'
 import type { IntroductionChoice, MyFocus } from './api/focus'
-import type { CreatorProfile } from './api/creatorProfile'
-import type { Taxonomy } from './api/taxonomy'
 import { useAppApi, useMyProfile } from './AppApiContext'
 import { AvatarEditor, PICTURE_UPDATED, PictureAvatar, useHasPicture } from './avatars'
-import { FocusConsentBox, PickChip } from './memberSetup'
-import {
-  EVERYDAY_GROUP,
-  INTRODUCTION,
-  LIFTED_TOPIC_LIMIT,
-  backgroundChoices,
-  focusToSave,
-  groupOf,
-  mattersGroups,
-  postKinds,
-  prefilledSubjects,
-  purposesOf,
-  relevantGroupsFirst,
-  subjectChoices,
-  type PreferencesFlow,
-} from './preferencesModel'
-import { InterestsSetup, SETUP_STEPS, SetupProgress, useTopics } from './profileDetails'
+import { INTRODUCTION, LIFTED_TOPIC_LIMIT, type PreferencesFlow } from './preferencesModel'
+import { InterestsSetup, SETUP_STEPS, SetupProgress } from './profileDetails'
 import { OfficialFollowNotice } from './official'
 
 /**
  * First run after the name step (founder-approved onboarding correction, on
- * SP-ACT-001 R1.10): what brings you to Splitpost, your interests, what
- * matters to you right now (optional) and, only for members who chose Create
- * and share, what they share; then an optional profile picture (founder
- * profile directive, section B3: always last, skippable, uses the same
- * avatar Edge Function as Edit profile); then Discover.
+ * SP-ACT-001 R1.10): what brings you to Splitpost and your interests; then
+ * an optional profile picture (founder profile directive, section B3: always
+ * last, skippable, uses the same avatar Edge Function as Edit profile); then
+ * Discover. "What matters to you right now?" and "What do you love to share?"
+ * were taken out (founder, Dec 31, 2026: they feel unnecessary when joining).
+ * What they saved is kept: What you share stays in Settings, and so does Make
+ * Splitpost yours while My Interests (ux13_my_interests) has not replaced it.
  *
  * Every question reuses what Settings already saves, with the same calls:
  *   * what brings you: app_set_member_introduction (memberPreferences.setIntroduction)
  *   * interests: app_set_profile_details (saveDetails), which also marks setup done
- *   * what matters: app_grant_focus_consent and app_set_focus_areas (private, never used for ads)
- *   * what you share: app_set_creator_profile (subjects, purposes and background; private until shown)
  *
- * The first, third and fourth need the 08 switches (focus_areas and
- * member_preferences; what you share also creator_profiles) and a data layer
- * with the preference calls. Without them (member Production today) first run
- * is the name and the interests, as before. Saving interests marks setup done
- * on the server, so which later step a member is on is remembered on this
- * device until they finish: an interrupted member resumes there.
+ * The first needs the 08 switches (focus_areas and member_preferences) and a
+ * data layer with the preference calls. Without them first run is the name,
+ * the interests and the picture. Saving interests marks setup done on the
+ * server, so the picture still to do is remembered on this device until they
+ * finish: an interrupted member resumes there.
  */
 
-type Stage = 'intention' | 'interests' | 'aspirations' | 'creator' | 'photo'
-type Later = 'aspirations' | 'creator' | 'photo'
+type Stage = 'intention' | 'interests' | 'photo'
 
 const stageKey = (memberId: string) => `splitpost.first-run.${memberId}`
 
-/** A step after interests still to do on this device ('aspirations', 'creator' or the optional 'photo'), or null. */
-export function pendingFirstRunStage(memberId: string): Later | null {
+/**
+ * The step after interests still to do on this device (the optional 'photo'), or null. A member interrupted on one of
+ * the two steps taken out ('aspirations', 'creator') goes on with the picture.
+ */
+export function pendingFirstRunStage(memberId: string): 'photo' | null {
   try {
     const v = window.localStorage.getItem(stageKey(memberId))
-    return v === 'aspirations' || v === 'creator' || v === 'photo' ? v : null
+    return v === 'aspirations' || v === 'creator' || v === 'photo' ? 'photo' : null
   } catch {
     return null
   }
 }
 
-function rememberStage(memberId: string, stage: Later | null) {
+function rememberStage(memberId: string, stage: 'photo' | null) {
   try {
     if (stage) window.localStorage.setItem(stageKey(memberId), stage)
     else window.localStorage.removeItem(stageKey(memberId))
@@ -75,7 +59,7 @@ function rememberStage(memberId: string, stage: Later | null) {
 }
 
 /** The step labels of the progress bar. */
-const LABELS = { name: SETUP_STEPS[0], intention: 'What brings you', interests: SETUP_STEPS[1], aspirations: 'What matters', creator: 'What you share', photo: 'Profile picture' }
+const LABELS = { name: SETUP_STEPS[0], intention: 'What brings you', interests: SETUP_STEPS[1], photo: 'Profile picture' }
 
 export function FirstRunFlow({
   memberId,
@@ -96,7 +80,6 @@ export function FirstRunFlow({
   // member has a picture by now, added on another device, so a finished step is never shown again.
   const [resumed, setResumed] = useState(false)
   const [intro, setIntro] = useState<IntroductionChoice[]>([])
-  const [interests, setInterests] = useState<string[]>(details.topics)
   useEffect(() => {
     if (!prefs) return
     let live = true
@@ -113,8 +96,7 @@ export function FirstRunFlow({
     if (focus === undefined || stage !== null) return
     setIntro(focus?.introduction ?? [])
     const pending = details.onboarded ? pendingFirstRunStage(memberId) : null
-    // The photo step needs no switch; the others resume only while their switches are on.
-    if (pending === 'photo' || (pending && focusOn)) {
+    if (pending) {
       setResumed(true)
       setStage(pending)
     }
@@ -133,14 +115,11 @@ export function FirstRunFlow({
       </main>
     )
 
-  const creates = focusOn && !!flow?.creator && intro.includes('create_share')
   // Founder directive B3: the optional photo step is always the last, immediately before the member enters Splitpost.
   const steps: Array<keyof typeof LABELS> = [
     'name',
     ...(focusOn ? (['intention'] as const) : []),
     'interests',
-    ...(focusOn ? (['aspirations'] as const) : []),
-    ...(creates ? (['creator'] as const) : []),
     'photo',
   ]
   const progress = (s: Stage) => ({ step: steps.indexOf(s) + 1, total: steps.length })
@@ -148,22 +127,6 @@ export function FirstRunFlow({
     rememberStage(memberId, null)
     onFinished()
   }
-  const after = (s: Stage) => {
-    const next: Stage | null =
-      s === 'intention'
-        ? 'interests'
-        : s === 'interests' && focusOn
-          ? 'aspirations'
-          : (s === 'interests' || s === 'aspirations') && creates
-            ? 'creator'
-            : s === 'photo'
-              ? null
-              : 'photo'
-    if (!next) return finish()
-    if (next === 'aspirations' || next === 'creator' || next === 'photo') rememberStage(memberId, next)
-    setStage(next)
-  }
-
   if (stage === 'intention')
     return (
       <IntentionStep
@@ -171,7 +134,6 @@ export function FirstRunFlow({
         initial={intro}
         onSaved={(chosen) => {
           setIntro(chosen)
-          // Create and share decides whether the last step is asked, so the next stage is worked out with the new answer.
           setStage('interests')
         }}
       />
@@ -182,14 +144,12 @@ export function FirstRunFlow({
         initial={details}
         lifted={flow ? { max: LIFTED_TOPIC_LIMIT } : undefined}
         progress={progress('interests')}
-        onDone={(t) => {
-          setInterests(t)
-          after('interests')
+        onDone={() => {
+          rememberStage(memberId, 'photo')
+          setStage('photo')
         }}
       />
     )
-  if (stage === 'aspirations') return <AspirationsStep progress={progress('aspirations')} interests={interests} focus={focus} onDone={() => after('aspirations')} />
-  if (stage === 'creator') return <CreatorStep progress={progress('creator')} interests={interests} onDone={() => after('creator')} />
   return <PhotoStep progress={progress('photo')} resumed={resumed} onDone={finish} />
 }
 
@@ -385,224 +345,6 @@ function IntentionStep({ progress, initial, onSaved }: { progress: { step: numbe
       {problem && <Message tone="error">{problem}</Message>}
       <div className="flex justify-end">
         <button type="button" disabled={busy || chosen.length === 0} onClick={() => void save()} className={buttonClass('primary')}>
-          {busy ? 'Saving…' : 'Continue'}
-        </button>
-      </div>
-    </StepFrame>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// What matters to you right now? (the private focus areas, app_set_focus_areas)
-
-function useTaxonomy() {
-  const api = useAppApi()
-  const [t, setT] = useState<Taxonomy | null | undefined>(undefined)
-  useEffect(() => {
-    const prefs = api.memberPreferences
-    if (!prefs) return setT(null)
-    let live = true
-    prefs.taxonomy().then(
-      (x) => live && setT(x && x.available ? x : null),
-      () => live && setT(null),
-    )
-    return () => {
-      live = false
-    }
-  }, [api])
-  return t
-}
-
-function SkipButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className={buttonClass('secondary')} data-testid="first-run-skip">
-      Skip for now
-    </button>
-  )
-}
-
-function AspirationsStep({ progress, interests, focus, onDone }: { progress: { step: number; total: number }; interests: string[]; focus: MyFocus | null; onDone: () => void }) {
-  const api = useAppApi()
-  const taxonomy = useTaxonomy()
-  const { topics } = useTopics()
-  const was = (focus?.consents ?? []).filter((c) => !c.endedAt).map((c) => c.dimension)
-  const [chosen, setChosen] = useState<string[]>((focus?.selections ?? []).map((s) => s.id))
-  const [consented, setConsented] = useState<string[]>(was)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  // The life areas only: interests were the step before.
-  const groups = useMemo(
-    () =>
-      taxonomy
-        ? relevantGroupsFirst(
-            mattersGroups(taxonomy.nodes, topics ?? null).filter((g) => g.id !== EVERYDAY_GROUP),
-            taxonomy.nodes,
-            taxonomy.mappings,
-            interests,
-          )
-        : [],
-    [taxonomy, topics, interests],
-  )
-  const priorities = (focus?.selections ?? []).filter((s) => s.priority).map((s) => s.id)
-  async function save() {
-    const prefs = api.memberPreferences
-    if (!prefs) return onDone()
-    setBusy(true)
-    setProblem(null)
-    try {
-      // As Settings › Make Splitpost yours saves them: consent first for a sensitive area, only when something in it is chosen.
-      for (const g of groups) {
-        if (g.consent && consented.includes(g.id) && !was.includes(g.id) && chosen.some((id) => groupOf(groups, id)?.id === g.id))
-          await prefs.grantFocusConsent(g.id, g.consent.textId)
-      }
-      const keep = consented.filter((d) => was.includes(d) || chosen.some((id) => groupOf(groups, id)?.id === d))
-      await prefs.setFocusAreas(focusToSave(groups, chosen, keep, priorities))
-    } catch (e) {
-      setProblem(messageFor(e))
-      setBusy(false)
-      return
-    }
-    onDone()
-  }
-  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
-  return (
-    <StepFrame progress={progress} label={LABELS.aspirations} optional title="What matters to you right now?" intro="Help us make Splitpost more relevant to you." testId="first-run-aspirations">
-      <p className="text-meta text-ink-600">Private to you and never used for ads. You can change these any time in Settings.</p>
-      {taxonomy === undefined && <Spinner label="Loading…" />}
-      {taxonomy === null && <Message tone="info">This isn't available right now. You can add it later in Settings.</Message>}
-      {groups.length > 0 && (
-        <div className="space-y-5" data-testid="aspirations-picker">
-          {groups.map((g) => {
-            const picked = g.choices.some((c) => chosen.includes(c.id))
-            return (
-              <fieldset key={g.id} data-group={g.id}>
-                <legend className="text-sm font-semibold text-ink-900">{g.heading}</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {g.choices.map((c) => (
-                    <PickChip key={c.id} on={chosen.includes(c.id)} onClick={() => toggle(c.id)}>
-                      {c.label}
-                    </PickChip>
-                  ))}
-                </div>
-                {g.consent && picked && (
-                  <FocusConsentBox
-                    words={g.consent.words}
-                    checked={consented.includes(g.id)}
-                    onChange={(on) => setConsented((c) => (on ? [...c, g.id] : c.filter((x) => x !== g.id)))}
-                  />
-                )}
-              </fieldset>
-            )
-          })}
-        </div>
-      )}
-      {problem && <Message tone="error">{problem}</Message>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SkipButton onClick={onDone} disabled={busy} />
-        <button type="button" disabled={busy || !taxonomy} onClick={() => void save()} className={buttonClass('primary')}>
-          {busy ? 'Saving…' : 'Continue'}
-        </button>
-      </div>
-    </StepFrame>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// What you share (the creator profile, app_set_creator_profile), only after Create and share.
-
-function CreatorStep({ progress, interests, onDone }: { progress: { step: number; total: number }; interests: string[]; onDone: () => void }) {
-  const api = useAppApi()
-  const taxonomy = useTaxonomy()
-  const [profile, setProfile] = useState<CreatorProfile | null | undefined>(undefined)
-  const [subjects, setSubjects] = useState<string[] | null>(null)
-  const [kinds, setKinds] = useState<string[]>([])
-  const [background, setBackground] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  useEffect(() => {
-    const prefs = api.memberPreferences
-    if (!prefs) return setProfile(null)
-    let live = true
-    prefs.myCreatorProfile().then(
-      (p) => live && setProfile(p),
-      () => live && setProfile(null),
-    )
-    return () => {
-      live = false
-    }
-  }, [api])
-  const nodes = taxonomy?.nodes ?? []
-  // Topics start from the interests just chosen (standard ones only), as Settings › What you share does.
-  useEffect(() => {
-    if (!taxonomy || profile === undefined || subjects !== null) return
-    const stored = (profile?.subjects ?? []).filter((s) => s.kind === 'interest').map((s) => s.id)
-    setSubjects(stored.length > 0 ? stored : prefilledSubjects(taxonomy.nodes, interests))
-    setBackground((profile?.background ?? []).filter((b) => !b.subject).map((b) => b.type))
-  }, [taxonomy, profile, subjects, interests])
-  const available = !!taxonomy && !!profile?.available
-  const chosenSubjects = subjects ?? []
-  async function save() {
-    const prefs = api.memberPreferences
-    if (!prefs || !available) return onDone()
-    setBusy(true)
-    setProblem(null)
-    try {
-      // Background stored with a subject (not offered here) is kept as it is.
-      const withSubject = (profile?.background ?? []).filter((b) => b.subject).map((b) => ({ type: b.type, subject: b.subject, consentTextId: b.consentTextId ?? null }))
-      const topicsKept = (profile?.subjects ?? []).filter((s) => s.kind === 'topic' && chosenSubjects.includes(nodes.find((n) => n.id === s.id)?.parent ?? '')).map((s) => s.id)
-      await prefs.saveCreatorProfile({
-        subjects: [...chosenSubjects, ...topicsKept],
-        purposes: purposesOf(kinds, nodes),
-        background: [...background.map((type) => ({ type })), ...withSubject],
-      })
-    } catch (e) {
-      setProblem(messageFor(e))
-      setBusy(false)
-      return
-    }
-    onDone()
-  }
-  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
-  const loading = taxonomy === undefined || profile === undefined || (available && subjects === null)
-  return (
-    <StepFrame progress={progress} label={LABELS.creator} optional title="What do you love to share?" intro="Private until you choose to show it. Change it any time in Settings › What you share." testId="first-run-creator">
-      {loading && <Spinner label="Loading…" />}
-      {!loading && !available && <Message tone="info">This isn't available right now. You can add it later in Settings.</Message>}
-      {!loading && available && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="What do you love to share?" data-testid="creator-subjects">
-            {subjectChoices(nodes).map((s) => (
-              <PickChip key={s.id} on={chosenSubjects.includes(s.id)} onClick={() => setSubjects(toggle(chosenSubjects, s.id))}>
-                {s.label}
-              </PickChip>
-            ))}
-          </div>
-          <fieldset data-testid="creator-kinds">
-            <legend className="font-display text-lg font-bold text-ink-900">How do you like to share?</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {postKinds(nodes).map((k) => (
-                <PickChip key={k.id} on={kinds.includes(k.id)} onClick={() => setKinds(toggle(kinds, k.id))}>
-                  {k.name}
-                </PickChip>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset data-testid="creator-background">
-            <legend className="font-display text-lg font-bold text-ink-900">What shapes your perspective?</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {backgroundChoices(nodes).map((b) => (
-                <PickChip key={b.id} on={background.includes(b.id)} onClick={() => setBackground(toggle(background, b.id))}>
-                  {b.label}
-                </PickChip>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      )}
-      {problem && <Message tone="error">{problem}</Message>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SkipButton onClick={onDone} disabled={busy} />
-        <button type="button" disabled={busy || loading} onClick={() => void save()} className={buttonClass('primary')}>
           {busy ? 'Saving…' : 'Continue'}
         </button>
       </div>

@@ -14,7 +14,7 @@ import { DESCRIPTION_MAX } from './api/creatorProfile'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
 import type { ObservedSummaryConsent } from './api/preferences'
 import type { TaxonomyNode } from './api/taxonomy'
-import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, relevantGroupsFirst, topicLimit, topicLimitProblem } from './preferencesModel'
+import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, topicLimit, topicLimitProblem } from './preferencesModel'
 import { TUNE_AFTER_VISITS } from './progressive'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it (visual first: a post has a photo).
@@ -361,13 +361,13 @@ async function skipPhoto() {
 }
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 
-describe('first run with the switches on: what brings you, interests, what matters, then (Create and share) what you share', () => {
+describe('first run with the switches on: what brings you, interests, then the optional picture', () => {
   it('what brings you is a multi-select of the three introductions, saved with app_set_member_introduction', async () => {
     const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
     renderAt('/app', api)
     expect(await screen.findByTestId('first-run-intention')).toBeTruthy()
     expect(screen.queryByTestId('welcome-screens')).toBeNull()
-    expect(progressText()).toBe('Step 2 of 5: What brings you')
+    expect(progressText()).toBe('Step 2 of 4: What brings you')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What brings you to Splitpost?')
     expect(screen.getByText('Select all that apply.')).toBeTruthy()
     const options = within(screen.getByRole('group')).getAllByRole('button')
@@ -381,7 +381,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     press('Continue')
     expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
     expect(calls).toContainEqual(['setIntroduction', ['learn_explore', 'connect']])
-    expect(progressText()).toBe('Step 3 of 5: Your interests')
+    expect(progressText()).toBe('Step 3 of 4: Your interests')
   })
 
   it('design_v2 (onboarding concept): the interests step asks "What do you want to see more of?", Continue first and full width, Skip still there', async () => {
@@ -405,7 +405,7 @@ describe('first run with the switches on: what brings you, interests, what matte
     await waitFor(() => expect(setup.getAttribute('data-look')).toBe('v8'))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
     expect(screen.getByTestId('interests-intro').textContent).toBe('Pick at least three. We use them for Discover and your first Clique ideas.')
-    expect(within(setup).getByText(/^Step 3 of 5/)).toBeTruthy()
+    expect(within(setup).getByText(/^Step 3 of 4/)).toBeTruthy()
     // The board's screen: no progress bar, no bottom skip; the tiles are the same toggle buttons.
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByTestId('interests-skip-bottom')).toBeNull()
@@ -439,14 +439,14 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toEqual(['gaming'])
   })
 
-  it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
+  it('interests have no limit and "You can always change these later."; then only the optional picture, and nothing about what matters or what you share', async () => {
     const calls: Call[] = []
     const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
     renderAt('/app', api)
     // Already answered: what brings you is not asked again.
     const setup = await screen.findByTestId('first-run-interests')
     expect(screen.queryByTestId('first-run-intention')).toBeNull()
-    expect(progressText()).toBe('Step 3 of 5: Your interests')
+    expect(progressText()).toBe('Step 3 of 4: Your interests')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
     expect(screen.getByText("Choose what you'd like to see more of.")).toBeTruthy()
     expect(await screen.findByText('You can always change these later.')).toBeTruthy()
@@ -455,128 +455,69 @@ describe('first run with the switches on: what brings you, interests, what matte
     for (const t of ['Food', 'Money', 'Tech', 'Music', 'Film', 'Comedy', 'Gaming']) press(t)
     expect(screen.getByTestId('topic-progress').textContent).toBe('7 chosen')
     press('Continue')
-    expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
+    expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
     const saved = calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails
     expect(saved.topics).toHaveLength(7)
-    expect(progressText()).toBe('Step 4 of 5: What matters')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What matters to you right now?')
-    expect(screen.getByText('Help us make Splitpost more relevant to you.')).toBeTruthy()
-    expect(screen.getByText(/never used for ads/)).toBeTruthy()
-    // The life areas only (interests were the step before), "Something else" left out.
-    await screen.findByTestId('aspirations-picker')
-    expect(screen.queryByText('Everyday life and fun')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Something else, or not sure yet' })).toBeNull()
-    press('Starting or running a business')
-    press('Budgeting and paying off debt')
-    // A sensitive area: its consent, unticked; nothing in it is saved until ticked.
-    const consent = screen.getByTestId('focus-consent')
-    expect((within(consent).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
-    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy()
-    press('Continue')
+    expect(progressText()).toBe('Step 4 of 4: Profile picture')
+    expect(screen.queryByText('What matters to you right now?')).toBeNull()
     await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
-    expect(calls).toContainEqual(['setFocusAreas', [{ id: 'dom.career.business', priority: false }]])
+    expect(names(calls)).not.toContain('setFocusAreas')
     expect(names(calls)).not.toContain('grantFocusConsent')
     expect(names(calls)).not.toContain('saveCreatorProfile')
   })
 
-  it('with consent ticked, a sensitive choice is saved after app_grant_focus_consent', async () => {
-    const calls: Call[] = []
-    const { api } = makeApi({ features: ALL_ON, onboarded: true, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
-    window.localStorage.setItem(`splitpost.first-run.${ME.id}`, 'aspirations')
-    renderAt('/app', api)
-    await screen.findByTestId('aspirations-picker')
-    press('Budgeting and paying off debt')
-    fireEvent.click(within(screen.getByTestId('focus-consent')).getByRole('checkbox'))
-    press('Continue')
-    await skipPhoto()
-    await screen.findByRole('heading', { name: 'Discover', level: 1 })
-    expect(calls).toEqual([
-      ['grantFocusConsent', 'dim.finances', 'focus-consent-finances-v1'],
-      ['setFocusAreas', [{ id: 'dom.finances.debt_budgeting', priority: false }]],
-    ])
-  })
-
-  it('Create and share adds what you share (app_set_creator_profile): topics from the interests, five ways to share, background without faith', async () => {
+  it('Create and share adds no step (founder, Dec 31): what you share stays in Settings', async () => {
     const { api, calls } = makeApi({ features: ALL_ON, onboarded: false })
     renderAt('/app', api)
     await screen.findByTestId('first-run-intention')
     press('Create and share')
     press('Continue')
     await screen.findByTestId('first-run-interests')
-    expect(progressText()).toBe('Step 3 of 6: Your interests')
+    expect(progressText()).toBe('Step 3 of 4: Your interests')
     fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
     press('Continue')
-    await screen.findByTestId('first-run-aspirations')
-    expect(progressText()).toBe('Step 4 of 6: What matters')
-    fireEvent.click(screen.getByTestId('first-run-skip'))
-    expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
-    expect(progressText()).toBe('Step 5 of 6: What you share')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you love to share?')
-    expect(await screen.findByRole('group', { name: 'How do you like to share?' })).toBeTruthy()
-    expect(screen.getByRole('group', { name: 'What shapes your perspective?' })).toBeTruthy()
-    // Topics start from the interests just chosen.
-    await waitFor(() => expect(pressed('Food & cooking')).toBe('true'))
-    expect(pressed('Money & business')).toBe('false')
-    expect(within(screen.getByTestId('creator-kinds')).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Teach and educate',
-      'Inspire and encourage',
-      'Share my life',
-      'Entertain',
-      'Start conversations',
-    ])
-    expect(within(screen.getByTestId('creator-background')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyday life'])
-    // No credentials and no separate creator registration.
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
-    press('Teach and educate')
-    press('Everyday life')
-    press('Continue')
-    // The optional photo step is last, after what you share.
     expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
-    expect(progressText()).toBe('Step 6 of 6: Profile picture')
+    expect(progressText()).toBe('Step 4 of 4: Profile picture')
     await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
-    expect(calls).toContainEqual(['saveCreatorProfile', { subjects: ['int.food'], purposes: ['pur.educate', 'pur.equip'], background: [{ type: 'bkg.everyday_life' }] }])
-    expect(names(calls)).not.toContain('setFocusAreas')
+    expect(names(calls)).toEqual(['setIntroduction', 'saveDetails'])
     expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
   })
 
-  it('interrupted after interests, the member resumes on the next step (not the welcome or the earlier steps); finished, first run never comes back', async () => {
+  it('interrupted after interests, the member resumes on the picture (not the welcome or the earlier steps); finished, first run never comes back', async () => {
     const calls: Call[] = []
-    const prefs = fakePrefs(calls)
-    const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs })
+    const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls) })
     renderAt('/app', api)
     await screen.findByTestId('first-run-intention')
     press('Create and share')
     press('Continue')
     await screen.findByTestId('first-run-interests')
     fireEvent.click(screen.getByTestId('interests-skip-top'))
-    await screen.findByTestId('first-run-aspirations')
-    // The tab closes here. Next visit: straight back to what matters.
-    cleanup()
-    renderAt('/app', api)
-    expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
-    expect(screen.queryByTestId('welcome-screens')).toBeNull()
-    fireEvent.click(screen.getByTestId('first-run-skip'))
-    await screen.findByTestId('first-run-creator')
-    cleanup()
-    renderAt('/app', api)
-    expect(await screen.findByTestId('first-run-creator')).toBeTruthy()
-    await screen.findByTestId('creator-kinds')
-    fireEvent.click(screen.getByTestId('first-run-skip'))
     await screen.findByTestId('first-run-photo')
-    // Interrupted again: the photo step comes back, and only it.
+    // The tab closes here. Next visit: straight back to the picture, and only it.
     cleanup()
     renderAt('/app', api)
     expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
+    expect(screen.queryByTestId('welcome-screens')).toBeNull()
     await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     cleanup()
     renderAt('/app', api)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
-    // Skip saved nothing on the optional steps.
     expect(names(calls)).toEqual(['setIntroduction', 'saveDetails'])
+  })
+
+  it.each(['aspirations', 'creator'])('a member interrupted on the step taken out (%s) goes on with the picture', async (stage) => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: ALL_ON, onboarded: true, calls, prefs: fakePrefs(calls, { focus: { introduction: ['create_share'] } }) })
+    window.localStorage.setItem(`splitpost.first-run.${ME.id}`, stage)
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
+    await skipPhoto()
+    expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
+    expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
   })
 
   for (const where of ['top', 'bottom'] as const) {
@@ -589,11 +530,10 @@ describe('first run with the switches on: what brings you, interests, what matte
       fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
       fireEvent.click(screen.getByRole('button', { name: 'Music' }))
       fireEvent.click(screen.getByTestId(`interests-skip-${where}`))
-      expect(await screen.findByTestId('first-run-aspirations')).toBeTruthy()
+      expect(await screen.findByTestId('first-run-photo')).toBeTruthy()
       // Skip puts off the rest of onboarding, not the member's choices: what they picked is saved, and nothing else.
       expect(names(calls)).toEqual(['saveDetails'])
       expect(calls[0][1]).toEqual({ identity: 'both', bio: 'Home cook', followReason: null, topics: ['food', 'music'] })
-      fireEvent.click(screen.getByTestId('first-run-skip'))
       await skipPhoto()
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       expect(names(calls)).toEqual(['saveDetails'])
@@ -616,15 +556,6 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(screen.queryByTestId('welcome-screens')).toBeNull()
     expect(screen.queryByTestId('first-run-intention')).toBeNull()
     expect(names(calls)).not.toContain('setIntroduction')
-  })
-
-  it('what matters lists the life areas related to the chosen interests first (needs matrix "explores"), hiding none', () => {
-    const groups = mattersGroups(NODES, null)
-    const nodes = [...NODES, node('top.side_hustles', 'topic', 'Side hustles', { parent: 'int.money' })]
-    const ordered = relevantGroupsFirst(groups, nodes, [{ from: 'dim.career', relation: 'explores', to: 'top.side_hustles' }], ['money'])
-    expect(ordered.map((g) => g.id)).toEqual(['dim.career', 'dim.relationships', 'dim.finances'])
-    expect(relevantGroupsFirst(groups, nodes, [{ from: 'dim.career', relation: 'explores', to: 'top.side_hustles' }], ['food'])).toEqual(groups)
-    expect(relevantGroupsFirst(groups, nodes, [], ['money'])).toEqual(groups)
   })
 })
 
@@ -1038,7 +969,6 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     fireEvent.click(await screen.findByRole('button', { name: 'Learn and explore' }))
     press('Continue')
     fireEvent.click(await screen.findByTestId('interests-skip-top'))
-    fireEvent.click(await screen.findByTestId('first-run-skip'))
     await skipPhoto()
     expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
     await settle()
@@ -1273,7 +1203,7 @@ describe('founder follow-up: first run order on member Production (switches on),
     }
   }
 
-  it('a new member goes: welcome screens, Name, Intention, Interests, Aspirations, Creator information (Create and share), the photo, then Discover; the new picture and the creator information show at once', async () => {
+  it('a new member goes: welcome screens, Name, Intention, Interests, the photo, then Discover; the new picture shows at once, and what they share once they choose it in Settings', async () => {
     freshDevice()
     const restore = stubPhotoDecoding()
     try {
@@ -1305,18 +1235,7 @@ describe('founder follow-up: first run order on member Production (switches on),
       order.push(progressText()!)
       fireEvent.click(await screen.findByRole('button', { name: 'Food' }))
       press('Continue')
-      // 5. Aspirations (optional).
-      await screen.findByTestId('first-run-aspirations')
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What matters to you right now?')
-      order.push(progressText()!)
-      fireEvent.click(screen.getByTestId('first-run-skip'))
-      // 6. Creator information (Create and share only).
-      await screen.findByTestId('first-run-creator')
-      order.push(progressText()!)
-      fireEvent.click(await screen.findByRole('button', { name: 'Teach and educate' }))
-      press('Everyday life')
-      press('Continue')
-      // 7. The optional photo, chosen and saved here.
+      // 5. The optional photo, chosen and saved here.
       const step = await screen.findByTestId('first-run-photo')
       expect(within(step).getByRole('heading', { level: 1 }).textContent).toBe("Let's put a face to your name.")
       order.push(progressText()!)
@@ -1324,22 +1243,20 @@ describe('founder follow-up: first run order on member Production (switches on),
       const editor = within(await screen.findByTestId('avatar-editor'))
       fireEvent.change(editor.getByTestId('avatar-file'), { target: { files: [new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' })] } })
       fireEvent.click(await editor.findByRole('button', { name: 'Save profile picture' }))
-      // 8. Discover.
+      // 6. Discover.
       expect(await screen.findByRole('heading', { name: 'Discover', level: 1 })).toBeTruthy()
       order.push('Discover')
       expect(order).toEqual([
         'welcome',
         'name',
-        // The total grows by one once "Create and share" is chosen (What you share is asked only then).
-        'Step 2 of 5: What brings you',
-        'Step 3 of 6: Your interests',
-        'Step 4 of 6: What matters',
-        'Step 5 of 6: What you share',
-        'Step 6 of 6: Profile picture',
+        'Step 2 of 4: What brings you',
+        'Step 3 of 4: Your interests',
+        'Step 4 of 4: Profile picture',
         'Discover',
       ])
-      expect(names(calls)).toEqual(expect.arrayContaining(['saveProfile', 'setIntroduction', 'saveDetails', 'saveCreatorProfile', 'uploadAvatar']))
-      expect(names(calls).indexOf('uploadAvatar')).toBeGreaterThan(names(calls).indexOf('saveCreatorProfile'))
+      expect(names(calls)).toEqual(expect.arrayContaining(['saveProfile', 'setIntroduction', 'saveDetails', 'uploadAvatar']))
+      expect(names(calls)).not.toContain('saveCreatorProfile')
+      expect(names(calls).indexOf('uploadAvatar')).toBeGreaterThan(names(calls).indexOf('saveDetails'))
       expect(window.localStorage.getItem(`splitpost.first-run.${ME.id}`)).toBeNull()
 
       // Without signing out or reloading: the picture is on the profile, its post card and the composer.
@@ -1349,18 +1266,26 @@ describe('founder follow-up: first run order on member Production (switches on),
       const card = await screen.findByTestId('post')
       await waitFor(() => expect(card.querySelector('img[src="https://pics.test/ada-new.jpg"]')).toBeTruthy())
       expect(screen.queryByTestId('profile-add-picture')).toBeNull()
-      // Creator information is private until the creator shows it (What you share, "Show on my profile"): nothing yet.
+      // Nothing about what they share was asked or shown yet.
       expect(screen.queryByTestId('profile-topics')).toBeNull()
       expect(screen.queryByTestId('profile-more-about')).toBeNull()
       fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
       await waitFor(() => expect(document.querySelector('main img[src="https://pics.test/ada-new.jpg"]')).toBeTruthy())
 
-      // Shown from What you share (the existing switches), it is on the profile at once.
+      // Chosen and shown from What you share (the existing controls), it is on the profile at once.
       fireEvent.click(screen.getAllByRole('link', { name: 'Profile' })[0])
       fireEvent.click(await screen.findByRole('link', { name: 'Edit profile' }))
       fireEvent.click(await screen.findByTestId('edit-creator-link'))
+      fireEvent.click(await screen.findByTestId('share-subjects-edit'))
+      const subjects = within(screen.getByTestId('share-subjects'))
+      fireEvent.click(subjects.getByRole('button', { name: 'Food & cooking' }))
+      fireEvent.click(subjects.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { subjects: ['int.food'] }]))
       fireEvent.click(await screen.findByTestId('share-subjects-show'))
       await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { subjects: true } }]))
+      await waitFor(() => expect((screen.getByTestId('share-kinds-show') as HTMLInputElement).disabled).toBe(false))
+      fireEvent.click(within(screen.getByTestId('share-kinds')).getByRole('button', { name: 'Teach and educate' }))
+      await waitFor(() => expect(calls.some((c) => c[0] === 'saveCreatorProfile' && Array.isArray((c[1] as { purposes?: string[] }).purposes))).toBe(true))
       await waitFor(() => expect((screen.getByTestId('share-kinds-show') as HTMLInputElement).disabled).toBe(false))
       fireEvent.click(screen.getByTestId('share-kinds-show'))
       await waitFor(() => expect(calls).toContainEqual(['saveCreatorProfile', { visibility: { purposes: true } }]))

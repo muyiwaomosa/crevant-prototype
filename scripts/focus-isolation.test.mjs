@@ -82,12 +82,12 @@ test('the in-context prompts use only the member-scoped preferences calls', () =
   assert.deepEqual(calls, ['myCreatorProfile', 'myFocus', 'setIntroduction'])
 })
 
-// Onboarding correction: first run saves what brings you and what matters with the member-scoped preferences calls
-// Settings uses, and nothing else.
+// First run saves what brings you with the member-scoped preferences call Settings uses, and nothing else (what matters
+// and what you share left first run on Dec 31, 2026).
 test('first run uses only the member-scoped preferences calls', () => {
   const src = readFileSync(join(ROOT, 'src/app/firstRun.tsx'), 'utf8')
   assert.ok(!/\.rpc\(|\.from\(|\.schema\(|supabase|getSupabase/.test(src), 'no database call of its own')
   assert.ok(!/^import (?!type )[^\n]*api\/focus['"]/m.test(src), 'types only from the focus api module')
   const calls = [...new Set([...src.matchAll(/\bprefs\.(\w+)\(/g)].map((m) => m[1]))].sort()
-  assert.deepEqual(calls, ['grantFocusConsent', 'myCreatorProfile', 'myFocus', 'saveCreatorProfile', 'setFocusAreas', 'setIntroduction', 'taxonomy'])
+  assert.deepEqual(calls, ['myFocus', 'setIntroduction'])
 })

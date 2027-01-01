@@ -5,8 +5,8 @@ import { Bridge, Eyebrow } from '../ui/Story'
 const copy = HOMEPAGE_COPY.how
 
 /**
- * HOW (Dec 29 rebuild): four steps, each beside a real screen of the
- * Splitpost app with illustrative sample people and data (labelled so).
+ * HOW (Dec 29 rebuild): four steps, each explained first and then shown
+ * (founder, Dec 31) on a real screen of the Splitpost app with illustrative sample people and data (labelled so).
  * Home is described as it is built: the people you follow, newest first,
  * no engagement ranking, Clique on top; never as guaranteed reach.
  */
@@ -20,13 +20,15 @@ export function How() {
         </h2>
         <ol className="mt-11 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
           {copy.steps.map((s) => (
-            <li key={s.id} id={`how-${s.id}`} data-testid={`how-step-${s.id}`} className="min-w-0">
-              <Phone id={s.picture} sizes="(min-width: 1024px) 260px, (min-width: 640px) 45vw, 260px" className="max-w-[260px] rounded-[30px] p-1.5" />
-              <span aria-hidden="true" className="mt-6 inline-grid h-9 w-9 place-items-center rounded-full bg-sp-primary font-extrabold text-white">
+            <li key={s.id} id={`how-${s.id}`} data-testid={`how-step-${s.id}`} className="flex min-w-0 flex-col">
+              <span aria-hidden="true" className="inline-grid h-9 w-9 place-items-center rounded-full bg-sp-primary font-extrabold text-white">
                 {s.number}
               </span>
               <h3 className="mt-3 font-sp-display text-xl font-extrabold">{s.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-lp-ink-2">{s.body}</p>
+              <div className="mt-auto pt-6">
+                <Phone id={s.picture} sizes="(min-width: 1024px) 260px, (min-width: 640px) 45vw, 260px" className="max-w-[260px] rounded-[30px] p-1.5" />
+              </div>
             </li>
           ))}
         </ol>
