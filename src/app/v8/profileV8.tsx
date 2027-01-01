@@ -375,7 +375,7 @@ export function V8Masonry({
 }) {
   return (
     <div className="v8p-grid" data-testid={testId}>
-      <ClassicGrid label={label}>
+      <ClassicGrid label={label} tall>
         {posts.map((p) => (
           <ProfileTile key={p.id} post={p} repost={reposts} sharer={sharer} action={action?.(p)} unavailable={unavailable?.(p) ?? false} mark={mark?.(p) ?? null} />
         ))}

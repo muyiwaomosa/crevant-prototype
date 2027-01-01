@@ -19,6 +19,13 @@
   aspect-ratio: 1;
   min-width: 0;
 }
+/* Profiles: a phone's photo whole, and heads kept in anything taller. */
+:root[data-design-v3] .v8g[data-tall] > .v8g-cell {
+  aspect-ratio: 3 / 4;
+}
+:root[data-design-v3] .v8g[data-tall] .v8g-pic :is(img, video) {
+  object-position: 50% 20%;
+}
 :root[data-design-v3] .v8g[data-lead] > .v8g-cell:first-child {
   grid-column: span 2;
   grid-row: span 2;
