@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { updateOnPull } from './appUpdate'
 import { loadsWaiting, refreshPage, workInProgress } from './pageRefresh'
 
 /** How far the finger pulls down, in CSS pixels, before letting go refreshes. */
@@ -64,6 +65,7 @@ function Puller() {
       const far = !!start && down >= PULL_DISTANCE
       stop()
       if (!far || !refreshPage()) return
+      updateOnPull()
       busy.current = true
       setSpinning(true)
       const began = Date.now()

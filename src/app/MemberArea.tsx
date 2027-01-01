@@ -41,6 +41,7 @@ import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
 import { usePageRefreshKey } from './pageRefresh'
 import { PullToRefresh } from './pullToRefresh'
+import { AppUpdate } from './appUpdate'
 import { REGISTRATION_MESSAGES } from './registrationMessages'
 import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
 import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
@@ -866,6 +867,7 @@ function MemberLayout() {
             </>
           )}
           {!chromeHidden && <PullToRefresh />}
+          <AppUpdate />
           <a
             href="#main"
             hidden={chromeHidden}
