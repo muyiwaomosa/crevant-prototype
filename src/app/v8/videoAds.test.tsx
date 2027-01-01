@@ -254,6 +254,22 @@ describe('where the ads are', () => {
     expect(marks()).toEqual([['360', '50%']])
   })
 
+  it('shows them without sound too, once the member chose to play; never while Home plays it by itself', async () => {
+    f.autoplay = true
+    plan = async () => ({ spots: [0, 4], ads: [ad('pesa_family')] })
+    await open()
+    main().muted = true
+    act(() => to(main(), 10))
+    expect(screen.queryByTestId('video-ad-marks')).toBeNull()
+    await press()
+    await skipAd()
+    act(() => to(main(), 11))
+    expect(main().muted).toBe(true)
+    expect(marks()).toHaveLength(1)
+    act(() => main().pause())
+    expect(label()).toBe('Ad at 4:00')
+  })
+
   it('none on a video with no ads in it', async () => {
     plan = async () => ({ spots: [0], ads: [ad('pesa_family')] })
     await open()

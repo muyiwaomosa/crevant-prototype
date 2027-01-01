@@ -509,7 +509,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             data-testid="post-video-player"
           />
         )}
-        {links && !broken && !ads.now && !mutedPlay && ads.breaks.length > 0 && <VideoAdMarks video={ref.current} breaks={ads.breaks} lengthMs={media.durationMs} chosen={auto.engaged} />}
+        {links && !broken && !ads.now && ads.breaks.length > 0 && <VideoAdMarks video={ref.current} breaks={ads.breaks} lengthMs={media.durationMs} chosen={auto.engaged} />}
         {ads.now && <VideoAd key={ads.now.key} ads={ads} ad={ads.now.ad} sound={ref.current?.muted === false} />}
         {links && mutedPlay && !broken && !bare && (
           <>
