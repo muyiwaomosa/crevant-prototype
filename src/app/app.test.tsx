@@ -17520,6 +17520,21 @@ describe('pull to refresh in an app opened from an iPhone home screen', () => {
     expect(home.mock.calls.length).toBe(calls)
   })
 
+  it('pulling also asks whether there is a newer app, and stays as it is when that can\'t be told', async () => {
+    document.head.insertAdjacentHTML('beforeend', '<link rel="modulepreload" href="/assets/index-old.js" id="running">')
+    const asked = vi.fn(async () => new Response('', { status: 503 }))
+    vi.stubGlobal('fetch', asked)
+    try {
+      const { heading } = await open(true)
+      pull(heading, 0, PULL_DISTANCE + 10)
+      fireEvent.touchEnd(heading)
+      await waitFor(() => expect(asked).toHaveBeenCalledWith('/', { cache: 'no-store' }))
+    } finally {
+      vi.unstubAllGlobals()
+      document.getElementById('running')!.remove()
+    }
+  })
+
   it('in a browser, which has its own, there is none', async () => {
     const { home, heading, calls } = await open(false)
     pull(heading, 0, PULL_DISTANCE + 50)
