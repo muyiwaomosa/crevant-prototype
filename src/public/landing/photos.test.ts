@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { WHO_PHOTO, USE_CASE_PHOTOS, PHOTOS, PHOTOS_TO_VERIFY, HERO_POST, HERO_PICTURES } from './photos'
+import { WHO_PHOTO, USE_CASE_PHOTOS, PHOTOS, PHOTOS_TO_VERIFY, INTEREST_TILE_PHOTOS, HERO_POST, HERO_PICTURES } from './photos'
 
 const PUBLIC = join(__dirname, '../../../public')
 const MEDIA = join(PUBLIC, 'media/landing')
@@ -20,12 +20,13 @@ function webpSize(buf: Buffer): { width: number; height: number } {
 }
 
 describe('homepage photos', () => {
-  const photos = Object.values(PHOTOS)
+  const register = Object.values(PHOTOS)
+  const photos = [...register, ...Object.values(INTEREST_TILE_PHOTOS)]
 
   // Since the Dec 29 rebuild the homepage pictures come from the site-media bucket (media.ts);
   // this register stays for the sign-in pages and the interest photos, which still use it.
   it('keeps the licensed photo register used by the sign-in pages and interest photos', () => {
-    expect(photos.map((p) => p.id)).toEqual(['creator-editing', 'supporter-phone', 'community-table', 'usecase-faith', 'usecase-growth', 'usecase-business'])
+    expect(register.map((p) => p.id)).toEqual(['creator-editing', 'supporter-phone', 'community-table', 'usecase-faith', 'usecase-growth', 'usecase-business'])
     expect(PHOTOS[WHO_PHOTO].id).toBe('supporter-phone')
     expect(Object.values(USE_CASE_PHOTOS).map((k) => PHOTOS[k].id)).toEqual(['usecase-faith', 'usecase-growth', 'usecase-business'])
   })
@@ -73,6 +74,13 @@ describe('homepage photos', () => {
       ['https://unsplash.com/photos/a-group-of-people-sitting-on-the-ground-looking-at-a-book-KXtTWJZgw8g', 'Meredith Spencer'],
       ['https://unsplash.com/photos/a-woman-explaining-something-to-a-group-of-people-XH8chLuj02g', 'Centre for Ageing Better'],
       ['https://unsplash.com/photos/woman-recording-herself-on-smartphone-in-office-MyQuDbteFsg', 'Afffect'],
+      // The interest tiles in first run (founder, Dec 31), listings read Dec 31.
+      ['https://unsplash.com/photos/close-up-of-a-hand-playing-guitar-outdoors-qjLIGSI2tiI', 'Thomas Marquize'],
+      ['https://unsplash.com/photos/ball-under-basketball-ring-BfphcCvhl6E', 'Markus Spiske'],
+      ['https://unsplash.com/photos/a-row-of-black-dumbbells-on-a-rack-in-a-gym-VJ2s0c20qCo', 'Samuel Girven'],
+      ['https://unsplash.com/photos/a-black-game-controller-on-a-wooden-surface-with-blue-and-orange-lighting-k4Akpt5-Sfk', 'Alexey Savchenko'],
+      ['https://unsplash.com/photos/hanged-top-on-brown-and-white-clothes-horse-TS--uNw-JqE', 'Alyssa Strohmann'],
+      ['https://unsplash.com/photos/macbook-pro-turned-on-Bd7gNnWJBkU', 'Andras Vas'],
     ])
   })
 

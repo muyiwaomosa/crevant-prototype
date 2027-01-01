@@ -7,7 +7,7 @@ import { AuthProvider } from '../../auth/AuthProvider'
 import { PublicRoutes } from '../PublicApp'
 import { RESET_SENT_MESSAGE } from './ForgotPasswordPage'
 import { readEmailLink } from './ConfirmPage'
-import { passwordProblem } from './SetPasswordPage'
+import { passwordProblem, weakPasswordMessage } from './SetPasswordPage'
 import { LINK_STATUS_WAIT_MS, refusalReason } from './RegisterPage'
 import { resetFunnelForTests } from '../../app/registrationFunnel'
 import { joiningDestination, storedJoiningDestination } from '../../auth/joiningDestination'
@@ -153,6 +153,20 @@ describe('choosing a password', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
     await waitFor(() => expect(client.auth.updateUser).toHaveBeenCalledWith({ password: 'correct horse 42' }))
     await waitFor(() => expect(where).toBe('/app'))
+  })
+
+  it('says why a password was refused: leaked elsewhere, too short, or too easy to guess (founder, Dec 31)', async () => {
+    expect(weakPasswordMessage({ code: 'weak_password', reasons: ['length'] })).toBe('Choose a longer password, with at least 10 characters.')
+    expect(weakPasswordMessage({ code: 'weak_password' })).toBe('This password is too easy to guess. Please choose a different one.')
+    const client = makeClient({ session: SESSION })
+    ;(client.auth.updateUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {}, error: { code: 'weak_password', reasons: ['pwned'], message: 'weak' } })
+    renderAt('/auth/set-password', client)
+    fireEvent.change(await screen.findByLabelText('New password'), { target: { value: 'correct horse 42' } })
+    fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'correct horse 42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    // Refused still: nothing is saved, and the message says what to do.
+    expect((await screen.findByRole('alert')).textContent).toMatch(/passwords leaked from other websites.*choose a different one/)
+    expect(where).not.toBe('/app')
   })
 
   it('blocks a short password before contacting Supabase', async () => {

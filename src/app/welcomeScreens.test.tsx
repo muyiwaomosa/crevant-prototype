@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { WelcomeGate, WelcomeScreens, welcomeProgress } from './welcomeScreens'
+import { SPLITPOST_LOGO_SRC } from '../logo/SplitpostLogo'
 
 /**
  * The four welcome screens (founder-approved onboarding correction): the
@@ -74,9 +75,10 @@ describe('the wording, verbatim', () => {
     expect(within(s).getByRole('heading', { level: 1 }).className).toMatch(/font-sp-display/)
     expect(within(s).getByRole('heading', { level: 1 }).className).toMatch(/text-sp-bg/)
     expect(within(s).getByText('Welcome to Splitpost.').className).toContain('text-sp-secondary')
-    // The illustration sits between the eyebrow and the headline.
-    const order = [...s.querySelectorAll('[data-testid="welcome-illustration-1"], h1, p')].map((e) => e.tagName.toLowerCase())
-    expect(order.slice(0, 3)).toEqual(['p', 'svg', 'h1'])
+    // The official logo (founder, Dec 31: the real logo, not a drawing) sits between the eyebrow and the headline.
+    const order = [...s.querySelectorAll('[data-testid="splitpost-logo"], h1, p')].map((e) => e.tagName.toLowerCase())
+    expect(order.slice(0, 3)).toEqual(['p', 'img', 'h1'])
+    expect(within(s).getByTestId('splitpost-logo').getAttribute('src')).toBe(SPLITPOST_LOGO_SRC)
     for (let i = 0; i < 3; i++) next()
     expect(within(current()).getByText('Post.').className).toContain('text-sp-secondary')
     expect(within(current()).getByText('Split.').className).toContain('text-sp-accent')
@@ -95,16 +97,10 @@ describe('the illustrations, locked geometry', () => {
 
   it('each SVG is exactly the approved drawing (viewBox and every element)', () => {
     render(<WelcomeScreens memberId={ID} onDone={() => {}} />)
-    for (const n of [1, 2, 3, 4]) {
+    for (const n of [2, 3, 4]) {
       expect(svg(n).getAttribute('viewBox')).toBe('0 0 240 125')
       expect(svg(n).getAttribute('aria-hidden')).toBe('true')
     }
-    expect(geometry(1)).toEqual([
-      ['rect', { x: '86', y: '20', width: '68', height: '82', rx: '15', fill: 'none', stroke: '#FAF7F1', 'stroke-width': '2' }],
-      ['path', { d: 'M95 34 L145 34 L145 52 L95 65Z', fill: '#FAF7F1' }],
-      ['path', { d: 'M95 74 L145 61 L145 88 L95 88Z', fill: '#A8D9CF' }],
-      ['path', { d: 'M78 75 L162 53', stroke: '#F6B888', 'stroke-width': '4', 'stroke-linecap': 'round' }],
-    ])
     expect(geometry(2)).toEqual([
       ['circle', { cx: '45', cy: '62', r: '25', fill: '#A8D9CF' }],
       ['circle', { cx: '45', cy: '55', r: '8', fill: '#2447A6' }],

@@ -67,8 +67,8 @@ const setSwitch = (f, on) =>
   sql(`update ops.feature_switches set enabled = ${on}, updated_at = now(), updated_by = '${ACTOR}' where feature = '${f}'`)
 
 // Register through a link, confirm the email, and name the account. Onboarding correction: after the four welcome
-// screens (walked by e2e/lib/welcome-screens.cjs) and the name, first run asks what brings you, interests, what matters
-// right now (optional) and, after Create and share, what you share; each saved with the call Settings uses.
+// screens (walked by e2e/lib/welcome-screens.cjs) and the name, first run asks what brings you and interests;
+// what matters and what you share are chosen in Settings (founder, Dec 31: not asked when joining).
 async function register(page, url, email, username, displayName) {
   await page.goto(url)
   await page.getByTestId('register-form').waitFor()
@@ -91,8 +91,7 @@ async function register(page, url, email, username, displayName) {
   await page.getByRole('button', { name: 'Continue' }).click()
 }
 // The rest of first run, then Discover. `intents`: what brings you (at least one). `topics`: interests (none: Skip).
-// `matters`: [life area, choice] pairs (none: Skip). `creator`: { kinds, background } after Create and share.
-async function firstRun(page, { intents, topics = [], matters = [], creator = null }) {
+async function firstRun(page, { intents, topics = [] }) {
   const intention = page.getByTestId('first-run-intention')
   await intention.getByRole('heading', { name: 'What brings you to Splitpost?' }).waitFor({ timeout: 15000 })
   for (const i of intents) await intention.getByRole('button', { name: i, exact: true }).click()
@@ -102,17 +101,6 @@ async function firstRun(page, { intents, topics = [], matters = [], creator = nu
   for (const t of topics) await box.getByRole('button', { name: t, exact: true }).click()
   if (topics.length) await box.getByRole('button', { name: 'Continue', exact: true }).click()
   else await box.getByRole('button', { name: 'Skip for now' }).first().click()
-  const matter = page.getByTestId('first-run-aspirations')
-  await matter.getByTestId('aspirations-picker').waitFor({ timeout: 15000 })
-  for (const [group, choice] of matters) await matter.locator(`fieldset[data-group="${group}"]`).getByRole('button', { name: choice, exact: true }).click()
-  await matter.getByRole('button', { name: matters.length ? 'Continue' : 'Skip for now', exact: true }).click()
-  if (creator) {
-    const share = page.getByTestId('first-run-creator')
-    await share.getByTestId('creator-kinds').waitFor({ timeout: 15000 })
-    for (const k of creator.kinds) await share.getByTestId('creator-kinds').getByRole('button', { name: k, exact: true }).click()
-    for (const b of creator.background ?? []) await share.getByTestId('creator-background').getByRole('button', { name: b, exact: true }).click()
-    await share.getByRole('button', { name: 'Continue', exact: true }).click()
-  }
   await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor({ timeout: 15000 })
   check('first run lands on Discover', page.url() === `${APP}/app/discover`, page.url())
 }
@@ -188,9 +176,8 @@ async function body(browser) {
   cur = C.page
   await register(C.page, `${APP}/register/${sql(`select ops.create_invitation_link('${ACTOR}', 'creator', 1)`)}`, email('c'), userC, 'Cora Wave')
   const c = idOf(email('c'))
-  // What she shares is asked in first run, after Create and share; topics start from her interests.
   const offered = { n: 0 }
-  await firstRun(C.page, { intents: ['Create and share'], topics: ['Food & cooking'], creator: { kinds: ['Teach and educate'], background: [] } })
+  await firstRun(C.page, { intents: ['Create and share'], topics: ['Food & cooking'] })
   // What brings her, as Settings › Make Splitpost yours shows it (the private store is read only through her own calls).
   await C.page.goto(`${APP}/app/settings/discover`)
   const introC = C.page.getByTestId('yours-intro')
@@ -203,13 +190,20 @@ async function body(browser) {
   await C.page.getByTestId('share-subjects-edit').click()
   const subjectsGroup = C.page.getByTestId('share-subjects').getByRole('group', { name: 'Topics' })
   const food = subjectsGroup.getByRole('button', { name: 'Food & cooking', exact: true })
-  check('C: Food & cooking, chosen in first run, is ticked in Settings, and she can change it', (await food.getAttribute('aria-pressed')) === 'true')
+  check('C: nothing she shares was chosen for her when she joined', (await food.getAttribute('aria-pressed')) === 'false')
   offered.n = await subjectsGroup.locator('button[aria-pressed]').count()
   // Registration offers the active subjects the member taxonomy read serves (the five proposed ones are for publishing).
   const active = Number(sql("select count(*) from taxonomy.nodes n join taxonomy.versions v on v.id = n.version_id and v.status = 'active' where n.kind = 'interest' and n.status = 'active'"))
   check(`C: every active subject (${active}) is offered to share, any can be chosen`, offered.n === active, String(offered.n))
-  check('C: Teach and educate, chosen in first run, is ticked in Settings',
-    (await C.page.getByTestId('share-kinds').getByRole('button', { name: /Teach and educate/ }).getAttribute('aria-pressed')) === 'true')
+  // She chooses what she shares here: Food & cooking, and Teach and educate.
+  await food.click()
+  await C.page.getByTestId('share-subjects').getByRole('button', { name: 'Save', exact: true }).click()
+  await C.page.getByTestId('share-subjects-edit').waitFor({ timeout: 15000 })
+  const teach = C.page.getByTestId('share-kinds').getByRole('button', { name: /Teach and educate/ })
+  await teach.click()
+  await C.page.getByTestId('share-kinds').locator('button[aria-pressed="true"]:not([disabled])', { hasText: 'Teach and educate' }).waitFor({ timeout: 15000 })
+  check('C: Food & cooking and Teach and educate, chosen in Settings, are saved there',
+    /Food & cooking/.test(await C.page.getByTestId('share-subjects').innerText()) && (await teach.getAttribute('aria-pressed')) === 'true')
   await goHome(C.page)
   check('C: registered through the invitation, a creator', sql(`select cohort || '|' || status from ops.member_access where user_id = '${c}'`) === 'creator|active')
   check('C: her interests and creator choices are stored as she made them (food; subject Food & cooking; teach and educate)',
@@ -221,14 +215,18 @@ async function body(browser) {
   cur = M.page
   await register(M.page, `${APP}/register/${sql(`select ops.create_invitation_link('${ACTOR}', 'fan', 1)`)}`, email('m'), userM, 'Milo Wave')
   const m = idOf(email('m'))
-  // What matters is asked in first run (optional); Right now stays in Settings › Make Splitpost yours.
-  await firstRun(M.page, { intents: ['Learn and explore'], topics: ['Food & cooking'], matters: [['dim.career', 'Building skills for work']] })
+  // What matters and Right now are in Settings › Make Splitpost yours.
+  await firstRun(M.page, { intents: ['Learn and explore'], topics: ['Food & cooking'] })
   await M.page.goto(`${APP}/app/settings/discover`)
   await M.page.getByTestId('yours-matters-edit').waitFor({ timeout: 15000 })
   const introM = M.page.getByTestId('yours-intro')
   check('M: what brings her is saved (Learn and explore, and nothing else)',
     (await introM.getByRole('button', { name: 'Learn and explore' }).getAttribute('aria-pressed')) === 'true'
       && (await introM.locator('button[aria-pressed="true"]').count()) === 1)
+  await M.page.getByTestId('yours-matters-edit').click()
+  await M.page.locator('fieldset[data-group="dim.career"]').getByRole('button', { name: 'Building skills for work', exact: true }).click()
+  await M.page.getByTestId('yours-matters-save').click()
+  await M.page.getByTestId('yours-matters-edit').waitFor({ timeout: 15000 })
   await M.page.getByTestId('yours-now-add').click()
   await M.page.getByTestId('yours-now').getByRole('group', { name: 'Right now' }).getByRole('button', { name: 'Building skills for work' }).click()
   await M.page.getByRole('button', { name: 'Remove Building skills for work from right now' }).waitFor({ timeout: 15000 })

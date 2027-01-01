@@ -136,8 +136,87 @@ export const PHOTOS = {
   }),
 } as const
 
+const UNSPLASH_CHECK_INTERESTS =
+  'Listing read Dec 31: photographer as credited, "Free to use under the Unsplash License" (not Unsplash+), no "Sponsored by" line, not marked AI-generated. Downloaded from the listing\'s images.unsplash.com file; cropped to 4:3, resized, converted to WebP and stripped of metadata; checked by eye for faces, logos and legible text at the size shown.'
+
+/** Photos for the interest tiles in first run (src/app/interestPhotos.ts), one per interest slug (founder, Dec 31). */
+export const INTEREST_TILE_PHOTOS = {
+  music: stock('Unsplash', {
+    id: 'interest-music',
+    base: '/media/landing/photos/interest-music',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'Close up of a hand playing guitar outdoors, in warm light.',
+    sourceUrl: 'https://unsplash.com/photos/close-up-of-a-hand-playing-guitar-outdoors-qjLIGSI2tiI',
+    photographer: 'Thomas Marquize',
+    photographerUrl: 'https://unsplash.com/@tomarquize',
+    verified: true,
+    verification: UNSPLASH_CHECK_INTERESTS,
+  }),
+  sports: stock('Unsplash', {
+    id: 'interest-sports',
+    base: '/media/landing/photos/interest-sports',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'A basketball dropping through the hoop in an arena.',
+    sourceUrl: 'https://unsplash.com/photos/ball-under-basketball-ring-BfphcCvhl6E',
+    photographer: 'Markus Spiske',
+    photographerUrl: 'https://unsplash.com/@markusspiske',
+    verified: true,
+    verification: `${UNSPLASH_CHECK_INTERESTS} The maker's mark on the ball is softened.`,
+  }),
+  fitness: stock('Unsplash', {
+    id: 'interest-fitness',
+    base: '/media/landing/photos/interest-fitness',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'A long row of dumbbells on a rack in a gym.',
+    sourceUrl: 'https://unsplash.com/photos/a-row-of-black-dumbbells-on-a-rack-in-a-gym-VJ2s0c20qCo',
+    photographer: 'Samuel Girven',
+    photographerUrl: 'https://unsplash.com/@samuelgirven',
+    verified: true,
+    verification: UNSPLASH_CHECK_INTERESTS,
+  }),
+  gaming: stock('Unsplash', {
+    id: 'interest-gaming',
+    base: '/media/landing/photos/interest-gaming',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'A game controller on a wooden table in blue and orange light.',
+    sourceUrl: 'https://unsplash.com/photos/a-black-game-controller-on-a-wooden-surface-with-blue-and-orange-lighting-k4Akpt5-Sfk',
+    photographer: 'Alexey Savchenko',
+    photographerUrl: 'https://unsplash.com/@alexxsvch',
+    verified: true,
+    verification: UNSPLASH_CHECK_INTERESTS,
+  }),
+  style: stock('Unsplash', {
+    id: 'interest-style',
+    base: '/media/landing/photos/interest-style',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'Knitwear and shirts in neutral colours hanging on a clothes rail.',
+    sourceUrl: 'https://unsplash.com/photos/hanged-top-on-brown-and-white-clothes-horse-TS--uNw-JqE',
+    photographer: 'Alyssa Strohmann',
+    photographerUrl: 'https://unsplash.com/@anotherlovely',
+    verified: true,
+    verification: UNSPLASH_CHECK_INTERESTS,
+  }),
+  tech: stock('Unsplash', {
+    id: 'interest-tech',
+    base: '/media/landing/photos/interest-tech',
+    widths: [640],
+    ratio: '4/3',
+    alt: 'A half open laptop lit by the colours of its own screen.',
+    sourceUrl: 'https://unsplash.com/photos/macbook-pro-turned-on-Bd7gNnWJBkU',
+    photographer: 'Andras Vas',
+    photographerUrl: 'https://unsplash.com/@wasdrew',
+    verified: true,
+    verification: UNSPLASH_CHECK_INTERESTS,
+  }),
+} as const
+
 /** Photos not yet verified on their listing: must be empty before the public site is published. */
-export const PHOTOS_TO_VERIFY = Object.values(PHOTOS).filter((p) => !p.verified)
+export const PHOTOS_TO_VERIFY = [...Object.values(PHOTOS), ...Object.values(INTEREST_TILE_PHOTOS)].filter((p) => !p.verified)
 
 export type PhotoKey = keyof typeof PHOTOS
 

@@ -75,7 +75,7 @@ bring the opt in back (docs/RECOVERY.md).
 
 ## 2. Sensitive focus areas (relationships and family, money, health, faith and purpose)
 
-**Where.** Onboarding step "What matters to you?" and the Discover settings
+**Where.** (The onboarding step was taken out on Dec 31, 2026.) The Discover settings
 page "What matters to you", under any group of choices in a high sensitivity
 life area, shown only once the member picks something in that area.
 
