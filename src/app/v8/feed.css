@@ -140,6 +140,11 @@
 :root[data-design-v3] .v8f-media [data-testid='post-photo'] img {
   object-fit: contain;
 }
+/* Nor is a video (founder, Jan 1, 2027). */
+:root[data-design-v3] .v8f-media video[data-fit],
+:root[data-design-v3] .v8f-media img[data-testid='post-video-handoff-cover'] {
+  object-fit: contain;
+}
 :root[data-design-v3] .v8f-media[data-tall] [data-testid='post-photo'] {
   background: none;
 }
@@ -147,7 +152,7 @@
   display: none;
 }
 @media (min-width: 900px) {
-  :root[data-design-v3] .v8f-media [data-media-frame='photo'] {
+  :root[data-design-v3] .v8f-media [data-media-frame] {
     max-height: 85vh !important;
   }
   :root[data-design-v3] .v8f-media[data-tall='tall'] > .v8f-back {

@@ -29,22 +29,23 @@ describe('picture shapes', () => {
 
 describe('the frame of a picture on its Home card and on its post page', () => {
   it('a photo keeps its own shape, so none of it is cut off; only one past 9:16 or 3:1 gets a frame of another shape', () => {
-    expect(frameRatio(photo(1200, 1600).media, true)).toBe(0.75)
-    expect(frameRatio(photo(900, 1600).media, true)).toBe(9 / 16)
-    expect(frameRatio(photo(1080, 1080).media, true)).toBe(1)
-    expect(frameRatio(photo(1600, 1200).media, true)).toBeCloseTo(4 / 3, 5)
-    expect(frameRatio(photo(1600, 640).media, true)).toBe(2.5)
-    expect(frameRatio(photo(720, 1600).media, true)).toBe(9 / 16)
-    expect(frameRatio(photo(1600, 200).media, true)).toBe(3)
+    expect(frameRatio(photo(1200, 1600).media)).toBe(0.75)
+    expect(frameRatio(photo(900, 1600).media)).toBe(9 / 16)
+    expect(frameRatio(photo(1080, 1080).media)).toBe(1)
+    expect(frameRatio(photo(1600, 1200).media)).toBeCloseTo(4 / 3, 5)
+    expect(frameRatio(photo(1600, 640).media)).toBe(2.5)
+    expect(frameRatio(photo(720, 1600).media)).toBe(9 / 16)
+    expect(frameRatio(photo(1600, 200).media)).toBe(3)
   })
-  it('a landscape or square video keeps its own shape; a tall one stops at 4:5 and a very wide one at 1.91:1', () => {
-    expect(frameRatio(video(1920, 1080).media, true)).toBeCloseTo(16 / 9, 5)
-    expect(frameRatio(video(1080, 1080).media, true)).toBe(1)
-    expect(frameRatio(video(720, 1280).media, true)).toBe(0.8)
-    expect(frameRatio(video(3000, 1000).media, true)).toBe(1.91)
+  it('a video keeps its own shape too, a tall one included', () => {
+    expect(frameRatio(video(1920, 1080).media)).toBeCloseTo(16 / 9, 5)
+    expect(frameRatio(video(1080, 1080).media)).toBe(1)
+    expect(frameRatio(video(720, 1280).media)).toBe(9 / 16)
+    expect(frameRatio(video(720, 1600).media)).toBe(9 / 16)
+    expect(frameRatio(video(3000, 1000).media)).toBe(3)
   })
   it('a picture of unknown size gets the ordinary 4:3 frame', () => {
-    expect(frameRatio(video(0, 0).media, true)).toBeCloseTo(4 / 3, 5)
-    expect(frameRatio(null, true)).toBeCloseTo(4 / 3, 5)
+    expect(frameRatio(video(0, 0).media)).toBeCloseTo(4 / 3, 5)
+    expect(frameRatio(null)).toBeCloseTo(4 / 3, 5)
   })
 })

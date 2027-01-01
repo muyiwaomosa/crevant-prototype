@@ -7,9 +7,8 @@
  * checks as every poster and photo: a full decode under limits and a fresh encode of at most 800 px), so it always has
  * the video's own shape: the player shows the cover, then the video, in the same frame.
  *
- * What the feed does with that shape (src/app/v8/HomeCard.tsx frameRatio, src/app/mediaFrame.ts): Home holds a
- * picture post between 4:5 (portrait) and 1.91:1 (landscape), filling the frame from the centre; a taller video
- * (9:16) shows its middle 4:5 in Home and whole on the post page. Discover's tiles fill fixed boxes from the centre.
+ * What the feed does with that shape (src/app/v8/tileShape.ts frameRatio): Home and the post page show the whole
+ * picture at its own shape. Discover's tiles fill fixed boxes from the centre.
  * The sizes below are guidance only: whatever is chosen is cropped to the video's shape here and checked as a photo.
  */
 
@@ -53,7 +52,7 @@ export function coverGuide(ratio: number): CoverGuide {
   const t = TILE_RATIO[shapeOf(r, 1) ?? 'landscape']
   const tile = Math.abs(r / t - 1) > 0.06 ? t : null
   if (r < 0.7) {
-    return { shape: 'full-portrait', label: 'Full portrait (9:16)', ideal: '1080 x 1920', note: 'Home and Discover show the middle 4:5 (1080 x 1350), so keep faces and words there.', tile }
+    return { shape: 'full-portrait', label: 'Full portrait (9:16)', ideal: '1080 x 1920', note: 'Home shows all of it. Discover shows the middle, so keep faces and words there.', tile }
   }
   if (r < TILE_SQUARE_FROM) return { shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: tile ? 'Discover shows the middle 4:5, so keep faces and words there.' : null, tile }
   if (r < TILE_LANDSCAPE_FROM) return { shape: 'square', label: 'Square (1:1)', ideal: '1080 x 1080', note: tile ? 'Discover shows the middle square, so keep faces and words there.' : null, tile }
@@ -61,7 +60,7 @@ export function coverGuide(ratio: number): CoverGuide {
     shape: 'landscape',
     label: 'Landscape (16:9)',
     ideal: '1920 x 1080',
-    note: r > 1.91 ? 'Home shows the middle 1.91:1 and Discover the middle 16:9, so keep faces and words there.' : tile ? 'Discover shows the middle 16:9, so keep faces and words there.' : null,
+    note: tile ? 'Discover shows the middle 16:9, so keep faces and words there.' : null,
     tile,
   }
 }
