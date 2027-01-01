@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import type { Post } from '../api'
 import { PostPhoto, usePhotoLinks } from '../media'
 import { PostVideo } from '../video'
-import { TILE_LANDSCAPE_FROM, frameRatio } from './tileShape'
+import { PHOTO_FRAME_MIN, TILE_LANDSCAPE_FROM, frameRatio } from './tileShape'
 import { postLook } from './postLook'
 import './feed.css'
 import './mix.css'
@@ -12,7 +12,7 @@ import './mix.css'
  * (who, and the menu) sits on the top of the picture and `children` (the caption, who reacted) on the foot, each on a
  * shade of its own, so white text reads on any photo (feed.css).
  *
- *   fill    a portrait or square photo or video fills the cover, at the shape it always had (frameRatio)
+ *   fill    a portrait or square photo is the cover, whole at its own shape; a video fills it, held to 4:5 (frameRatio)
  *   stage   a landscape one is shown whole at its own shape, never cropped to fit (founder, Dec 26), inside a tall cover;
  *           behind a photo is the same photo, blurred
  *   words   no picture: the words are the cover, on the standard blue or the colour the creator chose
@@ -41,6 +41,10 @@ export function V8Cover({
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
   const ratio = media ? frameRatio(media, true) : 0
   const fit = !media ? 'words' : ratio >= TILE_LANDSCAPE_FROM && !mix ? 'stage' : 'fill'
+  // A tall photo can be taller than its frame (feed.css caps it on a computer, and past 9:16 anywhere): it stays whole, with
+  // the same photo, blurred, beside it. "long" is past 9:16, where that shows on a phone too.
+  const own = media?.kind === 'photo' && media.width > 0 && media.height > 0 ? media.width / media.height : null
+  const tall = own === null || own >= 0.8 ? null : own < PHOTO_FRAME_MIN ? 'long' : 'tall'
   const cover = (
     <div
       className="v8f-cover"
@@ -54,7 +58,8 @@ export function V8Cover({
       {fit === 'stage' && media?.kind === 'photo' && <Backdrop postId={post.id} />}
       {media && (
         // The picture at the same shape and framing everywhere (frameRatio): opening a post never crops or zooms it.
-        <div className="v8f-media" data-testid={testId} data-ratio={ratio.toFixed(3)} style={{ '--v8h-ratio': String(ratio) } as CSSProperties}>
+        <div className="v8f-media" data-testid={testId} data-ratio={ratio.toFixed(3)} data-tall={tall ?? undefined} style={{ '--v8h-ratio': String(ratio) } as CSSProperties}>
+          {tall && <Backdrop postId={post.id} />}
           {media.kind === 'photo' ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
         </div>
       )}
