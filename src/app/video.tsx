@@ -28,7 +28,7 @@ import { formatDuration, formatMb, formatSeconds, originalMaxSeconds, prepareAnd
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
-import { useVideoAds, VideoAd } from './v8/videoAds'
+import { useVideoAds, VideoAd, VideoAdMarks } from './v8/videoAds'
 import { takeHandoff, useIsPostPage, writeHandoff, type PlaybackHandoff } from './playbackHandoff'
 
 /**
@@ -509,6 +509,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             data-testid="post-video-player"
           />
         )}
+        {links && !broken && !ads.now && !mutedPlay && ads.breaks.length > 0 && <VideoAdMarks video={ref.current} breaks={ads.breaks} lengthMs={media.durationMs} chosen={auto.engaged} />}
         {ads.now && <VideoAd key={ads.now.key} ads={ads} ad={ads.now.ad} sound={ref.current?.muted === false} />}
         {links && mutedPlay && !broken && !bare && (
           <>
