@@ -8,7 +8,7 @@ import { ChampionsAlongside } from './champions'
 import { fmt, prefersReducedMotion, qualifyingScore, useConnection } from './connection'
 import { HowToEarn, useEarningRules } from './earningRules'
 import { PausedNote, useCountUp } from './points'
-import { MEMBER_PROMISE, earnValues, multiplierList, revisedValues } from './guideCopy'
+import { MEMBER_PROMISE, earnValues, multiplierList, revisedValues, withoutComments } from './guideCopy'
 import { PictureAvatar } from './avatars'
 import { profilePath } from './components'
 import { STAGING_PREVIEW_BUILD } from '../build-flags'
@@ -87,6 +87,7 @@ export function SplitJourneyPage({
   footer: ReactNode
 }) {
   const connection = useConnection()
+  const active = connection?.active?.earning === true
   const livePoints = features.livePoints === true
   const rules = useEarningRules(true)
   const { hash, search } = useLocation()
@@ -194,9 +195,12 @@ export function SplitJourneyPage({
               <p className="sp3-split-disclaimer" data-testid="v3-split-disclaimer">
                 {livePoints && !paused && cards.length > 0 && (
                   <span data-testid="split-next-zero">
-                    {inForce
-                      ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
-                      : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
+                    {nothingLine(
+                      inForce
+                        ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
+                        : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.',
+                      active,
+                    )}
                   </span>
                 )}{' '}
                 <span data-testid="v3-split-disclaimer-simulated">{SPLIT_SIMULATED_LINE}</span>
@@ -629,6 +633,7 @@ const EARN_ICON: Record<EarnCardKey, typeof UserPlus> = { connect: UserPlus, eng
  * the engine in force awards (earnMoreCards); nothing while rewards are paused.
  */
 function EarnMore({ cards, paused, livePoints, inForce = false }: { cards: EarnCard[]; paused: boolean; livePoints: boolean; inForce?: boolean }) {
+  const active = useConnection()?.active?.earning === true
   if (paused)
     return (
       <p className="rounded-[18px] border border-hairline bg-card p-3.5 text-sm text-ink-700" data-testid="split-next-paused">
@@ -655,9 +660,12 @@ function EarnMore({ cards, paused, livePoints, inForce = false }: { cards: EarnC
       </ul>
       {livePoints && (
         <p className="m-0 text-caption text-ink-600" data-testid="split-next-zero">
-          {inForce
-            ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
-            : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
+          {nothingLine(
+            inForce
+              ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
+              : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.',
+            active,
+          )}
         </p>
       )}
     </section>
@@ -740,8 +748,12 @@ function SplitSamplePreview({ example, footer }: { example: SplitExampleKey; foo
   )
 }
 
+/** What earns nothing; while active points count (active_points), comments aren't among it. */
+const nothingLine = (line: string, active: boolean) => (active ? withoutComments(line) : line)
+
 /** With live_points on, the rules in force in brief (the earning rules read today's engine, so they are not shown). */
 function LiveRules() {
+  const active = useConnection()?.active?.earning === true
   return (
     <ul className="m-0 grid list-disc gap-1.5 pl-[18px] text-meta leading-normal text-ink-700" data-testid="split-live-rules">
       <li>
@@ -751,7 +763,7 @@ function LiveRules() {
       <li>As a creator, you earn when members give your new posts qualified views.</li>
       <li>A reaction shares eligible creator points 50/50 between the reaction’s creator and the original creator.</li>
       <li>A friend you invite earns you {LIVE_REFERRAL_POINTS} CP once, when they qualify.</li>
-      <li>Likes, comments, saves, reposts, passive scrolling and previews earn nothing.</li>
+      <li>{nothingLine('Likes, comments, saves, reposts, passive scrolling and previews earn nothing.', active)}</li>
       <li>Points are part of the pilot: they have no cash value and can’t be redeemed.</li>
     </ul>
   )
@@ -973,6 +985,7 @@ function tierName(tier: number, tiers: MyConnections['tiers']): string {
 
 /** With the revised engine in force: the rules in brief, from the server's own figures. */
 function RevisedRules({ data, reactions = true }: { data: MyConnections; reactions?: boolean }) {
+  const active = useConnection()?.active?.earning === true
   const v = revisedValues(data)
   const top = v.tiers[v.tiers.length - 1]
   return (
@@ -988,7 +1001,7 @@ function RevisedRules({ data, reactions = true }: { data: MyConnections; reactio
       </li>
       {reactions && <li>A reaction shares the creator side 50/50 between the reaction’s creator and the original creator.</li>}
       <li>A friend you invite earns you {LIVE_REFERRAL_POINTS} CP once, when they qualify.</li>
-      <li>Likes, saves, reposts, comments, scrolling, autoplay, previews and repeat engagement with the same post earn nothing.</li>
+      <li>{nothingLine('Likes, saves, reposts, comments, scrolling, autoplay, previews and repeat engagement with the same post earn nothing.', active)}</li>
       <li>Points are part of the pilot: they have no cash value and can’t be redeemed.</li>
     </ul>
   )

@@ -187,3 +187,36 @@ describe('livePointsInstalled: what the database says', () => {
     await expect(ask({ error: { code: '', message: 'TypeError: Failed to fetch', details: '', hint: '' } }).installed).rejects.toBeTruthy()
   })
 })
+
+describe('while active points count, nothing says that comments or creators earn nothing', () => {
+  const line = (each: number, aDay: number) => ({ each, aDay, points: 0, times: 0, today: 0, timesToday: 0 })
+  const active = { earning: true, total: 0, today: 0, kinds: { view: line(1, 500), clique: line(10, 5), comment: line(2, 10), return: line(2, 10) } }
+  const on = (earning: boolean) => {
+    const api = fakeApi(heldBack, { activePoints: earning, activePointsAvailable: true })
+    api.activePoints = async () => ({ ...active, earning })
+    return api
+  }
+  it('the guide lists the four ways with the server\u2019s figures', async () => {
+    show(on(true), '/app/guide')
+    const page = await screen.findByTestId('guide-page')
+    await screen.findByText('Leave a real comment')
+    for (const t of ['1 CP for each new person who sees a post of yours.', '10 CP for each creator you add, once.', '2 CP for a real comment', '2 CP for seeing something new']) expect(page.textContent).toContain(t)
+    expect(page.textContent).toContain('4 CP for each qualified view of a new post.')
+    expect(page.textContent).toContain('Reposts, likes and saves')
+    expect(page.textContent).not.toMatch(/saves and comments|reaction authors don\u2019t earn/)
+    expect(page.textContent).not.toMatch(LIVE_ONLY)
+  })
+  it('switched off again: today\u2019s guide', async () => {
+    show(on(false), '/app/guide')
+    const page = await screen.findByTestId('guide-page')
+    await settle()
+    expect(screen.queryByText('Leave a real comment')).toBeNull()
+    expect(page.textContent).toContain('Reposts, likes, saves and comments')
+  })
+  it('the tour\u2019s last stop follows', () => {
+    const stop = GUIDE_TOUR_STEPS.find((s) => s.key === 'split')!
+    const f = { schedule: null, progress: null, boost: null, livePoints: false }
+    expect(stop.body({ ...f, activePoints: true })).toMatch(/when people see your posts/)
+    expect(stop.body(f)).toMatch(/comments and reposts don\u2019t earn/)
+  })
+})
