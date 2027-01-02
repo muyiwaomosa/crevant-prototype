@@ -41,6 +41,7 @@ function fakeApi(o: Opts = {}) {
     champions: vi.fn(async (period: 'week' | 'month' | 'all') => (o.today ? o.today(period) : { period, showInChampions: false, me: null, rows: [] })),
   }
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     connectionProgress: async () => (o.p === undefined ? progress() : o.p) as ConnectionProgress,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],
@@ -473,7 +474,7 @@ describe('005D founder decisions (Dec 18): approximate points and the empty stat
       'Your place is waiting' +
         // Referral points count on no board (founder decision Dec 18, 2026; 20270130100000), so the invitation to take part
         // no longer suggests inviting friends.
-        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and sharing posts worth a view. The board fills in as members join.',
+        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing new posts from your Clique. The board fills in as members join.',
     )
     expect(screen.queryByTestId('champions-list')).toBeNull()
     expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')).toBe('false')

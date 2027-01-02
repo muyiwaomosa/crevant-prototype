@@ -44,6 +44,7 @@ const EDU = `splitpost.education.${ME.id}`
 
 function fakeApi(features: Partial<Features> | null, over: Partial<AppApi> = {}): AppApi {
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: vi.fn(async () => (features ? ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, ...features } as Features) : null)),
     me: vi.fn(async () => ({ cliqueCount: 0, postCount: 0, followingCount: 0 })),
     myMilestones: vi.fn(async () => ({ welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null })),

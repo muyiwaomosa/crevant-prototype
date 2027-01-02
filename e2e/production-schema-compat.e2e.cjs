@@ -16,7 +16,9 @@
 //   * a Control Center advertising field the database can't store: every text
 //     field and choice of the advertiser and campaign forms is filled with a
 //     marker, saved, and looked for in the stored row (PR #193 showed a
-//     delivery limit that member Production's function dropped).
+//     delivery limit that member Production's function dropped);
+//   * My Split or the guide stating points rules whose engine this database
+//     lacks while the live_points switch is on, as on member Production.
 // Local test databases only (it refuses anything else).
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
@@ -448,6 +450,25 @@ async function main() {
     console.log(`(founder: followed ${n} more links)`)
     await s.ctx.close()
   }
+
+  // The points rules (founder, Jan 2, 2027): member Production has live_points on while the engine behind it is held
+  // back. With the same switches on this database, which lacks that engine too, every screen states today's rules.
+  if (sql("select to_regprocedure('public.app_my_qualification()') is null") === 't') {
+    sql("update ops.feature_switches set enabled = true where feature in ('live_points', 'split_journey', 'guide_v2', 'reaction_identity', 'reactions', 'clique_loyalty')")
+    const s = await session('points rules', `ca-${RUN}@example.test`)
+    const today = (testid, attr, want) => async () => {
+      const el = s.page.getByTestId(testid)
+      await el.waitFor({ timeout: 15000 }).catch(() => {})
+      if (!(await el.count())) return `no ${testid}`
+      const got = await el.getAttribute(attr)
+      if (got !== want) return `${attr} is ${got}, expected ${want}`
+      const live = /50\s*\/\s*50|4, 6, 8|4–15|15 CP|creators earn the same/i.exec(await s.page.locator('main').innerText())
+      return live ? `states a rule nothing here awards: "${live[0]}"` : ''
+    }
+    await s.visit('My Split states today’s rules', '/app/split', { tabs: false, extra: today('split-journey', 'data-live-points', 'off') })
+    await s.visit('The guide states today’s rules', '/app/guide', { tabs: false, extra: today('guide-page', 'data-engine', 'current') })
+    await s.ctx.close()
+  } else console.log('(the live points engine is installed on this database: the held-back wording is not checked)')
 
   await browser.close()
   const fails = results.filter((r) => !r.ok)

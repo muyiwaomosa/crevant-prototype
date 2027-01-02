@@ -48,6 +48,7 @@ function qualification(over: Record<string, unknown> = {}): MyQualification {
 function fakeApi(o: { features?: Partial<Features>; p?: ConnectionProgress | null; qualification?: MyQualification | null } = {}) {
   const features = { ...BASE, ...o.features } as Features
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     connectionProgress: async () => (o.p === undefined ? progress() : o.p) as ConnectionProgress,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],

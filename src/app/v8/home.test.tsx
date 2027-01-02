@@ -75,6 +75,7 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }) as never,
     feedbackAccess: async () => ({ available: true, founder: false }),
     moderationAccess: async () => ({ available: true, moderator: false }),
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, reactions: true, reactionsAvailable: true, designV2: true, designV3: true, ...switches }) as Features,
     myNotices: async () => [],
     relationships: async () => clique,

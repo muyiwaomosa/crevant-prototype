@@ -61,6 +61,7 @@ export function sp005uiOverrides(o: { me: Person; priya: Person; lena: Person; m
   const info = (reaction: PostReactionInfo['reaction']): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction })
   const pieces: TakePiece[] = [{ position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 3000 }]
   return {
+    livePointsInstalled: async () => revised, // the revised engine, as on Staging
     features: async () => features,
     feed: async (before?: unknown) => (before ? [] : posts),
     homeFeed: async (before?: unknown) => (before ? [] : posts),

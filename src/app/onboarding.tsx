@@ -195,6 +195,34 @@ export function FirstPostGuide() {
 const featureCache = new WeakMap<AppApi, Promise<Features | null>>()
 /** The answer once it is in (SP-UX-002 v1.3 S3: read synchronously so a page coming back renders its kept state at once). */
 const featureAnswers = new WeakMap<AppApi, Features | null>()
+/** Screens showing the switches, told when livePoints is settled after the first answer. */
+const featureListeners = new WeakMap<AppApi, Set<(f: Features | null) => void>>()
+function onFeatures(api: AppApi, listen: (f: Features | null) => void): () => void {
+  const all = featureListeners.get(api) ?? new Set()
+  featureListeners.set(api, all)
+  all.add(listen)
+  return () => void all.delete(listen)
+}
+/**
+ * The live_points switch says what the founder chose; the rules that award points are whatever is installed. The two
+ * differ on member Production, where the switch is on and the engine is held back. So livePoints is true in the app
+ * only once the database has shown it has the engine: never on a promise nothing keeps. The other switches are
+ * answered at once and never wait for this. If it can't be told, today's rules are shown, which promise less.
+ */
+function settleLivePoints(api: AppApi, x: Features | null): Features | null {
+  if (x?.livePoints !== true || typeof api.livePointsInstalled !== 'function') return x
+  const ask = (left: number): Promise<boolean> =>
+    Promise.resolve()
+      .then(() => api.livePointsInstalled!())
+      .catch(() => (left > 0 ? new Promise<boolean>((ok) => setTimeout(() => ok(ask(left - 1)), left === 2 ? 400 : 1200)) : false))
+  void ask(2).then((installed) => {
+    const settled: Features = { ...x, livePoints: installed, livePointsPending: false }
+    featureAnswers.set(api, settled)
+    featureCache.set(api, Promise.resolve(settled))
+    featureListeners.get(api)?.forEach((tell) => tell(settled))
+  })
+  return { ...x, livePoints: false, livePointsPending: true }
+}
 export function loadFeatures(api: AppApi): Promise<Features | null> {
   let p = featureCache.get(api)
   if (!p) {
@@ -208,7 +236,8 @@ export function loadFeatures(api: AppApi): Promise<Features | null> {
           : Promise.reject(new Error('features unavailable')),
       )
     const mine: Promise<Features | null> = read(2).then(
-      (x) => {
+      (answer) => {
+        const x = settleLivePoints(api, answer)
         featureAnswers.set(api, x)
         return x
       },
@@ -237,17 +266,20 @@ export function useFeaturesState(): Features | null | undefined {
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = onFeatures(api, (x) => live && setF(x))
     // FA-05: when the read failed (not answered null by a server without the switches), a screen that stays open
     // asks again a little later, up to three times, instead of keeping the earlier layouts until a reload.
     const ask = (tries: number) =>
       loadFeatures(api).then((x) => {
         if (!live) return
-        setF(x)
+        // livePoints may have been settled since this answer: the newest one wins.
+        setF(peekFeatures(api) ?? x)
         if (x === null && !featureAnswers.has(api) && tries > 0) timer = setTimeout(() => ask(tries - 1), 3000)
       })
     void ask(3)
     return () => {
       live = false
+      stop()
       if (timer) clearTimeout(timer)
     }
   }, [api])
@@ -260,9 +292,11 @@ export function useFeatures(): Features {
   const [f, setF] = useState<Features | null>(() => peekFeatures(api) ?? null)
   useEffect(() => {
     let live = true
-    loadFeatures(api).then((x) => live && setF(x))
+    const stop = onFeatures(api, (x) => live && setF(x))
+    loadFeatures(api).then((x) => live && setF(peekFeatures(api) ?? x))
     return () => {
       live = false
+      stop()
     }
   }, [api])
   return f ?? { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true }
