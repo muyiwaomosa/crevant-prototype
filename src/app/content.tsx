@@ -1052,8 +1052,9 @@ export function ShareAction({ post }: { post: Post }) {
     const query = new URLSearchParams()
     if (code) query.set('r', code)
     if (token) query.set('s', token)
-    const qs = query.toString()
-    return { url: `${window.location.origin}/p/${post.id}${qs ? `?${qs}` : ''}`, token }
+    // Give chats a fresh URL after the generic preview rollout. Keep it stable across shares.
+    query.set('v', '2')
+    return { url: `${window.location.origin}/p/${post.id}?${query.toString()}`, token }
   }
 
   function afterShare(token: string | null, channel: 'copy_link' | 'share_sheet') {
