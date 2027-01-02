@@ -5,7 +5,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { getSupabase } from '../auth/client'
 import { relativeTime } from '../lib/time'
 import { LinkedText } from '../lib/linkify'
-import { SplitpostLogo } from '../logo/SplitpostLogo'
 import { registrationOpenHere } from './auth/RegisterPage'
 import { REGISTRATION_CODE, rememberRegistrationCode } from '../app/registration'
 
@@ -127,27 +126,18 @@ export function PublicPostPage() {
 
 export function SharedPostView({ state, ref_, memberPath, registrationOpen }: { state: State; ref_: string | null; memberPath?: string; registrationOpen?: boolean }) {
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="border-b border-ink-100 bg-white">
-        <div className="mx-auto flex h-14 max-w-xl items-center gap-2 px-4">
-          <a href="https://www.splitpost.ca/" className="inline-flex min-h-11 items-center gap-2 font-display text-lg font-extrabold text-ink-900">
-            <SplitpostLogo className="size-8" />
-            Splitpost
-          </a>
+    // The address's own layout gives the header and the main landmark.
+    <div className="mx-auto max-w-xl sm:px-4 sm:py-6">
+      {state.kind === 'loading' && <p className="p-4 text-ink-600">Loading the post…</p>}
+      {state.kind === 'busy' && <p className="p-4 text-ink-700">Lots of people are looking right now. Please try again in a minute.</p>}
+      {state.kind === 'gone' && (
+        <div className="bg-white p-5">
+          <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
+          <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
+          <JoinActions ref_={ref_} next={memberPath} joinTo={memberPath} registrationOpen={registrationOpen} />
         </div>
-      </header>
-      <main className="mx-auto max-w-xl sm:px-4 sm:py-6">
-        {state.kind === 'loading' && <p className="p-4 text-ink-600">Loading the post…</p>}
-        {state.kind === 'busy' && <p className="p-4 text-ink-700">Lots of people are looking right now. Please try again in a minute.</p>}
-        {state.kind === 'gone' && (
-          <div className="bg-white p-5">
-            <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
-            <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
-            <JoinActions ref_={ref_} next={memberPath} joinTo={memberPath} registrationOpen={registrationOpen} />
-          </div>
-        )}
-        {state.kind === 'ok' && <Shared post={state.post} ref_={ref_} memberPath={memberPath} registrationOpen={registrationOpen} />}
-      </main>
+      )}
+      {state.kind === 'ok' && <Shared post={state.post} ref_={ref_} memberPath={memberPath} registrationOpen={registrationOpen} />}
     </div>
   )
 }
