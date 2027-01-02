@@ -8,7 +8,7 @@ const copy = HOMEPAGE_COPY.invitation
 const pilot = HOMEPAGE_COPY.pilot
 
 /**
- * The invitation (Dec 29 rebuild): the hook once more, the one call to
+ * The invitation (Jan 2, 2027): what would you create, the one call to
  * action, then every pilot disclosure (BRD-10) right under it, so the limits
  * sit next to signup and are always visible.
  */
@@ -19,7 +19,12 @@ export function Invitation() {
         <h2 id="invitation-title" className="mx-auto max-w-[20ch] font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
           {copy.headline}
         </h2>
-        <div data-testid="invitation-body" className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-lp-ink-2">
+        <ul data-testid="invitation-ideas" className="mx-auto mt-6 grid max-w-2xl gap-2 font-sp-display text-xl font-extrabold leading-snug text-sp-primary">
+          {copy.ideas.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ul>
+        <div data-testid="invitation-body" className="mx-auto mt-5 max-w-xl space-y-2 text-lg leading-relaxed text-lp-ink-2">
           {copy.body.map((b) => (
             <p key={b}>{b}</p>
           ))}
@@ -30,7 +35,10 @@ export function Invitation() {
         >
           {waitlistCta()} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-        <p data-testid="invitation-disclosure" className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-lp-ink-2">
+        <p data-testid="invitation-first" className="mt-4 font-semibold">
+          {copy.first}
+        </p>
+        <p data-testid="invitation-disclosure" className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-lp-ink-2">
           {copy.disclosure}
         </p>
         {/* The founder sign-off, beneath the invitation. */}

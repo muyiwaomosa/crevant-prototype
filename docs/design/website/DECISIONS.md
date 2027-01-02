@@ -276,3 +276,27 @@ except the waitlist function (`scripts/check-site-bundle.mjs` unchanged).
 - **Footer**: the logo's turquoise (`sp-secondary`, #a8d9cf) with dark text, replacing the royal blue. It appears on every public page.
 
 All three are AI-generated photographs of fictional people under the same rules as section 10 (no text, logos or real people; the page notice says so). They are added to `site-media/v1` (6 new files, 20 in all); the 14 existing files are unchanged.
+
+## 12. New homepage copy: a career people can plan for (founder, Jan 2, 2027)
+
+The founder supplied the full homepage copy. It replaces the words of sections 10 and 11; their rules on photos, hosting and amounts still hold. The message: content creation can be a career people can plan for, and what Splitpost stands against is unpredictability.
+
+| Part | On the page |
+| --- | --- |
+| Hook | "Tired of posting and hoping?" with "You shouldn't have to go viral to make a living. Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time." under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
+| Why | Four beats (reach, income, losing what you built, originality). The pyramid beat is gone, and with it H5 and its counsel item |
+| Who | Six creators, named by what they struggle with |
+| Where | Four promises, then how the income adds up (founder direction after seeing the page, Jan 2): recurring support from members and supporters is the foundation, and the 50/50 ad split is a smaller supplement on top, then the founder's goal ("Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY."). Both are the long-term vision, with the disclosure right under them |
+| How | Seven steps. Memberships do not exist yet, so that step always carries a visible "Planned" label; its drawing shows no amounts |
+| Creator Protection (new) | Four commitments the app already keeps (notices with a reason, one appeal per notice, restoring what an overturned decision removed), with a link to the Community Standards in the app |
+| Invitation | "What would you create if you could do it full-time?" |
+
+Kept from before: the line that followers choose when they open the app, the app screen and photo notices, the pilot disclosures and the founder's sign-off.
+
+Founder-locked exceptions are now five exact sentences, listed in `FOUNDER_LOCKED_EXCEPTIONS`: "You shouldn't have to go viral to make a living." (the hook), "You earn an income you can't plan around." (other platforms today), "50% for creators.", "50% for Splitpost." (the long-term vision) and "Your post doesn't need to go viral to earn its place there." (the Home feed). No check was loosened. Counsel review is still pending.
+
+The public bundle check now allows a second exact member app address, `https://app.splitpost.ca/community-standards`. Any other path, query or host is still refused.
+
+Not decided, so not on the page: the Full-Time Calculator, a new tagline (the footer keeps "Every Post. A Better Split.") and a separate Creator Protection Commitment document.
+
+Colour (founder, Jan 2, 2027): the navy background of WHERE was too dark. WHERE is now soft blue with white cards, and the two other navy cards (the WHY closing statement and one WHO card) are royal blue and coral.

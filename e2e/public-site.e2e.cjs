@@ -22,6 +22,7 @@ const SECURITY_HEADERS = Object.fromEntries(vercel.headers.find((h) => h.source 
 // Member pages that exist in the full app. In the site build every one of
 // them must be the public "not found" page, with nothing to type into.
 const MEMBER_SIGN_IN = 'https://app.splitpost.ca/sign-in'
+const COMMUNITY_STANDARDS = 'https://app.splitpost.ca/community-standards'
 const MEMBER_PATHS = ['/sign-in', '/sign-in?next=%2Fapp', '/forgot-password', '/auth/confirm', '/auth/confirm#token_hash=abc&type=invite', '/auth/set-password', '/app', '/app/account', '/app/anything']
 
 // The homepage pictures live in the public site-media bucket, never in this
@@ -234,9 +235,9 @@ async function newContext(browser, options = {}) {
       await ctx.close()
     }
 
-    // 5b. The Splitpost homepage (rebuild of Dec 29), from the smallest phone
+    // 5b. The Splitpost homepage (founder's copy of Jan 2, 2027), from the smallest phone
     //     to a wide desktop: every section in order, no sideways scrolling, the
-    //     three creator cards reflow, the limits sit beside the claims they
+    //     six creator cards reflow, the limits sit beside the claims they
     //     qualify, every picture loads, and the app screens fit and are labelled.
     for (const width of [320, 390, 768, 1024, 1440]) {
       const label = `${width}px`
@@ -248,7 +249,7 @@ async function newContext(browser, options = {}) {
       await page.goto(`${BASE}/`)
 
       const ids = await page.locator('main section[id]').evaluateAll((els) => els.map((e) => e.id).join(','))
-      check(`${label}: the six sections in order (Hook, Why, Who, Where, How, the invitation)`, ids === 'hero,why,who,where,how,invitation', ids)
+      check(`${label}: the seven sections in order (Hook, Why, Who, Where, How, Creator Protection, the invitation)`, ids === 'hero,why,who,where,how,protection,invitation', ids)
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       check(`${label}: no sideways scrolling on the landing page`, extra <= 0, `${extra}px`)
       {
@@ -258,9 +259,9 @@ async function newContext(browser, options = {}) {
       }
       check(`${label}: no Crevant left on the landing page`, !/Crevant/i.test(await page.locator('body').innerText()))
 
-      // WHO: three kinds of creator, one card each with a photo; one column on phones, three side by side from 768px.
+      // WHO: six creators, three of the cards with a photo; one column on phones, two from 768px, three from 1024px.
       const who = await page.$$eval('#who li[data-testid^="who-"]', (els) => ({ cards: els.length, photos: els.filter((e) => e.querySelector('img[data-kind="ai-generated"]')).length, columns: new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size }))
-      check(`${label}: WHO shows three creator cards, each with a photo, ${width < 768 ? 'stacked' : 'side by side'}`, who.cards === 3 && who.photos === 3 && who.columns === (width < 768 ? 1 : 3), JSON.stringify(who))
+      check(`${label}: WHO shows six creator cards, three with a photo, ${width < 768 ? 'stacked' : 'side by side'}`, who.cards === 6 && who.photos === 3 && who.columns === (width < 768 ? 1 : width < 1024 ? 2 : 3), JSON.stringify(who))
 
       // The hero headline: each sentence starts on its own line, and no word is wider than the screen.
       const headline = await page.evaluate(() => {
@@ -294,17 +295,20 @@ async function newContext(browser, options = {}) {
       )
       check(`${label}: each limitation is visible beside its claim, and the full pilot details near signup`, disclosures.every(Boolean))
 
-      // HOW: four different screens from the app, each fully on screen; the sample data label sits under them.
+      // HOW: seven steps, four of them with a different app screen, each fully on screen; the sample data label sits under them.
       const screens = await page.$$eval('#how ol > li[data-testid^="how-step-"]', (lis) =>
-        lis.map((li) => {
+        lis.filter((li) => li.querySelector('img')).map((li) => {
           const vw = document.documentElement.clientWidth
           const img = li.querySelector('img')
           const r = img.getBoundingClientRect()
           return { id: li.getAttribute('data-testid'), src: img.getAttribute('src'), kind: img.getAttribute('data-kind'), fits: r.left >= -0.5 && r.right <= vw + 0.5 }
         }),
       )
-      check(`${label}: the four app screens are on the page, all different`, screens.map((x) => x.id).join() === 'how-step-seen,how-step-credit,how-step-insights,how-step-split' && new Set(screens.map((x) => x.src)).size === 4, screens.map((x) => x.id).join())
+      check(`${label}: the four app screens are on the page, all different`, screens.map((x) => x.id).join() === 'how-step-reach,how-step-credit,how-step-insights,how-step-split' && new Set(screens.map((x) => x.src)).size === 4, screens.map((x) => x.id).join())
       check(`${label}: each screen fits the screen and is an app screen with sample data`, screens.every((x) => x.fits && x.kind === 'app-screen'), JSON.stringify(screens))
+
+      const steps = await page.$$eval('#how ol > li[data-testid^="how-step-"]', (lis) => lis.map((li) => li.querySelector('h3').textContent + (/Planned/.test(li.textContent) ? ' (Planned)' : '')))
+      check(`${label}: seven steps, and only memberships marked Planned`, steps.length === 7 && steps.filter((t) => t.endsWith('(Planned)')).join() === 'Build recurring income. (Planned)', steps.join(' | '))
 
       // The official logo, the same file everywhere: header and footer (the sections are joined by waves, not logo seams).
       const logos = await page.$$eval('img[data-testid="splitpost-logo"]', (els) => els.map((e) => ({ src: e.getAttribute('src'), w: e.naturalWidth, box: Math.round(e.getBoundingClientRect().width), ratio: e.getBoundingClientRect().width / e.getBoundingClientRect().height })))
@@ -313,8 +317,8 @@ async function newContext(browser, options = {}) {
       await ctx.close()
     }
 
-    // 5b1. The hero on phones (founder decision, Dec 29): the headline, then the app's reaction screen with its two
-    //      labels, then the words, the buttons and the disclosure. The screen and labels stay upright and fully on
+    // 5b1. The hero on phones (founder decision, Dec 29): the headline, then the app's reaction screen with the
+    //      credited original labelled, then the words, the buttons and the disclosure. The screen and label stay upright and fully on
     //      screen with a margin on both sides, and the screen begins within the first screen of a standard phone.
     for (const width of [320, 360, 390, 430]) {
       const ctx = await newContext(browser, { viewport: { width, height: 844 } })
@@ -339,7 +343,7 @@ async function newContext(browser, options = {}) {
           sceneTop: Math.round(box(scene).top),
         }
       })
-      check(`${width}px: the hero's screen and its two labels stay upright`, !r.tilted && r.badges === 2, JSON.stringify(r))
+      check(`${width}px: the hero's screen and its label stay upright`, !r.tilted && r.badges === 1, JSON.stringify(r))
       check(`${width}px: the hero's screen and labels fit on screen with a margin on both sides`, r.left >= 16 && r.right >= 16, JSON.stringify(r))
       check(`${width}px: headline, the split screen, the words, the buttons, then the disclosure, top to bottom`, r.stacked, JSON.stringify(r))
       check(`${width}px: the split screen begins on the first screen`, r.sceneTop < 844 - 200, JSON.stringify(r))
@@ -417,10 +421,11 @@ async function newContext(browser, options = {}) {
         if (!(await page.locator(`[id="${id}"]`).count())) bad.push(`${path}#${id}: no such anchor`)
       }
       check(`${label}: link audit of ${seen.size} pages: every link works and shows Splitpost`, bad.length === 0, bad.slice(0, 5).join(' | '))
-      // The member app's sign-in page is the one approved outside link.
-      const outside = [...external].filter((h) => h !== MEMBER_SIGN_IN)
-      check(`${label}: no links to outside sites from the public pages, except the member sign-in page`, outside.length === 0, outside.join(', '))
+      // The member app's sign-in page and Community Standards are the only approved outside links.
+      const outside = [...external].filter((h) => h !== MEMBER_SIGN_IN && h !== COMMUNITY_STANDARDS)
+      check(`${label}: no links to outside sites from the public pages, except the member sign-in page and the Community Standards`, outside.length === 0, outside.join(', '))
       check(`${label}: the member sign-in page is linked from the public pages`, external.has(MEMBER_SIGN_IN))
+      check(`${label}: the Community Standards are linked from the homepage`, external.has(COMMUNITY_STANDARDS))
       await ctx.close()
     }
 

@@ -2,83 +2,88 @@ import { describe, expect, it } from 'vitest'
 import { DISCLOSURES, findMisleadingClaims, mentionsProvisionalAllocation } from './claims'
 import { allHomepageText, FOUNDER_LOCKED_EXCEPTIONS, HOMEPAGE_COPY, withoutLockedExceptions } from './copy'
 
-// The homepage rebuild of Dec 29 (founder-approved draft, "Ready to build"):
-// the founder's words, verbatim. These tests confirm they are preserved, and
-// that every safeguard still holds over them.
-describe('Splitpost homepage copy (Dec 29 rebuild)', () => {
+// The founder's homepage copy of Jan 2, 2027. These tests confirm the
+// founder's words are preserved, and that every safeguard still holds.
+describe('Splitpost homepage copy (Jan 2, 2027)', () => {
   const c = HOMEPAGE_COPY
 
-  it('HOOK: the approved headline, body, calls to action and disclosure', () => {
-    expect(c.hero.headline).toBe("Content creation feels like a job. It's time it paid like one.")
+  it('HOOK: the approved headline, body, promise, calls to action and disclosure', () => {
+    expect(c.hero.headline).toBe('Tired of posting and hoping?')
     expect(c.hero.headlineLines.join(' ')).toBe(c.hero.headline)
-    expect(c.hero.body).toEqual([
-      'You create the photos and videos that keep platforms full. Splitpost is the creator first social network where your followers see your work, the original always gets credit, and you get a split of what you help earn.',
-    ])
+    // Short, strong and memorable (founder direction, Jan 2, 2027): at most six words, then two sentences.
+    expect(c.hero.headline.split(' ').length).toBeLessThanOrEqual(6)
+    expect(c.hero.lead).toBe("You shouldn't have to go viral to make a living.")
+    expect(c.hero.promise).toBe('Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time.')
     expect([c.hero.primaryCta, c.hero.secondaryCta]).toEqual(['Join the Waitlist', 'Discover Splitpost'])
-    expect(c.hero.smallPrint).toBe('Invitation-only pilot for adults 18+. All pilot earnings are simulated. Earnings are not guaranteed.')
-    expect(c.hero.badges.map((b) => [b.title, b.body])).toEqual([
-      ['Split 50:50', 'Amara and Marcus share what it earns'],
-      ["Amara's original, credited", 'Every reaction plays with it'],
+    expect(c.hero.smallPrint).toBe('Invitation-only pilot for adults 18+. Pilot earnings are simulated. No payouts or guaranteed earnings.')
+  })
+
+  it('WHY: the approved headline, the four beats in order with their questions, and the closing statement', () => {
+    expect(c.why.headlineLines.join(' ')).toBe(c.why.headline)
+    expect(c.why.headline).toBe("You show up consistently. The results don't.")
+    expect(c.why.beats.map((b) => [b.number, b.title, b.punch])).toEqual([
+      ['01', "You built an audience you can't consistently reach.", 'Why should you have to win back your audience every time you post?'],
+      ['02', "You earn an income you can't plan around.", 'How do you leave a steady job for an unsteady income?'],
+      ['03', "You could lose what you've spent years building.", "How do you build a career when you're unsure what could put it at risk?"],
+      ['04', "Your original work can become someone else's opportunity.", "Shouldn't the value of your creativity follow you?"],
     ])
+    expect([c.why.verdict.body, c.why.verdict.headline]).toEqual(["You've been told that consistency is the key to success.", 'We believe the platform should be consistent too.'])
+    expect(c.why.eyebrow).toBe('Why Splitpost')
+    expect(JSON.stringify(c)).not.toMatch(/the problem|pyramid/i)
   })
 
-  it('WHY: the approved headline, intro and three beats in order (algorithm, pyramid, reactions)', () => {
-    expect(c.why.headline).toBe("You work like a professional. You're paid like it's a hobby.")
-    expect(c.why.intro).toBe(
-      "Hours of filming, editing and posting. Replying to every comment. Building an audience from nothing and showing up for them every single week. That's a job. But on today's platforms it pays like a hobby, if it pays at all.",
-    )
-    expect(c.why.beats.map((b) => b.id)).toEqual(['algorithm', 'pyramid', 'reactions'])
-    expect(c.why.beats.map((b) => b.title)).toEqual([
-      'You earned your followers. An algorithm decides if they see you.',
-      'The platform gets rich. A few creators get paid. Everyone else works for free.',
-      'And now someone else can take your spotlight.',
-    ])
-    expect(c.why.verdict).toEqual({ headline: 'Creators make platforms successful.', body: "It's time platforms shared that success with them." })
-  })
-
-  it('WHY: the pyramid line uses the approved fallback, never "It\'s a pyramid scheme" (founder decision, Dec 29)', () => {
-    const pyramid = c.why.beats[1]
-    expect(pyramid.punch).toBe("That isn't a creator economy. It works like a pyramid scheme, and the creators at the bottom are holding the whole thing up.")
-    expect(allHomepageText().join(' ')).not.toMatch(/it'?s a pyramid scheme/i)
-  })
-
-  it('WHY: the reaction comparison shows illustrative views and words, never an amount, and says so', () => {
-    const r = c.why.reactions
-    expect([r.original.views, r.reaction.views]).toEqual(['2.1K views', '1.4M views'])
-    expect(allHomepageText(r).join(' ')).not.toMatch(/[$€£¥₦]|\d\s?(usd|cad|dollars?)/i)
-    expect(r.note).toMatch(/Illustrative figures, not real data/)
+  it('WHY: the illustrations say they are illustrations and never show an amount', () => {
+    const drawn = allHomepageText([c.why.reactions, c.why.income, c.why.takedown, c.why.chart, c.where.income.chart, c.how.art]).join(' ')
+    expect(drawn).not.toMatch(/[$€£¥₦]|\d\s?(usd|cad|dollars?)|%/i)
+    expect(c.why.reactions.note).toMatch(/Illustrative figures, not real data/)
     expect(c.why.chart.note).toBe('An illustration, not measured data.')
   })
 
-  it('WHY is introduced as Why Splitpost, never as "the problem" (founder request, Dec 29)', () => {
-    expect(c.why.eyebrow).toBe('Why Splitpost')
-    expect(JSON.stringify(c)).not.toMatch(/the problem/i)
-  })
-  it('WHO: creators only, three cards, no supporters or fans sharing in revenue (founder direction, Dec 29)', () => {
-    expect(c.who.headline).toBe('For people with something worth sharing.')
-    expect(c.who.cards.map((x) => x.tag)).toEqual(['Community builders', 'Creators going full time', 'Original creators'])
+  it('WHO: creators only, six of them, no supporters or fans sharing in revenue (founder direction, Dec 29)', () => {
+    expect(c.who.headline).toBe('We built Splitpost for you.')
+    expect(c.who.cards).toHaveLength(6)
+    for (const x of c.who.cards) expect(x.title).toMatch(/^For the creator /)
     expect(allHomepageText().join(' ')).not.toMatch(/fan pool|supporters? (share|earn)|fans (share|earn)/i)
   })
 
-  it('WHERE: the 50:50 vision is always a plan, with the pilot disclosure beside it (founder decision, Dec 29)', () => {
-    expect(c.where.headline).toBe('Create with a plan, not a guess.')
-    expect(c.where.ratio).toBe('50:50')
-    expect(c.where.vision).toBe("Our long-term plan: when Splitpost earns from your content, we'll split it 50:50 with you.")
-    expect(c.where.vision).toMatch(/long-term plan/)
-    expect(c.where.disclosure).toMatch(/long-term vision/)
-    expect(c.where.disclosure).toMatch(/Connection Points are not money and have no cash value/)
+  it('WHERE: memberships and 50:50 are always the long-term vision, with the pilot disclosure beside them', () => {
+    expect(c.where.headline).toBe("Imagine knowing when you're ready to go full-time.")
+    expect(c.where.income.extra.ratioLines).toEqual(['50% for creators.', '50% for Splitpost.'])
+    expect(c.where.income.extra.vision).toBe('Our long-term vision is to share eligible advertising revenue generated by your content equally with you.')
+    // Founder direction, Jan 2, 2027: members and supporters first, the ad split as the supplement.
+    expect(Object.keys(c.where.income).slice(0, 3)).toEqual(['headline', 'foundation', 'extra'])
+    expect(c.where.income.goal).toBe('Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY.')
+    expect([c.where.income.foundation.label, c.where.income.extra.label]).toEqual(['The foundation', 'On top'])
+    expect(c.where.disclosure).toBe('Memberships and revenue sharing describe our long-term vision. During the pilot, earnings are simulated. Connection Points have no cash value.')
   })
 
-  it('HOW: four steps, each with a different app screen, describing Home as built and promising no reach', () => {
-    expect(c.how.steps.map((s) => s.title)).toEqual(['Your followers see you', 'Reactions credit you', 'You know what works', 'You get your split'])
-    expect(new Set(c.how.steps.map((s) => s.picture)).size).toBe(4)
-    expect(c.how.steps[0].body).toMatch(/newest first, with no engagement ranking/)
+  it('HOW: seven steps, memberships marked Planned, Home described as built and no reach promised', () => {
+    expect(c.how.steps.map((s) => s.feature)).toEqual([
+      'A chronological Home feed.',
+      'Interest-based discovery.',
+      'Creator memberships.',
+      'Connected reactions.',
+      'Creator Insights.',
+      'Transparent moderation.',
+      'My Split.',
+    ])
+    expect(c.how.steps.filter((s) => 'planned' in s).map((s) => s.id)).toEqual(['memberships'])
     expect(c.how.reach).toBe("Followers still choose when they open the app, so we can't promise every follower sees every post. We do promise no algorithm hides you from them.")
-    expect(c.how.steps[3].body).toMatch(/simulated and have no cash value/)
+    expect(c.how.steps[6].body[0]).toMatch(/simulated rewards during the pilot/)
   })
 
-  it('INVITATION: the hook once more, one call to action and the approved disclosure', () => {
-    expect(c.invitation.headline).toBe(c.hero.headline)
+  it('PROTECTION: the four commitments the app already keeps', () => {
+    expect(c.protection.headlineLines.join(' ')).toBe(c.protection.headline)
+    expect(c.protection.commitments.map((x) => `${x.title} ${x.body}`)).toEqual([
+      "Clear rules. Know what's expected of you.",
+      'Clear reasons. Understand why action was taken against your content.',
+      'A right to appeal. Ask us to review a decision you believe we got wrong.',
+      'Accountability. When a decision is overturned, we put things right.',
+    ])
+  })
+
+  it('INVITATION: the question, one call to action and the approved disclosure', () => {
+    expect(c.invitation.headline).toBe('What would you create if you could do it full-time?')
     expect(c.invitation.disclosure).toBe('Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.')
     expect(c.invitation.signOff).toBe('Muyiwa Omosa, Founder of Splitpost')
   })
@@ -133,11 +138,9 @@ describe('Splitpost homepage copy (Dec 29 rebuild)', () => {
     expect(allHomepageText().flatMap((t) => findMisleadingClaims(withoutLockedExceptions(t)))).toEqual([])
   })
 
-  it('lists exactly the founder-locked exceptions, each word for word in the copy, pending counsel review', () => {
-    const pyramid = c.why.beats[1]
-    expect(FOUNDER_LOCKED_EXCEPTIONS.map((e) => e.sentence)).toEqual(['A few creators get paid.', pyramid.body[1].split('a cut. ')[1]])
-    expect(pyramid.title).toContain(FOUNDER_LOCKED_EXCEPTIONS[0].sentence)
-    for (const e of FOUNDER_LOCKED_EXCEPTIONS) expect(e.approved).toMatch(/counsel review pending/)
+  it('lists exactly the founder-locked exceptions, each word for word in the copy', () => {
+    expect(FOUNDER_LOCKED_EXCEPTIONS.map((e) => e.sentence)).toEqual([c.hero.lead, c.why.beats[1].title, ...c.where.income.extra.ratioLines, c.how.steps[0].body[1]])
+    for (const e of FOUNDER_LOCKED_EXCEPTIONS) expect(e.approved).toMatch(/^Founder, Jan 2, 2027/)
   })
 
   it('never publishes the provisional allocation, a currency amount or a statistic (outside the founder-locked sentences)', () => {

@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { HOMEPAGE_COPY } from '../copy'
 
 // The homepage illustrations (Dec 29 rebuild), drawn in the calm app
@@ -38,12 +39,12 @@ export function ReachChart() {
       <circle cx="62" cy="68" r="14" fill="#e4ebfc" />
       <path d="M56 73l4-5 4 3 5-7" stroke={COBALT} strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       <text x="86" y="65" fontFamily="'Inter Variable', Inter, sans-serif" fontSize="12" fill={INK2} fontWeight="600">{why.chart.followers}</text>
-      <text x="86" y="82" fontFamily="'Archivo Variable', Archivo, sans-serif" fontSize="16" fontWeight="900" fill={COBALT}>{why.chart.followersValue}</text>
+      <text x="86" y="82" fontFamily="'Archivo Variable', Archivo, sans-serif" fontSize="13.5" fontWeight="900" fill={COBALT}>{why.chart.followersValue}</text>
       <circle cx="234" cy="68" r="14" fill="#ffe9e3" />
       <circle cx="234" cy="68" r="5" fill="none" stroke={CORAL} strokeWidth="2.4" />
       <path d="M225 68q9-9 18 0q-9 9-18 0" fill="none" stroke={CORAL} strokeWidth="2" />
       <text x="256" y="65" fontFamily="'Inter Variable', Inter, sans-serif" fontSize="12" fill={INK2} fontWeight="600">{why.chart.seen}</text>
-      <text x="256" y="82" fontFamily="'Archivo Variable', Archivo, sans-serif" fontSize="15" fontWeight="900" fill={CORAL_TEXT}>{why.chart.seenValue}</text>
+      <text x="256" y="82" fontFamily="'Archivo Variable', Archivo, sans-serif" fontSize="13.5" fontWeight="900" fill={CORAL_TEXT}>{why.chart.seenValue}</text>
       <path d="M54 250 C 130 236 210 196 366 116 L366 274 L54 274 Z" fill="url(#lp-reach-fill)" />
       <path d="M54 250 C 130 236 210 196 366 116" fill="none" stroke={COBALT} strokeWidth="5" strokeLinecap="round" />
       <g fill="url(#lp-reach-bar)">
@@ -58,56 +59,81 @@ export function ReachChart() {
   )
 }
 
-function Person({ x, y }: { x: number; y: number }) {
+/** WHY beat two: the bills stay level every month while the earnings jump above and mostly below them. */
+export function IncomeChart() {
+  const months = [58, 142, 40, 92, 26, 120, 34, 50, 22]
+  const label = "'Inter Variable', Inter, sans-serif"
+  const strong = "'Archivo Variable', Archivo, sans-serif"
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <circle cx="0" cy="-13" r="7" />
-      <path d="M-10 9 Q-10 -3 0 -3 Q10 -3 10 9 Z" />
-    </g>
-  )
-}
-
-function Coin({ x, y }: { x: number; y: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <circle r="9" fill={SAFFRON} stroke="#e0a400" strokeWidth="2" />
-      <circle r="3.5" fill="#8a6200" />
-    </g>
-  )
-}
-
-/** WHY beat two: the platform at the top collecting coins, a few creators below, and rows of creators holding it all up. */
-export function Pyramid() {
-  const bottom = [90, 124, 158, 192, 226, 260, 294, 328]
-  const row2 = [140, 176, 210, 244, 280]
-  return (
-    <svg viewBox="0 0 420 360" role="img" aria-label="Illustration: a pyramid. The platform sits at the top collecting coins, a few creators below it get a little, and rows of creators at the bottom hold it all up." className="h-auto w-full">
+    <svg viewBox="0 0 420 330" role="img" aria-label="Illustration: your bills stay the same every month, but what you earn jumps up one month and falls well below them the next." className="h-auto w-full">
       <defs>
-        <linearGradient id="lp-pyr-1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffd76a" /><stop offset="1" stopColor={SAFFRON} /></linearGradient>
-        <linearGradient id="lp-pyr-2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6d8fe0" /><stop offset="1" stopColor={COBALT} /></linearGradient>
-        <linearGradient id="lp-pyr-3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a3a6e" /><stop offset="1" stopColor={INK} /></linearGradient>
-        <filter id="lp-pyr-shadow" x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="12" stdDeviation="12" floodColor={INK} floodOpacity=".22" />
+        <linearGradient id="lp-income-bar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd76a" />
+          <stop offset="1" stopColor={SAFFRON} />
+        </linearGradient>
+        <filter id="lp-income-shadow" x="-20%" y="-20%" width="140%" height="150%">
+          <feDropShadow dx="0" dy="10" stdDeviation="12" floodColor={INK} floodOpacity=".16" />
         </filter>
       </defs>
-      <g filter="url(#lp-pyr-shadow)">
-        <polygon points="210,40 262,118 158,118" fill="url(#lp-pyr-1)" />
-        <polygon points="154,124 266,124 312,194 108,194" fill="url(#lp-pyr-2)" />
-        <polygon points="104,200 316,200 380,300 40,300" fill="url(#lp-pyr-3)" />
+      <rect x="30" y="34" width="360" height="262" rx="26" fill="#fff" filter="url(#lp-income-shadow)" />
+      <line x1="50" y1="74" x2="74" y2="74" stroke={COBALT} strokeWidth="5" strokeLinecap="round" />
+      <text x="86" y="65" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{why.income.bills}</text>
+      <text x="86" y="82" fontFamily={strong} fontSize="13.5" fontWeight="900" fill={COBALT}>{why.income.billsValue}</text>
+      <rect x="228" y="60" width="18" height="26" rx="6" fill={SAFFRON} />
+      <text x="256" y="65" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{why.income.earnings}</text>
+      <text x="256" y="82" fontFamily={strong} fontSize="13.5" fontWeight="900" fill="#7a5600">{why.income.earningsValue}</text>
+      <g fill="url(#lp-income-bar)">
+        {months.map((h, i) => (
+          <rect key={i} x={58 + i * 35} y={276 - h} width="24" height={h} rx="8" />
+        ))}
       </g>
-      <g fill={INK}><rect x="192" y="86" width="36" height="24" rx="2" /><polygon points="186,88 210,70 234,88" /></g>
-      <g fill="#ffd76a"><rect x="198" y="92" width="5" height="14" /><rect x="208" y="92" width="5" height="14" /><rect x="218" y="92" width="5" height="14" /></g>
-      <Coin x={150} y={44} /><Coin x={270} y={36} /><Coin x={286} y={66} /><Coin x={132} y={74} /><Coin x={246} y={14} />
-      <g fill="#fff"><Person x={186} y={172} /><Person x={234} y={172} /></g>
-      <g fill="#c9d3f0">
-        {bottom.map((x) => <Person key={`b${x}`} x={x} y={276} />)}
-        {row2.map((x) => <Person key={`r${x}`} x={x} y={236} />)}
-      </g>
-      <g fontFamily="'Inter Variable', Inter, sans-serif" fontWeight="700" fontSize="13">
-        <text x="292" y="104" fill="#7a5600">{why.pyramid.top}</text>
-        <text x="320" y="166" fill={COBALT}>{why.pyramid.middle}</text>
-        <text x="210" y="332" textAnchor="middle" fill={INK}>{why.pyramid.bottom}</text>
-      </g>
+      <line x1="50" y1="186" x2="370" y2="186" stroke={COBALT} strokeWidth="5" strokeLinecap="round" strokeDasharray="1 11" />
+    </svg>
+  )
+}
+
+/** WHY beat three: a removal notice, as on today's platforms, that doesn't say which guideline. Drawn, not a real screen. */
+export function UnexplainedRemoval() {
+  const t = why.takedown
+  return (
+    <div role="img" aria-label="Illustration: a notice saying a post was removed for going against the guidelines, without saying which one." className="mx-auto max-w-[340px]">
+      <div aria-hidden="true" className="rounded-[26px] bg-white p-5 shadow-[0_24px_40px_-26px_rgb(16_26_54/0.55)]">
+        <div className="grid aspect-[16/10] place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,#eef0f6_0_12px,#e3e5ec_12px_24px)]">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-lp-coral text-white">
+            <X className="h-7 w-7" strokeWidth={3} />
+          </span>
+        </div>
+        <p className="mt-4 font-sp-display text-lg font-extrabold text-lp-ink">{t.title}</p>
+        <p className="mt-1 text-[15px] text-lp-ink-2">{t.reason}</p>
+      </div>
+      <p aria-hidden="true" className="ml-auto mr-2 mt-4 w-fit rounded-[20px] rounded-tr-md bg-lp-ink px-4 py-2.5 text-[15px] font-bold text-white">
+        {t.question}
+      </p>
+    </div>
+  )
+}
+
+/** WHERE: the answer to beat two's chart. A level base from members and supporters every month, with the ad split varying on top. */
+export function IncomeStack() {
+  const c = where.income.chart
+  const extra = [22, 58, 14, 40, 18, 52, 28, 36, 16]
+  const label = "'Inter Variable', Inter, sans-serif"
+  const strong = "'Archivo Variable', Archivo, sans-serif"
+  return (
+    <svg viewBox="0 0 420 300" role="img" aria-label="Illustration: every month starts from the same level of support from members and supporters, and the ad split adds a little more on top, different each month." className="h-auto w-full">
+      <rect x="10" y="10" width="400" height="280" rx="26" fill="#fff" />
+      <rect x="34" y="36" width="18" height="26" rx="6" fill={COBALT} />
+      <text x="62" y="45" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{c.members}</text>
+      <text x="62" y="62" fontFamily={strong} fontSize="14" fontWeight="900" fill={COBALT}>{c.membersValue}</text>
+      <rect x="262" y="36" width="18" height="26" rx="6" fill={SAFFRON} />
+      <text x="290" y="45" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{c.ads}</text>
+      <text x="290" y="62" fontFamily={strong} fontSize="14" fontWeight="900" fill="#7a5600">{c.adsValue}</text>
+      {extra.map((h, i) => (
+        <g key={i}>
+          <rect x={36 + i * 39.5} y={148 - h} width="30" height={h} rx="8" fill={SAFFRON} />
+          <rect x={36 + i * 39.5} y={152} width="30" height="116" rx="8" fill={COBALT} />
+        </g>
+      ))}
     </svg>
   )
 }
@@ -115,14 +141,14 @@ export function Pyramid() {
 /** WHERE: one coin split down the middle, half to creators, half to Splitpost. */
 export function SplitCoin() {
   return (
-    <svg viewBox="0 0 360 300" role="img" aria-label="Illustration: one coin split down the middle, half to creators and half to Splitpost." className="mx-auto h-auto w-full max-w-[360px]">
+    <svg viewBox="40 0 280 275" role="img" aria-label="Illustration: one coin split down the middle, half to creators and half to Splitpost." className="mx-auto h-auto w-full max-w-[360px]">
       <defs>
         <linearGradient id="lp-coin-l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd76a" /><stop offset="1" stopColor="#f0a800" /></linearGradient>
         <linearGradient id="lp-coin-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c8ece4" /><stop offset="1" stopColor="#7cc7b8" /></linearGradient>
         <radialGradient id="lp-coin-glow"><stop offset="0" stopColor={SAFFRON} stopOpacity=".35" /><stop offset="1" stopColor={SAFFRON} stopOpacity="0" /></radialGradient>
       </defs>
       <circle cx="180" cy="140" r="150" fill="url(#lp-coin-glow)" />
-      <circle cx="180" cy="140" r="110" fill="#1c2648" />
+      <circle cx="180" cy="140" r="110" fill="#fff" />
       <path d="M174 30.2 A110 110 0 0 0 174 249.8 Z" fill="url(#lp-coin-l)" />
       <path d="M186 30.2 A110 110 0 0 1 186 249.8 Z" fill="url(#lp-coin-r)" />
       <g fill={SAFFRON}>
@@ -131,25 +157,6 @@ export function SplitCoin() {
       </g>
       <text x="112" y="154" textAnchor="middle" fontFamily="'Archivo Variable', Archivo, sans-serif" fontWeight="900" fontSize="42" fill={INK}>50</text>
       <text x="248" y="154" textAnchor="middle" fontFamily="'Archivo Variable', Archivo, sans-serif" fontWeight="900" fontSize="42" fill={INK}>50</text>
-      <text x="112" y="290" textAnchor="middle" fontSize="15" fill="#c3c8da" fontFamily="'Inter Variable', Inter, sans-serif" fontWeight="600">{where.coin.left}</text>
-      <text x="248" y="290" textAnchor="middle" fontSize="15" fill="#c3c8da" fontFamily="'Inter Variable', Inter, sans-serif" fontWeight="600">{where.coin.right}</text>
-    </svg>
-  )
-}
-
-/** Coins for the reaction comparison: none for the original, a stack for the reaction. */
-export function CoinStack({ full }: { full: boolean }) {
-  return (
-    <svg viewBox="0 0 28 22" aria-hidden="true" className="h-4 w-5 shrink-0 min-[380px]:h-5 min-[380px]:w-6">
-      {full ? (
-        <g fill={SAFFRON} stroke="#c98d00" strokeWidth="1.2">
-          <ellipse cx="14" cy="17" rx="9" ry="3.5" />
-          <ellipse cx="14" cy="12.5" rx="9" ry="3.5" />
-          <ellipse cx="14" cy="8" rx="9" ry="3.5" />
-        </g>
-      ) : (
-        <ellipse cx="14" cy="17" rx="9" ry="3.5" fill="none" stroke={INK2} strokeWidth="1.4" strokeDasharray="3 2" />
-      )}
     </svg>
   )
 }

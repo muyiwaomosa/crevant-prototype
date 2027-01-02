@@ -1,28 +1,24 @@
 // The Splitpost homepage copy, in one place. Section components and tests
 // both read from here, so the words on the page are exactly these.
 //
-// Rebuild of Dec 29 (founder-approved draft, "Ready to build"), following
-// the framework Hook, Why, Who, Where, How, with soft bridge lines between
-// the sections:
-//   HOOK    Content creation feels like a job. It's time it paid like one.
-//   WHY     You work like a professional. You're paid like it's a hobby.
-//           Three beats: the algorithm, the pyramid, reactions.
-//   WHO     For people with something worth sharing.
-//   WHERE   Create with a plan, not a guess. (the 50:50 vision)
-//   HOW     Simple, fair, predictable.
-//   JOIN    the invitation and the pilot disclosures
-// Creators only: the site no longer describes supporters or fans sharing in
-// revenue (founder direction, Dec 29). The words are the founder's, with
-// straight apostrophes ('). Do not rewrite them without the founder's
-// approval: where a sentence meets a legal safeguard, it is listed in
-// FOUNDER_LOCKED_EXCEPTIONS below and flagged, never silently reworded.
+// Rebuild of Jan 2, 2027 (founder's copy, supplied for this page), on the
+// same framework: Hook, Why, Who, Where, How, then Creator Protection and
+// the invitation. The message: content creation can be a career people can
+// plan for; what Splitpost stands against is unpredictability.
 //
-// Founder decisions recorded with this copy (Dec 29, docs/design/website/DECISIONS.md):
-//  * 50:50 between creators and Splitpost replaces the provisional
-//    allocation as the public long-term vision. It is always described as
-//    a plan, never as something paid today;
-//  * the pyramid line reads "it works like a pyramid scheme";
-//  * section 3 shows illustrative view counts, and coins instead of amounts.
+// The words are the founder's, with straight apostrophes ('). Do not rewrite
+// them without the founder's approval: where a sentence meets a safeguard, it
+// is listed in FOUNDER_LOCKED_EXCEPTIONS below and flagged, never silently
+// reworded. Kept from before, because they still apply: the followers' choice
+// line under How, the app screen label, the pilot disclosures and the sign-off.
+//
+// Standing decisions (docs/design/website/DECISIONS.md):
+//  * 50:50 between creators and Splitpost is always the long-term vision,
+//    never something paid today;
+//  * members and supporters are the foundation of a creator's income, and the
+//    ad split is the supplement: never lead with the split;
+//  * memberships are always marked Planned;
+//  * illustrations show no amounts, and view counts are labelled illustrative.
 
 import { DISCLOSURES } from './claims'
 
@@ -31,159 +27,254 @@ export type CopyStatus = 'final' | 'approved-in-principle' | 'proposed'
 export const HOMEPAGE_COPY = {
   hero: {
     status: 'final' as CopyStatus,
-    headline: "Content creation feels like a job. It's time it paid like one.",
-    headlineLines: ['Content creation feels like a job.', "It's time it paid like one."],
-    body: [
-      'You create the photos and videos that keep platforms full. Splitpost is the creator first social network where your followers see your work, the original always gets credit, and you get a split of what you help earn.',
-    ],
+    headline: 'Tired of posting and hoping?',
+    headlineLines: ['Tired of posting', 'and hoping?'],
+    /** The founder's words (Jan 2, 2027). */
+    lead: "You shouldn't have to go viral to make a living.",
+    promise: 'Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time.',
     primaryCta: 'Join the Waitlist',
     secondaryCta: 'Discover Splitpost',
-    smallPrint: 'Invitation-only pilot for adults 18+. All pilot earnings are simulated. Earnings are not guaranteed.',
-    /** The two labels beside the hero screen. */
-    badges: [
-      { id: 'split', title: 'Split 50:50', body: 'Amara and Marcus share what it earns' },
-      { id: 'credit', title: "Amara's original, credited", body: 'Every reaction plays with it' },
-    ],
+    smallPrint: 'Invitation-only pilot for adults 18+. Pilot earnings are simulated. No payouts or guaranteed earnings.',
+    /** The label beside the hero screen. */
+    badge: { title: "Amara's original, credited", body: 'Every reaction plays with it' },
     /** The brand line, used in the footer. */
     tagline: 'Every Post. A Better Split.',
-  },
-
-  /** The bridge lines that hand one section to the next. */
-  bridges: {
-    hero: { line: 'You already do the work.', sub: "So why does it still feel like you're doing it for free?" },
-    why: { line: 'We built Splitpost for the people who make it all happen.', sub: "Maybe that's you." },
-    who: { line: 'Now imagine if it actually worked for you.' },
-    where: { line: "Here's how we make it real." },
-    how: { line: 'Be one of the first creators to get your split.' },
   },
 
   why: {
     status: 'final' as CopyStatus,
     eyebrow: 'Why Splitpost',
-    headline: "You work like a professional. You're paid like it's a hobby.",
-    headlineLines: ['You work like a professional.', "You're paid like it's a hobby."],
-    intro:
-      "Hours of filming, editing and posting. Replying to every comment. Building an audience from nothing and showing up for them every single week. That's a job. But on today's platforms it pays like a hobby, if it pays at all.",
-    notYourFault: "It isn't your fault. The system was built this way.",
+    headline: "You show up consistently. The results don't.",
+    headlineLines: ['You show up consistently.', "The results don't."],
+    intro: [
+      'You spend hours researching, filming, editing, publishing and engaging with your audience.',
+      "You do everything you're told to do.",
+    ],
+    guessing: "And somehow, you're still left guessing.",
     beats: [
       {
-        id: 'algorithm',
-        number: 'ONE',
-        title: 'You earned your followers. An algorithm decides if they see you.',
+        id: 'reach',
+        number: '01',
+        title: "You built an audience you can't consistently reach.",
         body: [
-          "Every follower took work. Then an algorithm you can't see decides how many of them get your next post: thousands one week, a handful the next.",
-          "Your reach swings, so your income swings. You can't plan on it, you can't quit for it, you can't build a business on it.",
+          'Thousands of people chose to follow you because they wanted to see more of your work.',
+          "Yet every time you publish, you're hoping an algorithm decides to show it to them.",
         ],
-        punch: "That's why it stays a side hustle. Not because you aren't good enough, but because it isn't predictable.",
+        punch: 'Why should you have to win back your audience every time you post?',
       },
       {
-        id: 'pyramid',
-        number: 'TWO',
-        title: 'The platform gets rich. A few creators get paid. Everyone else works for free.',
-        body: [
-          'Every platform is built on creators. Your videos keep people scrolling. Your audience keeps advertisers paying.',
-          'The platform keeps the money. A handful of creators at the very top get a cut. Millions more give their work away, told that if they just keep posting, they could be next.',
-        ],
-        punch: "That isn't a creator economy. It works like a pyramid scheme, and the creators at the bottom are holding the whole thing up.",
+        id: 'income',
+        number: '02',
+        title: "You earn an income you can't plan around.",
+        body: ["One month, your content takes off. The next month, you're wondering what went wrong.", "Your bills are predictable. Your earnings aren't."],
+        punch: 'How do you leave a steady job for an unsteady income?',
       },
       {
-        id: 'reactions',
-        number: 'THREE',
-        title: 'And now someone else can take your spotlight.',
-        body: ['Someone reacts to your video, and their reaction is the one that takes off. Your idea, your effort, your moment. Their views.'],
-        punch: "The person who made it gets nothing. That isn't fair, and it's happening more every day.",
+        id: 'protection',
+        number: '03',
+        title: "You could lose what you've spent years building.",
+        body: [
+          "A post gets taken down. Your account gets restricted. You're told you've violated a guideline, but you're struggling to understand what you did wrong.",
+          "Suddenly, the business you've spent years building feels incredibly fragile.",
+        ],
+        punch: "How do you build a career when you're unsure what could put it at risk?",
+      },
+      {
+        id: 'originality',
+        number: '04',
+        title: "Your original work can become someone else's opportunity.",
+        body: [
+          'You spend days creating something meaningful.',
+          'Someone reacts to it in minutes, reaches a larger audience and gets the attention you hoped your work would receive.',
+        ],
+        punch: "Shouldn't the value of your creativity follow you?",
       },
     ],
     /** The illustrations' only words. */
     chart: { followers: 'Followers', followersValue: 'Always growing', seen: 'Who saw it', seenValue: "Anyone's guess", note: 'An illustration, not measured data.' },
-    pyramid: { top: 'The platform', middle: 'A few creators', bottom: 'Everyone else: doing the work for free' },
+    income: { bills: 'Your bills', billsValue: 'Same every month', earnings: 'Your earnings', earningsValue: "Anyone's guess" },
+    takedown: { title: 'Your post was removed', reason: 'It went against our guidelines.', question: 'But which one?' },
     reactions: {
-      original: { label: 'The original', views: '2.1K views', earned: 'Earns nothing' },
-      reaction: { label: 'The reaction', views: '1.4M views', earned: 'Takes the earnings' },
+      original: { label: 'The original', views: '2.1K views', earned: 'Days of work' },
+      reaction: { label: 'The reaction', views: '1.4M views', earned: 'All the attention' },
       arrow: 'Reacted to',
       note: "How it plays out on today's platforms. Illustrative figures, not real data.",
     },
-    verdict: { headline: 'Creators make platforms successful.', body: "It's time platforms shared that success with them." },
+    verdict: { body: "You've been told that consistency is the key to success.", headline: 'We believe the platform should be consistent too.' },
   },
 
   who: {
     status: 'final' as CopyStatus,
     eyebrow: "Who it's for",
-    headline: 'For people with something worth sharing.',
-    intro: 'Whether you lead, teach, perform, cook or build, you deserve to know your work will be seen, credited and paid.',
+    headline: 'We built Splitpost for you.',
     cards: [
+      { id: 'quit', title: 'For the creator who wants to quit their job.', body: "You know what you'd love to do with your life. You just need to know you can make a living doing it." },
       {
-        id: 'leaders',
-        tag: 'Community builders',
-        body: 'You show up for your people every week. They asked for it, and the algorithm still decides if they see it.',
+        id: 'algorithms',
+        title: "For the creator who's tired of chasing algorithms.",
+        body: 'You want to spend more time creating meaningful content and less time trying to figure out what the platform wants today.',
       },
-      { id: 'full-time', tag: 'Creators going full time', body: "You've built an audience that trusts you, but not an income you can plan on. Yet." },
-      { id: 'originals', tag: 'Original creators', body: 'Your work gets reacted to and reshared. You should get credit, and a split, every time.' },
+      {
+        id: 'audience',
+        title: "For the creator who's built an audience but struggles to reach it.",
+        body: 'People have already chosen to follow you. You want the opportunity to consistently show up for them.',
+      },
+      {
+        id: 'losing',
+        title: "For the creator who's afraid of losing everything.",
+        body: "You've invested too much time, energy and creativity to be left in the dark when something goes wrong.",
+      },
+      {
+        id: 'inspires',
+        title: 'For the creator whose work inspires everyone else.',
+        body: 'Your ideas start conversations, inspire reactions and create value. You deserve recognition for the part you play.',
+      },
+      {
+        id: 'stuck',
+        title: "For the creator who's doing everything right but still feels stuck.",
+        body: "You're willing to put in the work. You just want to know that what you're building today can contribute to a better tomorrow.",
+      },
     ],
   },
 
   where: {
     status: 'final' as CopyStatus,
     eyebrow: "Where we're going",
-    headline: 'Create with a plan, not a guess.',
-    intro: 'A place where growth means something, credit goes to the creator, and creators share in what their work earns.',
+    headline: "Imagine knowing when you're ready to go full-time.",
+    intro:
+      "Imagine waking up on the first day of the month with a clearer understanding of what you've built, what you could earn and what it will take to reach your next goal.",
+    lead: 'Imagine a platform where...',
     promises: [
-      { id: 'seen', title: 'Your followers see you', body: 'More followers means more people who get your next post. Growth you can count on.' },
-      { id: 'credit', title: 'Originals get credit', body: 'Every reaction keeps your post attached, and what it earns is split 50:50 with you.' },
-      { id: 'share', title: 'You share the success', body: 'The platform grows because you bring the audience. So you get a split.' },
+      { id: 'reach', title: 'Your audience is within reach.', body: 'The people who choose to follow you can find your latest work in their feed, in the order you publish it.' },
+      { id: 'credit', title: 'Your creativity keeps its credit.', body: 'When your ideas inspire reactions, your original work stays connected to the conversation.' },
+      { id: 'fair', title: 'Your work is treated fairly.', body: 'You know the rules. You understand moderation decisions. And when something goes wrong, you have a way to challenge it.' },
+      { id: 'growth', title: 'Your growth makes sense.', body: "You understand what's working, who's coming back and what you need to do next." },
     ],
-    belief: 'We believe creators deserve a split from the platform they help make successful.',
-    ratio: '50:50',
-    vision: "Our long-term plan: when Splitpost earns from your content, we'll split it 50:50 with you.",
-    disclosure: 'This is our long-term vision. During the pilot, all earnings are simulated. Connection Points are not money and have no cash value. No payouts take place during the pilot.',
-    coin: { left: 'Creators', right: 'Splitpost' },
+    /** Members and supporters first, the ad split on top (founder direction, Jan 2, 2027). */
+    income: {
+      headline: 'Built on your members. Topped up by ads.',
+      foundation: {
+        label: 'The foundation',
+        title: 'Your income has a foundation.',
+        body: 'People who value your work can support you through recurring memberships, giving you a clearer picture of your potential monthly income.',
+        punch: "That's the part you can plan around.",
+      },
+      extra: {
+        label: 'On top',
+        title: 'Your success is shared.',
+        vision: 'Our long-term vision is to share eligible advertising revenue generated by your content equally with you.',
+        ratioLines: ['50% for creators.', '50% for Splitpost.'],
+        punch: 'It adds to what your members and supporters give. It never has to carry you.',
+      },
+      /** The founder's words (Jan 2, 2027). PAY and SAY stay in capitals. */
+      goal: 'Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY.',
+      belief: 'Because the people who help build a successful platform deserve to share in its success.',
+      chart: { members: 'Members and supporters', membersValue: 'The foundation', ads: 'Ad split', adsValue: 'On top', note: 'An illustration of the idea, not a forecast.' },
+    },
+    disclosure: 'Memberships and revenue sharing describe our long-term vision. During the pilot, earnings are simulated. Connection Points have no cash value.',
   },
 
   how: {
     status: 'final' as CopyStatus,
     eyebrow: 'How it works',
-    headline: 'Simple, fair, predictable.',
+    headline: 'Making content creation more predictable.',
+    intro: "Here's how we're building an experience you can plan around.",
+    planned: 'Planned',
     steps: [
       {
-        id: 'seen',
-        number: '1',
-        title: 'Your followers see you',
-        body: 'Home shows the people you follow, newest first, with no engagement ranking. Your Clique sees your new posts at the top.',
-        picture: 'screenHome',
+        id: 'reach',
+        number: '01',
+        title: 'Reach the people who follow you.',
+        feature: 'A chronological Home feed.',
+        body: ["When you publish, your eligible posts appear in your followers' Home feeds, newest first.", "Your post doesn't need to go viral to earn its place there."],
+      },
+      {
+        id: 'discover',
+        number: '02',
+        title: 'Get discovered by the right people.',
+        feature: 'Interest-based discovery.',
+        body: ['Splitpost helps introduce your content to people interested in what you create, giving you opportunities to build meaningful connections.'],
+      },
+      {
+        id: 'memberships',
+        number: '03',
+        title: 'Build recurring income.',
+        feature: 'Creator memberships.',
+        planned: true,
+        body: ['Give your audience the opportunity to support your work every month.', 'Build towards an income goal you can measure, one member at a time.'],
       },
       {
         id: 'credit',
-        number: '2',
-        title: 'Reactions credit you',
-        body: 'Every reaction plays beside the original, and what it earns splits 50:50 between the reactor and the creator.',
-        picture: 'screenReaction',
+        number: '04',
+        title: 'Get credit when your work travels.',
+        feature: 'Connected reactions.',
+        body: ['When someone reacts to your content, your original post remains attached, helping people discover the creator behind the idea.'],
       },
       {
         id: 'insights',
-        number: '3',
-        title: 'You know what works',
-        body: 'Insights show what each post does against the weeks before, so your numbers turn into a plan.',
-        picture: 'screenInsights',
+        number: '05',
+        title: "Understand what's working.",
+        feature: 'Creator Insights.',
+        body: ['See how your content performs over time and use what you learn to make better decisions about what to create next.'],
+      },
+      {
+        id: 'moderation',
+        number: '06',
+        title: 'Know where you stand.',
+        feature: 'Transparent moderation.',
+        body: [
+          'If your content is removed for a community guideline violation, you receive an explanation and can appeal eligible decisions.',
+          'You deserve to understand decisions that affect your work.',
+        ],
       },
       {
         id: 'split',
-        number: '4',
-        title: 'You get your split',
-        body: "My Split shows what your work has earned. In the pilot it's tracked in Connection Points, which are simulated and have no cash value.",
-        picture: 'screenSplit',
+        number: '07',
+        title: 'Share in the value you create.',
+        feature: 'My Split.',
+        body: ['Track your contributions and simulated rewards during the pilot as we build towards our long-term revenue-sharing model.', "It's designed to add to what your members give, not replace it."],
       },
     ],
+    /** The drawn examples' only words (steps with no app screen). */
+    art: {
+      discover: { title: 'Picked for your interests', topics: ['Cooking', 'Music', 'Comedy', 'Fitness', 'Travel', 'Crafts'] },
+      memberships: { title: 'Your goal', line: 'One member at a time' },
+      moderation: { title: 'Your post was removed', reason: 'Reason: spam or scam', action: 'Appeal this decision' },
+    },
     reach: "Followers still choose when they open the app, so we can't promise every follower sees every post. We do promise no algorithm hides you from them.",
     /** Under the product screens. */
     screenLabel: 'The Splitpost app, with illustrative sample people and data. Amounts are simulated.',
   },
 
+  /** Creator protection (Jan 2, 2027): what Community Standards and the app's notices and appeals already do. */
+  protection: {
+    status: 'final' as CopyStatus,
+    eyebrow: 'Creator protection',
+    headline: "You've spent years building this. We take that seriously.",
+    headlineLines: ["You've spent years building this.", 'We take that seriously.'],
+    body: [
+      'Your account represents more than a collection of posts.',
+      "It represents hours of work, relationships you've built, people you've helped and a future you're working towards.",
+      'We believe protecting our community and treating creators fairly go hand in hand.',
+    ],
+    commitments: [
+      { id: 'rules', title: 'Clear rules.', body: "Know what's expected of you." },
+      { id: 'reasons', title: 'Clear reasons.', body: 'Understand why action was taken against your content.' },
+      { id: 'appeal', title: 'A right to appeal.', body: 'Ask us to review a decision you believe we got wrong.' },
+      { id: 'accountability', title: 'Accountability.', body: 'When a decision is overturned, we put things right.' },
+    ],
+    closing: 'Because a platform that expects creators to be accountable should be accountable too.',
+    cta: 'Read Our Community Standards',
+  },
+
   /** The invitation and the primary call to action, with the pilot disclosures right under it. */
   invitation: {
     status: 'final' as CopyStatus,
-    headline: "Content creation feels like a job. It's time it paid like one.",
-    body: ['Join the waitlist for the invitation-only pilot.'],
+    headline: 'What would you create if you could do it full-time?',
+    ideas: ['More videos?', 'A new show?', 'A community?', "The content you've been putting off because your day job takes everything out of you?"],
+    body: ["We're building Splitpost for the people who have an answer to that question.", 'Join us and help shape a more predictable future for creators.'],
     cta: 'Join the Waitlist',
+    first: 'Be among the first creators to experience Splitpost.',
     disclosure: 'Invitation-only pilot for adults 18+. All earnings are simulated. No cash is paid during the pilot, and future earnings are not guaranteed.',
     signOff: 'Muyiwa Omosa, Founder of Splitpost',
   },
@@ -260,25 +351,33 @@ export const HOMEPAGE_COPY = {
  * Founder-approved sentences that a safeguard check flags, kept word for
  * word and listed here instead of being reworded (see the note at the top
  * of this file). Each is excluded from the named checks only, by exact
- * match; every other sentence still goes through every check. Each needs
- * counsel's sign-off before publication.
- *
- * Dec 29 rebuild, WHY beat two (the pyramid). Both describe how other
- * platforms pay creators today, and offer nothing to anyone:
- *   "get paid" trips the money-promise check and the banned phrase list;
- *   "millions" trips the no-statistics check. The figure is a description of
- *   the creator market, not a Splitpost number; counsel to confirm.
+ * match; every other sentence still goes through every check.
  */
 export const FOUNDER_LOCKED_EXCEPTIONS: ReadonlyArray<{ sentence: string; checks: readonly string[]; approved: string }> = [
   {
-    sentence: 'A few creators get paid.',
-    checks: ['a promise of money, pay or income', 'banned phrase: get paid'],
-    approved: 'Founder, Dec 29 (website rebuild, WHY beat two, verbatim); describes other platforms today; counsel review pending',
+    sentence: "You shouldn't have to go viral to make a living.",
+    checks: ['banned phrase: go viral'],
+    approved: 'Founder, Jan 2, 2027 (website copy, HOOK, verbatim); says the opposite of the banned promise',
   },
   {
-    sentence: 'Millions more give their work away, told that if they just keep posting, they could be next.',
+    sentence: "You earn an income you can't plan around.",
+    checks: ['a promise of money, pay or income'],
+    approved: "Founder, Jan 2, 2027 (website copy, WHY beat two, verbatim); describes a creator's income on other platforms today",
+  },
+  {
+    sentence: '50% for creators.',
     checks: ['no statistics'],
-    approved: 'Founder, Dec 29 (website rebuild, WHY beat two, verbatim); describes the creator market, not a Splitpost figure; counsel review pending',
+    approved: 'Founder, Jan 2, 2027 (website copy, WHERE, verbatim); the long-term 50:50 vision of Dec 29, with its disclosure under it',
+  },
+  {
+    sentence: '50% for Splitpost.',
+    checks: ['no statistics'],
+    approved: 'Founder, Jan 2, 2027 (website copy, WHERE, verbatim); the long-term 50:50 vision of Dec 29, with its disclosure under it',
+  },
+  {
+    sentence: "Your post doesn't need to go viral to earn its place there.",
+    checks: ['banned phrase: go viral'],
+    approved: 'Founder, Jan 2, 2027 (website copy, HOW step one, verbatim); says the opposite of the banned promise, about a place in the Home feed',
   },
 ]
 

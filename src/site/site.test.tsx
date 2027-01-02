@@ -37,7 +37,14 @@ describe('public site build', () => {
     const { container } = renderSite('/')
     expect(container.querySelector('h1')).toBeTruthy()
     expect(memberHrefs(container)).toEqual([])
-    expect(container.textContent).not.toMatch(/Sign in|Already invited|Your account/)
+    // The founder's homepage copy (Jan 2, 2027) speaks about a creator's account in two sentences;
+    // only those exact words are set aside, and no link or button may carry the member app's label.
+    const text = ['Your account gets restricted.', 'Your account represents more than a collection of posts.'].reduce((t, sentence) => {
+      expect(t.split(sentence)).toHaveLength(2)
+      return t.replace(sentence, '')
+    }, container.textContent ?? '')
+    expect(text).not.toMatch(/Sign in|Already invited|Your account/)
+    for (const control of container.querySelectorAll('a, button')) expect(control.textContent).not.toMatch(/Your account/)
   })
 
   it('offers Sign In in the header and footer, to the member app sign-in page only (a plain link, no member route here)', () => {
