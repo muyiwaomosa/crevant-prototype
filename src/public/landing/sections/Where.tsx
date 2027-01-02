@@ -62,7 +62,7 @@ export function Where() {
                 <p data-testid="where-ratio" className="font-sp-display text-base font-black leading-snug min-[380px]:text-lg text-sp-primary sm:text-xl">
                   <span className="block whitespace-nowrap">{m.extra.ratioLines[0]}</span> <span className="block whitespace-nowrap">{m.extra.ratioLines[1]}</span>
                 </p>
-                <div className="w-24 shrink-0 sm:w-28">
+                <div className="w-14 shrink-0 min-[380px]:w-24 sm:w-28">
                   <SplitCoin />
                 </div>
               </div>
