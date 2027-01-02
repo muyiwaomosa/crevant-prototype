@@ -25,7 +25,7 @@ export const FORBIDDEN = [
   ['member page text', /Your profile is ready|Sign out of all devices|Set your password/],
   // The member app address's routes and layout (src/public/PublicApp.tsx,
   // MemberHostLayout.tsx): full app only, never the public site.
-  // The one exception is ALLOWED_MEMBER_LINK below, removed before this check.
+  // The only exceptions are ALLOWED_MEMBER_LINKS below, removed before this check.
   ['member app address code', /app\.splitpost\.ca|member-host-(header|footer)|data-testid="public-site-link"|public-site-link|content="member-app"/i],
   // Project addresses and keys
   // The one Supabase address allowed is the waitlist function itself: the
@@ -42,15 +42,16 @@ export const FORBIDDEN = [
 ]
 
 /**
- * The only member app address the public site may contain: its sign-in page,
- * as a plain link (src/public/member-sign-in.ts). It is accepted only as a
- * complete quoted string, with nothing before or after it inside the quotes,
- * so no other address on that host, no path or query added to it, no other
- * scheme and no differently written host gets through: the original text is
- * still scanned for everything else.
+ * The only member app addresses the public site may contain: its sign-in page
+ * and the Community Standards (founder's homepage copy, Jan 2, 2027), as plain
+ * links (src/public/member-sign-in.ts). Each is accepted only as a complete
+ * quoted string, with nothing before or after it inside the quotes, so no
+ * other address on that host, no path or query added to one, no other scheme
+ * and no differently written host gets through: the original text is still
+ * scanned for everything else.
  */
-export const ALLOWED_MEMBER_LINK = 'https://app.splitpost.ca/sign-in'
-const ALLOWED_MEMBER_LINK_RE = /(["'`])https:\/\/app\.splitpost\.ca\/sign-in\1/g
+export const ALLOWED_MEMBER_LINKS = ['https://app.splitpost.ca/sign-in', 'https://app.splitpost.ca/community-standards']
+const ALLOWED_MEMBER_LINK_RE = /(["'`])https:\/\/app\.splitpost\.ca\/(?:sign-in|community-standards)\1/g
 
 /** The text with each exact, quoted occurrence of the allowed link removed. */
 export function withoutAllowedLink(text) {

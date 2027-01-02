@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ALLOWED_MEMBER_LINK, checkSiteBundle, forbiddenProjectRefs } from './check-site-bundle.mjs'
+import { ALLOWED_MEMBER_LINKS, checkSiteBundle, forbiddenProjectRefs } from './check-site-bundle.mjs'
 
 const INDEX = '<!doctype html><html><head><meta charset="UTF-8" />\n<meta name="crevant-build" content="public-site" /></head><body><script type="module" src="/assets/index-abc.js"></script></body></html>'
 const CLEAN_JS = 'const a=`/join`,b=`/tour`;function ul(e){if(/^sb_secret_/i.test(e))return!0}'
@@ -136,12 +136,13 @@ test('the member app address code (app.splitpost.ca routes and layout) never rea
   }
 })
 
-test('the member sign-in link is allowed only as the exact, complete address', () => {
-  assert.equal(ALLOWED_MEMBER_LINK, 'https://app.splitpost.ca/sign-in')
-  for (const q of ['"', "'", '`']) {
-    const js = `${CLEAN_JS};const s=${q}https://app.splitpost.ca/sign-in${q},t=${q}https://app.splitpost.ca/sign-in${q};`
-    assert.deepEqual(checkSiteBundle(bundle({ js })), [], `quoted with ${q}`)
-  }
+test('the member sign-in and Community Standards links are allowed only as the exact, complete addresses', () => {
+  assert.deepEqual(ALLOWED_MEMBER_LINKS, ['https://app.splitpost.ca/sign-in', 'https://app.splitpost.ca/community-standards'])
+  for (const link of ALLOWED_MEMBER_LINKS)
+    for (const q of ['"', "'", '`']) {
+      const js = `${CLEAN_JS};const s=${q}${link}${q},t=${q}${link}${q};`
+      assert.deepEqual(checkSiteBundle(bundle({ js })), [], `${link} quoted with ${q}`)
+    }
   // In the HTML too (an <a href>).
   assert.deepEqual(checkSiteBundle(bundle({ extra: { 'pilot-access.html': '<a href="https://app.splitpost.ca/sign-in">Sign In</a>' } })), [])
   const refused = [
@@ -151,6 +152,12 @@ test('the member sign-in link is allowed only as the exact, complete address', (
     'https://app.splitpost.ca/sign-inx',
     'https://app.splitpost.ca/sign-in/../app',
     'https://app.splitpost.ca/app',
+    'https://app.splitpost.ca/community-standards/1.0-interim',
+    'https://app.splitpost.ca/community-standards?next=/app',
+    'https://app.splitpost.ca/community-standards#x',
+    'https://app.splitpost.ca/community-standardsx',
+    'http://app.splitpost.ca/community-standards',
+    'https://app.splitpost.ca/member-privacy',
     'https://app.splitpost.ca/',
     'https://app.splitpost.ca',
     'http://app.splitpost.ca/sign-in',

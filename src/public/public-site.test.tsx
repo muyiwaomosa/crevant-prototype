@@ -41,16 +41,16 @@ afterEach(() => {
 const norm = (el: Element | null) => (el?.textContent || '').replace(/\s+/g, ' ')
 const landing = () => renderAt('/').container
 const section = (id: string) => landing().querySelector(`#${id}`)!
-// The final website brief (Nov 29): Hook, Why, Who, Where, the use cases, How, One account, the Invitation.
-// The Dec 29 rebuild: Hook, Why, Who, Where, How, then the invitation.
-const SECTION_ORDER = ['hero', 'why', 'who', 'where', 'how', 'invitation']
+// The founder's copy of Jan 2, 2027: Hook, Why, Who, Where, How, Creator Protection, then the invitation.
+const SECTION_ORDER = ['hero', 'why', 'who', 'where', 'how', 'protection', 'invitation']
 const HEADINGS = [
-  "Content creation feels like a job. It's time it paid like one.",
-  "You work like a professional. You're paid like it's a hobby.",
-  'For people with something worth sharing.',
-  'Create with a plan, not a guess.',
-  'Simple, fair, predictable.',
-  "Content creation feels like a job. It's time it paid like one.",
+  'You want to create full-time. But can you afford to?',
+  "You show up consistently. The results don't.",
+  'We built Splitpost for you.',
+  "Imagine knowing when you're ready to go full-time.",
+  'Making content creation more predictable.',
+  "You've spent years building this. We take that seriously.",
+  'What would you create if you could do it full-time?',
 ]
 // The only allowed uses of "guarantee": these exact disclaimers.
 const APPROVED_GUARANTEE_SENTENCES = [
@@ -61,19 +61,21 @@ const APPROVED_GUARANTEE_SENTENCES = [
   'Future earnings are not guaranteed.',
   'No cash is paid during the pilot, and future earnings are not guaranteed.',
   'Participation does not guarantee earnings or rewards.',
+  // The hook's line (founder, Jan 2, 2027).
+  'No payouts or guaranteed earnings.',
 ]
 // Founder-approved lines that use a phrase the copy rules otherwise ban, exact sentence only.
 // HOW's reach line denies the banned promise ("we can't promise every follower sees every post");
-// WHY's pyramid beat describes other platforms ("A few creators get paid."), a founder-locked exception.
+// HOW step one says a post doesn't need to go viral to be in the Home feed, a founder-locked exception.
 const APPROVED_PROBLEM_SENTENCES: string[] = [
   "Followers still choose when they open the app, so we can't promise every follower sees every post.",
-  ...FOUNDER_LOCKED_EXCEPTIONS.filter((e) => e.checks.includes('banned phrase: get paid')).map((e) => e.sentence),
+  ...FOUNDER_LOCKED_EXCEPTIONS.filter((e) => e.checks.some((c) => c.startsWith('banned phrase'))).map((e) => e.sentence),
 ]
 /** Every block of visible text in an element, for the claims checker. */
 const blocks = (el: Element) => [...el.querySelectorAll('h1, h2, h3, p, li, span, a, figcaption')].map((e) => norm(e).trim()).filter(Boolean)
 
-describe('one Splitpost story, top to bottom (Dec 29 rebuild)', () => {
-  it('has the six sections, in order (Hook, Why, Who, Where, How, the invitation)', () => {
+describe('one Splitpost story, top to bottom (Jan 2, 2027 copy)', () => {
+  it('has the seven sections, in order (Hook, Why, Who, Where, How, Creator Protection, the invitation)', () => {
     expect([...landing().querySelectorAll('main section[id]')].map((s) => s.id)).toEqual(SECTION_ORDER)
   })
   it('uses the approved headlines, with exactly one main heading', () => {
@@ -90,11 +92,9 @@ describe('one Splitpost story, top to bottom (Dec 29 rebuild)', () => {
     const t = withoutLockedExceptions(norm(landing()))
     expect(t).not.toMatch(/Goldman|Nielsen|Linktree|\bstudy\b|survey|respondents|\d+(\.\d+)?\s?%|billion|million/i)
   })
-  it('hands each section to the next with a bridge line and a soft wave, never a hard cut', () => {
+  it('joins every section to the next with a soft wave, never a hard cut', () => {
     const c = landing()
-    const B = HOMEPAGE_COPY.bridges
-    expect([...c.querySelectorAll('[data-testid="bridge"]')].map((b) => norm(b.querySelector('p')).trim())).toEqual([B.hero.line, B.why.line, B.who.line, B.where.line, B.how.line])
-    expect(c.querySelectorAll('[data-testid="wave"]')).toHaveLength(5)
+    expect(c.querySelectorAll('[data-testid="wave"]')).toHaveLength(SECTION_ORDER.length - 1)
     for (const w of c.querySelectorAll('[data-testid="wave"]')) expect(w.getAttribute('aria-hidden')).toBe('true')
   })
   it('speaks to creators only: no supporter revenue and no advertiser proposition', () => {
@@ -112,7 +112,7 @@ describe('HOOK', () => {
     expect(h1.querySelector('[data-testid="headline-emphasis"]')!.className).toContain('text-sp-primary')
   })
   it('uses the approved body and disclosure, and offers Join the Waitlist first, then Discover Splitpost', () => {
-    expect(norm(hero().querySelector('[data-testid="hero-value"]'))).toBe(HOMEPAGE_COPY.hero.body[0])
+    expect([...hero().querySelectorAll('[data-testid="hero-value"] p')].map((p) => norm(p))).toEqual([...HOMEPAGE_COPY.hero.body, HOMEPAGE_COPY.hero.promise])
     expect(norm(hero().querySelector('[data-testid="hero-small-print"]'))).toBe(HOMEPAGE_COPY.hero.smallPrint)
     const links = [...hero().querySelectorAll('[data-testid="hero-actions"] a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
     expect(links).toEqual([
@@ -126,38 +126,38 @@ describe('HOOK', () => {
     )
     expect(order).toEqual(['h1', 'hero-scene', 'hero-value', 'hero-actions'])
   })
-  it("pictures the split: the app's reaction screen with the two approved labels, labelled as sample data", () => {
+  it("pictures the split: the app's reaction screen with the credited original labelled, marked as sample data", () => {
     const scene = hero().querySelector('[data-testid="hero-scene"]')!
     const img = scene.querySelector('img')!
     expect(img.getAttribute('data-picture')).toBe('screen-reaction')
     expect(img.getAttribute('loading')).toBe('eager')
-    expect(HOMEPAGE_COPY.hero.badges.map((b) => norm(scene.querySelector(`[data-testid="hero-badge-${b.id}"]`)).replace(/\s/g, ''))).toEqual(
-      HOMEPAGE_COPY.hero.badges.map((b) => `${b.id === 'split' ? '50' : ''}${b.title}${b.body}`.replace(/\s/g, '')),
-    )
+    expect(scene.querySelectorAll('[data-testid^="hero-badge-"]')).toHaveLength(1)
+    expect(norm(scene.querySelector('[data-testid="hero-badge-credit"]'))).toBe(`${HOMEPAGE_COPY.hero.badge.title}${HOMEPAGE_COPY.hero.badge.body}`)
     expect(norm(scene)).toContain(HOMEPAGE_COPY.how.screenLabel)
   })
 })
 
 describe('WHY', () => {
   const why = () => section('why')
-  it('shows the approved headline, intro and the three beats in order, each with its punch line', () => {
-    expect(norm(why().querySelector('[data-testid="why-intro"]'))).toBe(HOMEPAGE_COPY.why.intro)
-    expect(norm(why().querySelector('[data-testid="why-not-your-fault"]'))).toBe(HOMEPAGE_COPY.why.notYourFault)
+  it('shows the approved intro and the four beats in order, each with its words and its question', () => {
+    expect([...why().querySelectorAll('[data-testid="why-intro"] p')].map((p) => norm(p))).toEqual([...HOMEPAGE_COPY.why.intro])
+    expect(norm(why().querySelector('[data-testid="why-guessing"]'))).toBe(HOMEPAGE_COPY.why.guessing)
     const beats = [...why().querySelectorAll('article')]
-    expect(beats.map((b) => b.getAttribute('data-testid'))).toEqual(['why-algorithm', 'why-pyramid', 'why-reactions'])
+    expect(beats.map((b) => b.getAttribute('data-testid'))).toEqual(['why-reach', 'why-income', 'why-protection', 'why-originality'])
     beats.forEach((b, i) => {
       const beat = HOMEPAGE_COPY.why.beats[i]
       expect(norm(b.querySelector('h3'))).toBe(beat.title)
+      for (const line of beat.body) expect(norm(b)).toContain(line)
       expect(norm(b.querySelector('[data-testid="why-punch"]'))).toBe(beat.punch)
     })
   })
-  it('draws the algorithm and the pyramid with described illustrations, and labels the chart as not measured data', () => {
-    const svgs = [...why().querySelectorAll('svg[role="img"]')]
-    expect(svgs).toHaveLength(2)
-    for (const s of svgs) expect(s.getAttribute('aria-label')!.length).toBeGreaterThan(40)
-    expect(norm(why())).toContain('An illustration, not measured data.')
+  it('draws reach, income and the unexplained removal with described illustrations, and labels both charts as not measured data', () => {
+    const art = [...why().querySelectorAll('[role="img"]')]
+    expect(art).toHaveLength(3)
+    for (const s of art) expect(s.getAttribute('aria-label')!.length).toBeGreaterThan(40)
+    expect(norm(why()).split(HOMEPAGE_COPY.why.chart.note).length - 1).toBe(2)
   })
-  it('compares the original and the reaction with photos, illustrative views and coins, never an amount', () => {
+  it('compares the original and the reaction with photos and illustrative views, never an amount', () => {
     const r = HOMEPAGE_COPY.why.reactions
     const original = why().querySelector('[data-testid="why-original"]')!
     const reaction = why().querySelector('[data-testid="why-reaction"]')!
@@ -168,51 +168,68 @@ describe('WHY', () => {
     expect(norm(why())).toContain(r.note)
     expect(norm(why())).not.toMatch(/[$€£¥]\s?\d/)
   })
-  it('closes with the verdict', () => {
+  it('closes with the closing statement', () => {
     const v = why().querySelector('[data-testid="why-verdict"]')!
-    expect(norm(v)).toBe(`${HOMEPAGE_COPY.why.verdict.headline}${HOMEPAGE_COPY.why.verdict.body}`)
+    expect(norm(v)).toBe(`${HOMEPAGE_COPY.why.verdict.body}${HOMEPAGE_COPY.why.verdict.headline}`)
   })
 })
 
 describe('WHO', () => {
-  it('shows three kinds of creator, each with a photo and the approved words', () => {
-    const who = section('who')
-    expect(norm(who.querySelector('[data-testid="who-intro"]'))).toBe(HOMEPAGE_COPY.who.intro)
-    const cards = [...who.querySelectorAll('li')]
-    expect(cards.map((c) => c.getAttribute('data-testid'))).toEqual(['who-leaders', 'who-full-time', 'who-originals'])
-    cards.forEach((c, i) => {
-      expect(norm(c)).toBe(`${HOMEPAGE_COPY.who.cards[i].tag}${HOMEPAGE_COPY.who.cards[i].body}`)
-      expect(c.querySelector('img')!.getAttribute('data-kind')).toBe('ai-generated')
-    })
+  it('names six creators by what they are struggling with, in the approved words', () => {
+    const cards = [...section('who').querySelectorAll('li')]
+    expect(cards.map((c) => c.getAttribute('data-testid'))).toEqual(['who-quit', 'who-algorithms', 'who-audience', 'who-losing', 'who-inspires', 'who-stuck'])
+    cards.forEach((c, i) => expect(norm(c)).toBe(`${HOMEPAGE_COPY.who.cards[i].title}${HOMEPAGE_COPY.who.cards[i].body}`))
+    expect(cards.map((c) => c.querySelector('img')?.getAttribute('data-kind') ?? null)).toEqual(['ai-generated', null, 'ai-generated', null, 'ai-generated', null])
   })
 })
 
 describe('WHERE', () => {
-  it('shows the three promises and the 50:50 vision as a plan, with the pilot disclosure right under it', () => {
+  it('shows the five promises, then the shared success as a long-term vision, with the disclosure right under it', () => {
     const where = section('where')
-    expect([...where.querySelectorAll('li h3')].map((h) => norm(h))).toEqual(HOMEPAGE_COPY.where.promises.map((p) => p.title))
-    expect(norm(where.querySelector('[data-testid="where-ratio"]'))).toBe('50:50')
-    expect(norm(where.querySelector('[data-testid="where-vision"]'))).toBe(HOMEPAGE_COPY.where.vision)
-    const order = [...where.querySelectorAll('[data-testid="where-vision"], [data-testid="where-disclosure"]')].map((e) => e.getAttribute('data-testid'))
-    expect(order).toEqual(['where-vision', 'where-disclosure'])
-    expect(norm(where.querySelector('[data-testid="where-disclosure"]'))).toBe(HOMEPAGE_COPY.where.disclosure)
+    const W = HOMEPAGE_COPY.where
+    expect([...where.querySelectorAll('li h3')].map((h) => norm(h))).toEqual(W.promises.map((p) => p.title))
+    expect(norm(where.querySelector('[data-testid="where-ratio"]'))).toBe(W.shared.ratioLines.join(' '))
+    expect(W.shared.vision).toMatch(/^Our long-term vision/)
+    const order = [...where.querySelectorAll('[data-testid="where-vision"], [data-testid="where-ratio"], [data-testid="where-belief"], [data-testid="where-disclosure"]')]
+    expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['where-vision', 'where-ratio', 'where-belief', 'where-disclosure'])
+    expect([norm(order[0]), norm(order[2]), norm(order[3])]).toEqual([W.shared.vision, W.shared.belief, W.disclosure])
   })
 })
 
 describe('HOW', () => {
-  it('walks through four steps, each with a different app screen, labelled as sample data', () => {
+  it('walks through seven steps in the approved words; the app screens are all different and labelled as sample data', () => {
     const how = section('how')
     const steps = [...how.querySelectorAll('ol > li')]
-    expect(steps.map((s) => norm(s.querySelector('h3')))).toEqual(HOMEPAGE_COPY.how.steps.map((s) => s.title))
-    const pics = steps.map((s) => s.querySelector('img')!.getAttribute('data-picture'))
-    expect(new Set(pics).size).toBe(4)
-    for (const s of steps) expect(s.querySelector('img')!.getAttribute('data-kind')).toBe('app-screen')
+    steps.forEach((s, i) => {
+      const step = HOMEPAGE_COPY.how.steps[i]
+      expect(norm(s.querySelector('h3'))).toBe(step.title)
+      for (const line of [step.feature, ...step.body]) expect(norm(s)).toContain(line)
+    })
+    expect(steps).toHaveLength(7)
+    const pics = steps.map((s) => s.querySelector('img')).filter((i) => i !== null)
+    expect(pics.map((i) => i.getAttribute('data-picture'))).toEqual(['screen-home', 'screen-reaction', 'screen-insights', 'screen-split'])
+    for (const i of pics) expect(i.getAttribute('data-kind')).toBe('app-screen')
     expect(norm(how.querySelector('[data-testid="how-screen-label"]'))).toBe(HOMEPAGE_COPY.how.screenLabel)
   })
-  it('says Home is newest first with no ranking, and promises no reach', () => {
+  it('marks memberships, and only memberships, as Planned', () => {
+    const planned = [...section('how').querySelectorAll('ol > li')].filter((s) => norm(s).includes('Planned'))
+    expect(planned.map((s) => s.getAttribute('data-testid'))).toEqual(['how-step-memberships'])
+  })
+  it('says Home is newest first, and promises no reach', () => {
     const how = section('how')
-    expect(norm(how)).toContain('newest first, with no engagement ranking')
+    expect(norm(how)).toContain("your eligible posts appear in your followers' Home feeds, newest first")
     expect(norm(how.querySelector('[data-testid="how-reach"]'))).toBe(HOMEPAGE_COPY.how.reach)
+  })
+})
+
+describe('CREATOR PROTECTION', () => {
+  it('shows the four commitments and links to the Community Standards in the app', () => {
+    const p = section('protection')
+    const P = HOMEPAGE_COPY.protection
+    expect([...p.querySelectorAll('[data-testid="protection-body"] p')].map((e) => norm(e))).toEqual([...P.body])
+    expect([...p.querySelectorAll('li')].map((e) => norm(e))).toEqual(P.commitments.map((c) => `${c.title}${c.body}`))
+    expect(norm(p.querySelector('[data-testid="protection-closing"]'))).toBe(P.closing)
+    expect([...p.querySelectorAll('a')].map((a) => [norm(a).trim(), a.getAttribute('href')])).toEqual([[P.cta, 'https://app.splitpost.ca/community-standards']])
   })
 })
 
@@ -221,6 +238,8 @@ describe('THE INVITATION and the pilot disclosures', () => {
   it('uses the approved invitation copy, the one sign up and the approved line under it', () => {
     const c = HOMEPAGE_COPY.invitation
     expect(norm(inv().querySelector('h2'))).toBe(c.headline)
+    expect([...inv().querySelectorAll('[data-testid="invitation-ideas"] li')].map((p) => norm(p))).toEqual([...c.ideas])
+    expect(norm(inv().querySelector('[data-testid="invitation-first"]'))).toBe(c.first)
     expect([...inv().querySelectorAll('[data-testid="invitation-body"] p')].map((p) => norm(p))).toEqual([...c.body])
     expect(norm(inv().querySelector('[data-testid="invitation-disclosure"]'))).toBe(c.disclosure)
     const links = [...inv().querySelectorAll('a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
@@ -262,8 +281,8 @@ describe('pictures', () => {
       'hustle',
       'original',
       'reaction',
-      'leader',
       'full-time',
+      'leader',
       'original-creator',
       'together',
       'screen-home',
