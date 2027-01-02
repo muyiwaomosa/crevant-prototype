@@ -141,6 +141,7 @@ export function resetFirstUseTipForTests() {
 
 /** Your Clique, the first visit: what a Clique earns, for the engine in force (the tour's Home stop names the Clique only). */
 export function CliqueFirstUseTip() {
+  const pending = useFeaturesState()?.livePointsPending === true
   const on = useGuideV2On()
   const live = useLivePointsOn()
   const values = useEarnValues(on)
@@ -149,7 +150,7 @@ export function CliqueFirstUseTip() {
   // Only while the engine answers for this member: no promise of points otherwise.
   if (!on || !ctx?.loyalty) return null
   // While live_points is on, wait for the revised engine's answer so the tip (shown once) says the rules in force.
-  if (live && revised === undefined) return null
+  if (pending || (live && revised === undefined)) return null
   return (
     <FirstUseTip item="clique">
       {live ? (revised?.inForce ? FIRST_USE.clique.revised(revisedValues(revised.connections)) : FIRST_USE.clique.live()) : FIRST_USE.clique.off(values)}
@@ -295,7 +296,7 @@ export function GuidePage({ fallback }: { fallback: ReactNode }) {
   if (f === undefined) return null
   if (!on) return <>{fallback}</>
   // With live_points on, the guide waits for the revised engine's answer (never the superseded wording first).
-  if (live && revisedState === undefined) return null
+  if (f?.livePointsPending === true || (live && revisedState === undefined)) return null
   const revised = live && revisedState?.inForce ? revisedValues(revisedState.connections) : null
   const guide = earningGuide(live, values, revised)
   const reactions = reactionAttribution(live, revised !== null)

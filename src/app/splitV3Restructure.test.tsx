@@ -109,6 +109,7 @@ type Opts = { features?: Partial<Features>; history?: PointsEntry[]; connections
 function fakeApi(o: Opts = {}): AppApi {
   const features = { ...BASE, ...V3, ...o.features } as Features
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     connectionProgress: async () => progress() as ConnectionProgress,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],

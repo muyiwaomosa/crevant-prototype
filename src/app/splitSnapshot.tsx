@@ -398,7 +398,7 @@ export function ClassicSplitSnapshot({ historyRows, historyHref }: { historyRows
   const rules = useEarningRules(true)
   const livePoints = features?.livePoints === true
   const qualification = useReread(livePoints && typeof api.myQualification === 'function' ? () => api.myQualification!() : null, livePoints)
-  if (!ctx || features === undefined || (livePoints && qualification === undefined)) return null
+  if (!ctx || features === undefined || features?.livePointsPending === true || (livePoints && qualification === undefined)) return null
   const p = ctx.progress ?? null
   const loyalty = ctx.loyalty ?? null
   const balance = journeyBalance(loyalty, p, null)

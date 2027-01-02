@@ -75,6 +75,7 @@ function makeApi(switches: Partial<Features>, over: Partial<AppApi> = {}) {
     myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }) as never,
     feedbackAccess: async () => ({ available: true, founder: false }),
     moderationAccess: async () => ({ available: true, moderator: false }),
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, ...switches }) as Features,
     myNotices: async () => [],
     relationships: async () => [],

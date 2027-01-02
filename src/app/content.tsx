@@ -848,7 +848,8 @@ export function EditPost({
  * The confirmation never states a number of people. Points are said only
  * after the server confirms an award (useRecognize).
  */
-/** What a verified share earns, and when (never from the click). */
+/** What a verified share earns, and when (never from the click). Only under the earlier rules: since the handover
+ *  (legacyRetired, 20270116000000) a share earns nothing, so nothing is said. */
 export const SHARE_POINTS_NOTE = 'Sharing earns no points by itself. You earn Connection Points when someone you shared with opens it on Splitpost and engages with the post.'
 /** SP-UX-002 (approved copy). */
 export const REPOSTED_TOAST = 'Added to your Reposts.'
@@ -1059,7 +1060,7 @@ export function ShareAction({ post }: { post: Post }) {
   function afterShare(token: string | null, channel: 'copy_link' | 'share_sheet') {
     const title = channel === 'copy_link' ? 'Link copied' : 'Link shared'
     if (token) {
-      toast({ tone: 'success', title, body: connection?.paused ? undefined : SHARE_POINTS_NOTE })
+      toast({ tone: 'success', title, body: connection?.paused || connection?.legacyRetired ? undefined : SHARE_POINTS_NOTE })
       return
     }
     toast({ tone: 'success', title })

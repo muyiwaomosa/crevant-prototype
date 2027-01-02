@@ -14133,6 +14133,21 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     await waitFor(() => expect(f.shares).toEqual([{ id, channel: 'copy_link' }]))
   })
 
+  it('since the handover a share earns nothing, so sharing promises no points', async () => {
+    const f = fakeApi()
+    f.onb.features = { ...f.onb.features, legacyContentRetired: true }
+    f.gam.progress = economy()
+    f.gam.shareToken = TOKEN
+    const id = f.seedPost('c1', 'Pass this on')
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined }, configurable: true })
+    renderApp(`/app/post/${id}`, f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Copy link/ }))
+    expect(await screen.findByText('Link copied')).toBeTruthy()
+    expect(f.gam.shareLinkCalls).toEqual([{ postId: id, channel: 'copy_link' }])
+    expect(screen.queryByText(/You earn Connection Points when someone you shared with/)).toBeNull()
+  })
+
   it('a signed-in member opening a shared link tells the server once, and the token leaves the address', async () => {
     const f = fakeApi()
     f.gam.openShared = { post: 'p001' }

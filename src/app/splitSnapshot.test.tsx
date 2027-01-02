@@ -107,6 +107,7 @@ function fakeApi(o: Opts = {}) {
     boostOverview: vi.fn(async () => (o.zone === null ? null : ({ timeZone: o.zone ?? 'America/Toronto' } as never))),
   }
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],
     myPointsHistory: async () => o.history ?? [],

@@ -97,6 +97,7 @@ const piece = (over: Partial<TakePiece>): TakePiece => ({ position: 0, placement
 
 function cardApi(f: Partial<Features>, reaction: PostReactionInfo['reaction'] = { state: 'available', originalCreator: grace, original: textOriginal }, pieces?: TakePiece[]) {
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: features({ reactions: true, reactionsAvailable: true, ...f }),
     postReactions: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === T ? info({ reaction }) : info({ takeAllowed: true })]))),
     postMeta: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, meta()]))),
@@ -925,6 +926,7 @@ describe('005B: the immersive players say who is who and keep their controls dis
 describe('005B: before publishing, the points note only while live_points (and reaction_identity) are on', () => {
   const flowApi = (f: Partial<Features>) =>
     ({
+      livePointsInstalled: async () => true, // these databases have the engine
       features: features(f),
       createReaction: vi.fn(async () => 'take-1'),
       createSequencedReaction: vi.fn(async () => 'take-2'),
@@ -993,6 +995,7 @@ describe('005B: before publishing, the points note only while live_points (and r
 describe('B3 audit: @ suggestions in the reaction text boxes', () => {
   const mentionApi = () =>
     ({
+      livePointsInstalled: async () => true, // these databases have the engine
       features: features({ mentions: true }),
       mentionSuggestions: vi.fn(async (q: string) => [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q))),
       createReaction: vi.fn(async () => 'take-1'),
