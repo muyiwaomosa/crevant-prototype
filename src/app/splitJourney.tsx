@@ -101,9 +101,11 @@ export function SplitJourneyPage({
   const consolidated = connection?.rewardsConsolidated === true
   const paused = connection?.paused === true
   const balance = journeyBalance(loyalty, p, points)
-  const counted = balance === null ? 0 : loyalty ? balance : p ? qualifyingScore(p) : balance
-  const levels = journeyLevels(p?.levels, balance)
-  const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated, levels, qualification: qualification ?? null })
+  // Active points are in the balance, never in a level, the goal or qualification.
+  const own = balance === null ? null : balance - (loyalty?.active ?? 0)
+  const counted = own === null ? 0 : loyalty ? own : p ? qualifyingScore(p) : own
+  const levels = journeyLevels(p?.levels, own)
+  const goal = own === null ? null : journeyGoal({ p, balance: own, counted, livePoints, consolidated, levels, qualification: qualification ?? null })
   const closest = inForce && connections ? closestNext(connections.relationships) : null
   const cliqueSize = inForce && connections ? connections.relationships.length : connection?.boost ? connection.boost.creators.length : connections ? connections.relationships.length : null
   const actions = goal

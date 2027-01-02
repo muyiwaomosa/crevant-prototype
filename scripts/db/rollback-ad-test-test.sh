@@ -13,6 +13,16 @@ PRESENT="to_regclass('ops.ad_test_views') is not null"
 NEXT_SQL=scripts/db/staging-rollback-push-notifications.sql
 NEXT_LABEL='phone notifications'
 . scripts/db/rollback-ext-lib.sh
+# 20270207000000 (creator path) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (both its switches are created off and stay off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270207000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE CREATOR PATH' -f scripts/db/staging-rollback-creator-path.sql 2>&1); then
+    ok "20270207000000 (creator path, newer) rolled back first"
+  else
+    bad "the newer 20270207000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 # 20270206000000 (shared posts) is newer, and this rollback refuses while it is recorded. In the chain
 # (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
 # (previews stay off here).

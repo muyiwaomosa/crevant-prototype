@@ -49,6 +49,14 @@
       "migration": "20270129580000_sp005_reaction_permanence.sql",
       "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). setReactionPersistence throws not_available when missing; it is offered only where reactionPersistence answered (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
     },
+    "app_my_creator_path": {
+      "migration": "20270207000000_creator_path.sql",
+      "note": "Called only while app_features names creator_path as on, which only a database with it does. myCreatorPath returns null when missing (or not_available) and My Split shows no path. Tests: src/app/creatorPath.test.tsx."
+    },
+    "app_active_points": {
+      "migration": "20270207000000_creator_path.sql",
+      "note": "Called only while app_features names active_points as on. activePoints returns null when missing or failing, and the points stay as they were. Tests: src/app/creatorPath.test.tsx."
+    },
     "app_accept_reaction_permanence": {
       "migration": "20270129580000_sp005_reaction_permanence.sql",
       "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). acceptReactionPermanence throws not_available when missing; it is called only when app_post_reactions sends permanence_offered true, which member Production never does (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."

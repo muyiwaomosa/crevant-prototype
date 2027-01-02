@@ -402,9 +402,11 @@ export function ClassicSplitSnapshot({ historyRows, historyHref }: { historyRows
   const p = ctx.progress ?? null
   const loyalty = ctx.loyalty ?? null
   const balance = journeyBalance(loyalty, p, null)
-  const levels = journeyLevels(p?.levels, balance)
-  const counted = balance === null ? 0 : loyalty ? balance : p ? qualifyingScore(p) : balance
-  const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
+  // Active points are in the balance, never in a level, the goal or qualification.
+  const own = balance === null ? null : balance - (loyalty?.active ?? 0)
+  const counted = own === null ? 0 : loyalty ? own : p ? qualifyingScore(p) : own
+  const levels = journeyLevels(p?.levels, own)
+  const goal = own === null ? null : journeyGoal({ p, balance: own, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
   const cliqueLoyalty = loyalty !== null || rules?.cliqueLoyalty === true || features?.cliqueLoyalty === true
   const engine: EarnEngine = livePoints ? 'live' : cliqueLoyalty ? 'today' : 'legacy'
   return (

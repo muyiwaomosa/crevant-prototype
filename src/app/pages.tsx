@@ -66,6 +66,8 @@ import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldedIds, useFoldOn, useRe
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
+import { createIdea } from './v8/createIdeas'
+import './v8/creator-path.css'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, canGoBackInApp, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip, latestPostTime, type StripMember } from './ux13Layout'
@@ -914,6 +916,8 @@ export function ComposePage() {
   // the reaction screen (take_v2 only). An old ?how=write link lands on the video choices (founder decision, Dec 27).
   const [params] = useSearchParams()
   const how = params.get('how')
+  // Your path (creator_path): ?idea= shows a line to start from. Nothing is written for the member.
+  const idea = createFeatures?.creatorPath === true ? createIdea(params.get('idea')) : null
   if (take.id && (take.loading || take.refusal || !take.original)) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
@@ -981,6 +985,12 @@ export function ComposePage() {
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
       <Card className="p-4 sm:p-5">
+        {idea && !reactionTo && (
+          <p className="cp-idea" data-testid="create-idea">
+            <strong>{idea.label}</strong>
+            {idea.line}
+          </p>
+        )}
         {take.original && (
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
             <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
