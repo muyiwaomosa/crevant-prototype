@@ -436,7 +436,11 @@ begin
                and not (n.nspname = 'analytics' and p.proname = 'home_reach_pairs')
                -- 20270201000000: how many first views the founder's test ad totals go with (a count, owner only; no points
                -- or money; tested in 999991).
-               and not (n.nspname = 'ops' and p.proname = 'ad_test_report')) then
+               and not (n.nspname = 'ops' and p.proname = 'ad_test_report')
+               -- 20270207000000: active points. The founder decided (January 2, 2027) that creators earn a simulated point for each
+               -- person who sees a post for the first time; this one function counts them, off until its switch is on and members
+               -- must accept the documents that say so. It stores no viewer (active_points_no_viewer; tested in 165 and 999997).
+               and not (n.nspname = 'sim' and p.proname = 'active_points_from_views')) then
     raise exception 'FAIL: something outside the social core reads viewed state';
   end if;
   raise notice 'PASS: viewed state carries no points, money or reward data, and nothing outside the social core reads it';

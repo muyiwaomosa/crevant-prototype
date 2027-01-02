@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270207000000', name: 'creator_path', file: 'supabase/migrations/20270207000000_creator_path.sql', rollback: 'scripts/db/staging-rollback-creator-path.sql', phrase: 'REMOVE CREATOR PATH' },
   { version: '20270206000000', name: 'shared_posts', file: 'supabase/migrations/20270206000000_shared_posts.sql', rollback: 'scripts/db/staging-rollback-shared-posts.sql', phrase: 'REMOVE SHARED POSTS' },
   { version: '20270205000000', name: 'video_ads', file: 'supabase/migrations/20270205000000_video_ads.sql', rollback: 'scripts/db/staging-rollback-video-ads.sql', phrase: 'REMOVE VIDEO ADS' },
   { version: '20270204000000', name: 'ad_campaigns', file: 'supabase/migrations/20270204000000_ad_campaigns.sql', rollback: 'scripts/db/staging-rollback-ad-campaigns.sql', phrase: 'REMOVE AD CAMPAIGNS' },

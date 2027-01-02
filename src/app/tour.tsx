@@ -67,6 +67,8 @@ export type TourFigures = {
   livePoints?: boolean
   /** SP-PRODUCT-005I revised: the revised engine is in force (app_my_connections.in_force): no weekly wording. */
   revisedInForce?: boolean
+  /** Active points count (active_points): comments and views of your posts earn. */
+  activePoints?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -187,7 +189,7 @@ export const GUIDE_TOUR_STEPS: TourStepDef[] = [
   { key: 'home', title: G.home.title, route: '/app', anchors: ['clique-row', 'home'], body: () => G.home.body },
   { key: 'discover', title: G.discover.title, route: '/app/discover', anchors: ['discover'], body: () => G.discover.body },
   { key: 'engage', title: G.engage.title, demo: 'engage', body: () => G.engage.body },
-  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? (f.revisedInForce ? G.split.revised : G.split.live) : G.split.off) },
+  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? (f.revisedInForce ? G.split.revised : G.split.live) : f.activePoints ? G.split.active : G.split.off) },
 ]
 /** Where a stop of the six-stop tour resumes in the guide tour. */
 export const GUIDE_FROM: Readonly<Record<string, string>> = { home: 'home', connect: 'home', discover: 'discover', engage: 'engage', points: 'split', split: 'split' }
@@ -668,7 +670,7 @@ function useTourFigures(): TourFigures {
   }, [api])
   const livePoints = useFeaturesState()?.livePoints === true
   const revisedInForce = useRevisedEngine(livePoints)?.inForce === true
-  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true, livePoints, revisedInForce }
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true, livePoints, revisedInForce, activePoints: connection?.active?.earning === true }
 }
 
 function TourOverlay({ step }: { step: number }) {

@@ -1,4 +1,4 @@
-import type { EarningRules } from './api'
+import type { ActivePoints, EarningRules } from './api'
 import type { EarningStatus, LoyaltyAward } from './api/loyalty'
 import { explain } from './api/loyalty'
 import { APPROVED_BASE_POINTS, APPROVED_REFERRAL_POINTS } from './loyaltyCopy'
@@ -198,6 +198,28 @@ export function earningGuide(live: boolean, v: EarnValues, revised?: RevisedValu
   earns.push({ key: 'invite', title: 'Invite a friend', body: `${cp(v.referral)} once, when they qualify.`, value: `+${fmt(v.referral)}` })
   return { earns, nothing: [NOTHING_LINES.creating, NOTHING_LINES.engagement, NOTHING_LINES.passive], note: PILOT_NOTE }
 }
+
+/**
+ * While active points count (active_points, 20270207000000): the same guide with the four ways they add, in the server's own
+ * figures, and comments no longer listed among what earns nothing. Anything else: the guide unchanged.
+ */
+export function withActiveRules(guide: EarningGuide, active: ActivePoints | null | undefined): EarningGuide {
+  if (!active?.earning) return guide
+  const { view, clique, comment, return: back } = active.kinds
+  const rules: GuideRule[] = [
+    { key: 'active-view', title: 'Share posts people see', body: `${cp(view.each)} for each new person who sees a post of yours.`, value: `+${fmt(view.each)}` },
+    { key: 'active-clique', title: 'Add a creator to your Clique', body: `${cp(clique.each)} for each creator you add, once.`, value: `+${fmt(clique.each)}` },
+    { key: 'active-comment', title: 'Leave a real comment', body: `${cp(comment.each)} for a real comment on a Clique creator’s post.`, value: `+${fmt(comment.each)}` },
+    { key: 'active-return', title: 'Come back', body: `${cp(back.each)} for seeing something new from a Clique creator on another day.`, value: `+${fmt(back.each)}` },
+  ]
+  return { ...guide, earns: [...guide.earns, ...rules], nothing: guide.nothing.map((l) => withoutComments(l)) }
+}
+/** A line of what earns nothing, without comments: they earn while active points count. */
+export const withoutComments = (line: string) =>
+  line.replace('likes, saves and comments', 'likes and saves').replace('Likes, saves, reposts and comments', 'Likes, saves and reposts').replace(', comments', '')
+
+/** Reaction attribution while active points count under today's engine: a reaction is its author's post, and its views count for them. */
+export const ACTIVE_REACTION_LINES = ['Splitpost always shows who reacted to whom.', 'Views of a reaction earn points for its author, like any post. The original creator is credited, and doesn’t earn points from it.']
 
 /** Reaction attribution, said simply, for the engine in force (`revised`: the revised engine, only with live on). */
 export function reactionAttribution(live: boolean, revised = false): { lead: string; lines: string[] } {
@@ -402,6 +424,7 @@ export const GUIDE_TOUR_COPY = {
   split: {
     title: 'Connection Points',
     off: 'View new posts from creators in your Clique to earn. Likes, comments and reposts don’t earn. Find the guide in My Split.',
+    active: 'Earn when people see your posts, and when you view, comment and come back to your Clique. Likes and reposts don’t earn. Find the guide in My Split.',
     live: 'View new posts from your Clique to earn, more each week you stay connected. Creators earn the same. Likes, comments and reposts don’t.',
     revised: 'Engage with new posts from your Clique to earn, more as your connections deepen. Creators earn the same. Likes, comments and reposts don’t.',
   },

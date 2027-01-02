@@ -131,7 +131,10 @@ const AFTER_PUSH = Object.fromEntries(Object.entries(BEFORE_AD_TEST_LEDGER_ALLOW
 // Entries for migrations written after the test ads apply (video measurement, 20270202000000, onwards): ahead of member Production
 // until their own release, so in every scenario below too.
 const AFTER_AD_TEST = Object.fromEntries(Object.entries(BEFORE_VIDEO_LEDGER_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270201000000'))
-const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A, ...AFTER_V81, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST }
+// Entries for migrations written after the video applies (Your path and active points, 20270207000000, onwards): ahead of member
+// Production until their own release, so in every scenario below too.
+const AFTER_VIDEO = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270205000000'))
+const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A, ...AFTER_V81, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST, ...AFTER_VIDEO }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
@@ -572,13 +575,13 @@ test('recording the SP-PRODUCT-007, v8 and v8.1 applies makes exactly their entr
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(),
     ['20270130600000', '20270131300000', '20270131600000', '20270131700000', '20270131800000'])
   // Nothing else changed: every entry left is as it was (entries written after the v8.1 applies aside, AFTER_V81).
-  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V81) && !(k in AFTER_V83) && !(k in AFTER_PUSH) && !(k in AFTER_AD_TEST)) assert.deepEqual(e, BEFORE_V81_LEDGER_ALLOWLIST[k], k)
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V81) && !(k in AFTER_V83) && !(k in AFTER_PUSH) && !(k in AFTER_AD_TEST) && !(k in AFTER_VIDEO)) assert.deepEqual(e, BEFORE_V81_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270129200000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270129200000', allowlist: { ...BEFORE_V81_LEDGER_ALLOWLIST, ...AFTER_V81, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST } }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270129200000', allowlist: { ...BEFORE_V81_LEDGER_ALLOWLIST, ...AFTER_V81, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST, ...AFTER_VIDEO } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   // Every entry is for a held migration, or for one written after the v8.1 applies that awaits its own release (listed
@@ -601,16 +604,16 @@ test('recording the v8.3 apply makes exactly its entries stale; everything held 
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(), ['20270131980000'])
   assert.ok(!Object.values(BEFORE_V83_LEDGER_ALLOWLIST).some((e) => e.migration.startsWith('20270131970000')), '20270131970000 had no allowlist entry')
   // Nothing else changed: every entry left is as it was, and none was added (entries written after it aside, AFTER_V83).
-  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V83) && !(k in AFTER_PUSH) && !(k in AFTER_AD_TEST)) assert.deepEqual(e, BEFORE_V83_LEDGER_ALLOWLIST[k], k)
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V83) && !(k in AFTER_PUSH) && !(k in AFTER_AD_TEST) && !(k in AFTER_VIDEO)) assert.deepEqual(e, BEFORE_V83_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270131800000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270131800000', allowlist: { ...BEFORE_V83_LEDGER_ALLOWLIST, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST } }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270131800000', allowlist: { ...BEFORE_V83_LEDGER_ALLOWLIST, ...AFTER_V83, ...AFTER_PUSH, ...AFTER_AD_TEST, ...AFTER_VIDEO } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_V83 || k in AFTER_PUSH || k in AFTER_AD_TEST || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
+  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_V83 || k in AFTER_PUSH || k in AFTER_AD_TEST || k in AFTER_VIDEO || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
   assert.deepEqual(Object.keys(AFTER_V83).sort(), ['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'])
 })
 
@@ -622,16 +625,16 @@ test('recording the phone notifications apply makes exactly its entries stale; e
   assert.deepEqual(Object.keys(recorded).sort(), ['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'])
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))], ['20270131990000'])
   // Nothing else changed: every entry left is as it was, and none was added.
-  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_PUSH) && !(k in AFTER_AD_TEST)) assert.deepEqual(e, BEFORE_PUSH_LEDGER_ALLOWLIST[k], k)
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_PUSH) && !(k in AFTER_AD_TEST) && !(k in AFTER_VIDEO)) assert.deepEqual(e, BEFORE_PUSH_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270131980000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270131980000', allowlist: { ...BEFORE_PUSH_LEDGER_ALLOWLIST, ...AFTER_PUSH, ...AFTER_AD_TEST } }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270131980000', allowlist: { ...BEFORE_PUSH_LEDGER_ALLOWLIST, ...AFTER_PUSH, ...AFTER_AD_TEST, ...AFTER_VIDEO } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_PUSH || k in AFTER_AD_TEST || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
+  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_PUSH || k in AFTER_AD_TEST || k in AFTER_VIDEO || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
   assert.deepEqual(Object.keys(AFTER_PUSH).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
 })
 
@@ -642,16 +645,16 @@ test('recording the test ads apply makes exactly its entries stale; everything h
   assert.deepEqual(Object.keys(recorded).sort(), ['app_ad_test', 'app_ad_test_mark', 'app_ad_test_shown', 'app_ad_test_visit', 'app_founder_ad_test', 'app_founder_ad_test_save'])
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))], ['20270201000000'])
   // Nothing else changed: every entry left is as it was, and none was added.
-  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_AD_TEST)) assert.deepEqual(e, BEFORE_AD_TEST_LEDGER_ALLOWLIST[k], k)
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_AD_TEST) && !(k in AFTER_VIDEO)) assert.deepEqual(e, BEFORE_AD_TEST_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270131990000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270131990000', allowlist: { ...BEFORE_AD_TEST_LEDGER_ALLOWLIST, ...AFTER_AD_TEST } }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270131990000', allowlist: { ...BEFORE_AD_TEST_LEDGER_ALLOWLIST, ...AFTER_AD_TEST, ...AFTER_VIDEO } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_AD_TEST || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
+  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_AD_TEST || k in AFTER_VIDEO || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
   assert.deepEqual(Object.keys(AFTER_AD_TEST).sort(), ['app_ad_test_placed', 'app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover', 'app_founder_ad_video', 'app_founder_ad_video_save', 'app_founder_long_video_member', 'app_founder_long_videos', 'app_founder_video_lab', 'app_founder_video_lab_save', 'app_video_play'])
 })
 
@@ -663,14 +666,15 @@ test('recording the video measurement, longer videos, ad campaigns and video ads
   assert.deepEqual(recorded, AFTER_AD_TEST)
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(), ['20270202000000', '20270203000000', '20270204000000', '20270205000000'])
   // Nothing else changed: every entry left is as it was, and none was added.
-  for (const [k, e] of Object.entries(realAllowlist)) assert.deepEqual(e, BEFORE_VIDEO_LEDGER_ALLOWLIST[k], k)
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_VIDEO)) assert.deepEqual(e, BEFORE_VIDEO_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270201000000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270201000000', allowlist: BEFORE_VIDEO_LEDGER_ALLOWLIST }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270201000000', allowlist: { ...BEFORE_VIDEO_LEDGER_ALLOWLIST, ...AFTER_VIDEO } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  for (const e of Object.values(realAllowlist)) assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
+  assert.deepEqual(Object.keys(AFTER_VIDEO).sort(), ['app_active_points', 'app_my_creator_path'])
+  for (const [k, e] of Object.entries(realAllowlist)) assert.ok(k in AFTER_VIDEO || held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
 })

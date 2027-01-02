@@ -71,7 +71,9 @@ const laterHeld = (root) => [
       // The video ads (20270205000000), the same.
       '20270205000000 independent from the start (video ads; older test copies only)',
       // Shared posts (20270206000000), the same.
-      '20270206000000 independent from the start (shared posts; older test copies only)'])
+      '20270206000000 independent from the start (shared posts; older test copies only)',
+      // The creator path and active points (20270207000000), the same.
+      '20270207000000 independent from the start (creator path; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

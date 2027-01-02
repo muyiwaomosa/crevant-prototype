@@ -351,6 +351,8 @@ declare
   ad_campaigns text[] := array['app_ad_test_placed', 'app_founder_ad_advertiser_save', 'app_founder_ad_campaign_save', 'app_founder_ad_campaigns', 'app_founder_ad_discover'];
   -- Test ads in videos (20270205000000): checked in 163 and 999995_video_ads.
   video_ads text[] := array['app_ad_video', 'app_ad_video_mark', 'app_ad_video_shown', 'app_founder_ad_video', 'app_founder_ad_video_save'];
+  -- The creator path and active points (20270207000000): checked in 165 and 999997_creator_path.
+  creator_path text[] := array['app_active_points', 'app_my_creator_path'];
   push_notifications text[] := array['app_push_device_add', 'app_push_device_remove', 'app_push_save', 'app_push_state'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
@@ -610,6 +612,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_ad_video(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || video_ads) x);
+  end if;
+  if to_regclass('sim.active_points') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || creator_path) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
@@ -993,6 +998,10 @@ begin
                                        then regexp_replace(p.prosrc, '\m(ops\.champions_excluded|sim\.champions_(totals|settings|week_of|month_of))\M', '', 'g')
                                        when n.nspname = 'social' and p.proname = 'reaction_rank_counted'
                                        then regexp_replace(p.prosrc, '\mops\.champions_excluded\M', '', 'g')
+                                       -- The creator path and active points (20270207000000, check 165): whether each is open, and for the member's own path
+                                       -- the week, the smallest number shown and the creator's hidden comments.
+                                       when n.nspname = 'public' and p.proname in ('app_features', 'app_active_points', 'app_my_creator_path')
+                                       then regexp_replace(p.prosrc, '\mops\.(creator_path_open|active_points_on|feature_on|week_start|follow_source_minimum)\M', '', 'g')
                                        -- Shared posts (20270206000000): whether the creator accepted the documents that cover them (check 164).
                                        when n.nspname = 'public' and p.proname = 'app_public_post'
                                        then regexp_replace(p.prosrc, '\mops\.preview_notice_accepted\M', '', 'g')
@@ -1046,6 +1055,8 @@ begin
                      -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): app_champions_category reads its board
                      -- through its own owner-only sim function, with every safeguard of the Overall board.
                      || case when to_regprocedure('sim.champions_category_board(uuid, text, text)') is not null then '|champions_category_board' else '' end
+                     -- Active points (20270207000000, check 165): the caller's own simulated totals, through their own objects.
+                     || case when to_regclass('sim.active_points') is not null then '|active_points(_rules|_today)?' else '' end
                      -- Premium redesign v8 Champions photos (20270131400000, check 147): the opt-in calls read the current
                      -- wording version through its own constant function (no table, no member data).
                      || case when to_regprocedure('sim.champions_opt_in_wording()') is not null then '|champions_opt_in_wording' else '' end

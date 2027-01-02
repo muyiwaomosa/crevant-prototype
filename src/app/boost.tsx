@@ -383,6 +383,9 @@ export function BoostPage() {
 function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | null; unseen: UnseenCreator[] | null; onOpen: (r: EarnRow) => void }) {
   // Consolidated (Dec 5): supporter qualification is retired, and the one cumulative figure is Connection Points.
   const consolidated = useConnection()?.rewardsConsolidated === true
+  // While active points count, a comment and a Clique addition earn, so neither is listed among what doesn't.
+  const activeEarning = useConnection()?.active?.earning === true
+  const zero = activeEarning ? v.zero.filter((z) => !/comment|clique/.test(z.action)) : v.zero
   // L5: the qualify bar and its sentences only under the one-currency economy (as toQualification), never from a bare target.
   const qualifyByPoints = !consolidated && v.unified === true && v.target > 0
   const pct = v.target > 0 ? Math.max(0, Math.min(100, (v.qualifyingScore / v.target) * 100)) : 0
@@ -568,13 +571,13 @@ function BoostBody({ view: v, me, unseen, onOpen }: { view: BoostView; me: Me | 
       </section>
 
       {/* Familiar actions that earn nothing, kept apart. */}
-      {v.zero.length > 0 && (
+      {zero.length > 0 && (
         <section aria-labelledby="boost-zero-title" className="grid gap-2" data-testid="boost-zero">
           <h2 id="boost-zero-title" className={SECTION}>
             Doesn’t earn points
           </h2>
           <ul className={clsx(PANEL, 'divide-y divide-hairline overflow-hidden')}>
-            {v.zero.map((z) => (
+            {zero.map((z) => (
               <li key={z.action} className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5" data-testid="boost-zero-row" data-action={z.action}>
                 <span className="min-w-0">
                   <span className="block text-body font-semibold text-ink-900">{z.label}</span>

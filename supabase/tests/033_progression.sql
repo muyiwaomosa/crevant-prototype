@@ -46,9 +46,10 @@ begin
                and p.prosrc ~ '\msim\.(goal_|qualifications|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|in_good_standing)') then
     bad := bad || 'a distribution or advertising function reads progression'::text;
   end if;
-  -- Views are never a reward signal: no progression measure reads them.
+  -- Views are never a progression signal. The one exception: active points (20270207000000, the founder's decision of Jan 2, 2027,
+  -- "creators earn points for the views their content gets"), simulated and apart from every ledger, goal and settlement (check 165).
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname = 'sim' and p.prosrc ~ 'post_views') then
+             where n.nspname = 'sim' and p.prosrc ~ 'post_views' and p.proname <> 'active_points_from_views') then
     bad := bad || 'a progression measure reads viewed state'::text;
   end if;
   if cardinality(bad) > 0 then
