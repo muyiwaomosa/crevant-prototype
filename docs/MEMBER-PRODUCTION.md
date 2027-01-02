@@ -480,6 +480,53 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
+## Pending founder step: Member Privacy Notice 1.10-interim and Terms of Service 1.2-interim (shared posts)
+
+**Status: pending.** The founder approved the wording on January 2, 2027. Both are published, effective January 2, 2027, by the PR
+that adds this entry; the 1.9 and 1.1 texts are kept in `docs/policies/interim-1.0/archive`. Until step 2 runs, the app keeps
+offering the versions member Production requires (`docs/policies/PUBLISHING.md`, R1.9).
+
+**Order.** First the database release of 20270206000000, then post-media (`docs/SHARED-POSTS.md`), and
+`app.splitpost.ca/member-privacy` shows "Version 1.10-interim, effective January 2, 2027". Then, in the SQL Editor of member
+Production (`splitpost-members-production`), in one sitting. Community Standards, Rewards Rules and every other switch are unchanged.
+
+0. Read-only, before: expect Terms 1.1-interim, privacy 1.9-interim, and 1.5-interim to 1.9-interim for Champions. Stop if they differ.
+
+   ```sql
+   select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+1. Add 1.10-interim to the notices that disclose Community Champions (that section is unchanged), so no one who accepts
+   it drops out of Champions.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim','1.9-interim','1.10-interim'], 'Member Privacy Notice 1.10-interim keeps the Community Champions section unchanged (published January 2, 2027)');
+   ```
+
+2. Require both (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then asked to accept them before continuing.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.2-interim', '1.10-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.10-interim and Terms 1.2-interim (shared posts, pictures in notifications) published January 2, 2027');
+   ```
+
+3. Read-only, after: expect versions_match true and the six versions for Champions.
+
+   ```sql
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.2-interim","privacy":"1.10-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+          (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+4. Open shared posts to people without an account. Only posts of creators who accepted both documents open.
+
+   ```sql
+   select ops.set_public_previews('founder', true, 'Shared posts: Privacy Notice 1.10-interim and Terms 1.2-interim are required');
+   ```
+
+5. Deploy and verify push-notifications, so notifications show the post's picture.
+
+A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+
 ## Pending founder step: Member Privacy Notice 1.9-interim (real businesses, Discover and videos)
 
 **Status: pending.** The founder approved the wording on December 31, 2026 and reported pesa's permission the same day; the details go on

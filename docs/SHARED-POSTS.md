@@ -36,11 +36,12 @@ An open adds one to that day's count for the post and the link. Nothing about th
 ## Turning it on (founder, member Production, in this order)
 
 1. **Database:** the "Production database release" workflow. The plan must list exactly 20270206000000.
-2. **post-media**, then **push-notifications:** deploy and verify each (docs/FUNCTIONS-DEPLOYMENT.md).
-3. **The documents:** publish and require Privacy Notice 1.10-interim and Terms 1.2-interim together (docs/MEMBER-PRODUCTION.md; the wording is in docs/shared-posts-wording-draft.md until approved).
+2. **post-media:** deploy and verify (docs/FUNCTIONS-DEPLOYMENT.md).
+3. **The documents:** publish and require Privacy Notice 1.10-interim and Terms 1.2-interim together (docs/MEMBER-PRODUCTION.md; wording approved by the founder on January 2, 2027).
 4. **The switch:** `select ops.set_public_previews('founder', true, 'Shared posts: notice 1.10 and Terms 1.2 are required');`
+5. **push-notifications:** deploy and verify. Last, because notifications go only to members who accepted the required documents, so nobody gets a picture before agreeing to the notice that says so.
 
-Notification pictures start after step 2. Shared posts start after step 4, creator by creator as each accepts.
+Shared posts start after step 4, creator by creator as each accepts. Notification pictures start after step 5.
 
 ## Turning it off
 
