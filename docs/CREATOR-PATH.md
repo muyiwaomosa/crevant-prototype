@@ -33,7 +33,7 @@ While the app is open the total is read every 12 seconds (45 once it has been st
 1. **Database:** the "Production database release" workflow. The plan must list exactly 20270207000000.
 2. **Look at Your path** yourself: it shows for you while the switch is off.
 3. **Creator path switch** in Control Center. It needs no new document: it shows a member their own totals.
-4. **The documents:** approve, publish and require Rewards Rules 1.6 and Privacy Notice 1.11 together (docs/MEMBER-PRODUCTION.md).
+4. **The documents:** require Rewards Rules 1.6 and Privacy Notice 1.11 together, with the queries in docs/MEMBER-PRODUCTION.md (after those for 1.10 and Terms 1.2).
 5. **Active points switch** in Control Center.
 
 ## Turning it off
@@ -68,46 +68,6 @@ Points given, by kind:
 select kind, sum(points) as points, count(distinct member_id) as members from sim.active_points group by kind order by kind;
 ```
 
-## Draft wording, for the founder's approval
+## The documents
 
-Not published and not in force. Nothing below applies until the founder approves it.
-
-### Rewards Rules 1.6
-
-**Section 2, new part: "Active points".**
-
-> You also earn points as your community grows:
->
-> * **As a creator, 1 point** each time someone sees one of your posts for the first time. At most 10 a day count from the same person, and at most 500 a day in all.
-> * **10 points** when you add a creator to your Clique. Once for each creator, ever, and for at most 5 a day.
-> * **2 points** for a real comment (20 characters or more, not a copy of one you already wrote) on a post by a creator in your Clique. Once for each post, and at most 10 a day.
-> * **2 points** when you come back on another day, within a week, to see something new from a creator in your Clique. Once a day for each creator, and at most 10 a day.
->
-> Your own posts never count, and neither do the official Splitpost account or sample creators. These points are simulated and have no cash value. They are part of your total. They don't take part in simulated rewards (section 9), qualification or Community Champions.
-
-**Section 2, "What doesn't earn"** becomes:
-
-> liking, saving, reposting or sharing a post; following; publishing; viewing or clicking an ad; how many followers anyone has.
-
-**Section 9, added to "What takes part in the fan pool":**
-
-> Active points (section 2) don't.
-
-### Privacy Notice 1.11
-
-**Section 2, added to "Connection Points and simulated earnings":**
-
-> **Active points:** for views of your posts, how many people saw each post for the first time each day, never who. For adding creators to your Clique, comments and coming back, which creator or post the points were for, and the day.
-
-**Section 4, added:**
-
-> * **To award active points** under the Rewards Rules. The first time you see someone's post counts toward that creator's points, and adding to your Clique, commenting and coming back count toward yours. They aren't used for ads, Discover or Home.
-> * **To show creators their own path** in My Split: how regularly they post, and how many people follow them, come back and have them in their Clique.
-
-**Section 5, added after "Nobody sees who viewed a post":**
-
-> A creator's points go up by one when someone sees a post for the first time, so they can tell that someone did, but never who or which post. Your path shows creators totals only, and "under 5" when few people come back.
-
-**Section 9 (how long we keep things):**
-
-> Active points: while your account exists; deleted with your account.
+Rewards Rules 1.6-interim and Privacy Notice 1.11-interim (`docs/policies/interim-1.0`), wording approved by the founder on January 2, 2027.
