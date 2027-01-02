@@ -1,0 +1,583 @@
+/*
+ * Your path and live points (creator_path, active_points; 20270207000000). My Split's colour cards: cobalt on top, soft
+ * tints under it, straight edges. Every selector starts with :root[data-design-v3].
+ */
+:root[data-design-v3] .cp-page {
+  display: grid;
+  gap: 24px;
+  padding-bottom: 12px;
+  color: var(--v8-ink);
+  font-family: var(--v8-font-body);
+}
+:root[data-design-v3] .cp-page > * {
+  min-width: 0;
+}
+:root[data-design-v3] .cp-skeleton {
+  height: 260px;
+  background: var(--v8-sunken);
+}
+
+/* The hero: where they are, and five bars climbing. */
+:root[data-design-v3] .cp-hero {
+  display: grid;
+  padding: 18px 16px 0;
+  background: var(--v8-cobalt);
+  color: #ffffff;
+}
+:root[data-design-v3] .cp-step {
+  margin: 0;
+  font: 600 14px/18px var(--v8-font-body);
+}
+:root[data-design-v3] .cp-title {
+  margin: 6px 0 0;
+  font: 800 38px/42px var(--v8-font-display);
+  letter-spacing: -0.03em;
+  color: inherit;
+}
+:root[data-design-v3] .cp-line {
+  margin: 4px 0 18px;
+  font: 500 16px/23px var(--v8-font-body);
+}
+:root[data-design-v3] .cp-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+:root[data-design-v3] .cp-bars > span {
+  position: relative;
+  flex: 1;
+  background: #3d5cb1;
+}
+:root[data-design-v3] .cp-bars > [data-state='done'] {
+  background: #a8d9cf;
+}
+:root[data-design-v3] .cp-bars > [data-state='now'] {
+  background: #5b78c6;
+}
+:root[data-design-v3] .cp-bars i {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--v8-saffron);
+  transition: height 0.7s var(--v8-ease);
+}
+
+/* The live total on one line. */
+:root[data-design-v3] .cp-points {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: -12px;
+  padding: 0 14px;
+  border: 0;
+  background: #fff1cc;
+  color: #101a36;
+  text-align: left;
+}
+:root[data-design-v3] .cp-points-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font: 500 14px/20px var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .cp-points-text strong {
+  font: 700 16px/21px var(--v8-font-body);
+}
+:root[data-design-v3] .cp-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+:root[data-design-v3] .cp-section {
+  display: grid;
+  gap: 10px;
+}
+:root[data-design-v3] .cp-h2 {
+  margin: 0;
+  font: 700 19px/26px var(--v8-font-body);
+  letter-spacing: -0.015em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-h3 {
+  margin: 4px 0 0;
+  font: 700 15px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-quiet {
+  margin: 0;
+  font: 400 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .cp-foot {
+  margin: 0;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+
+/* This week and the steps: rows with a hairline between. */
+:root[data-design-v3] :is(.cp-list, .cp-steps, .cp-ideas) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] :is(.cp-task, .cp-steps > li) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--v8-line);
+  color: var(--v8-ink);
+  text-decoration: none;
+}
+:root[data-design-v3] .cp-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--v8-ink3, var(--v8-ink2));
+}
+:root[data-design-v3] .cp-tick[data-done] {
+  border-color: #a8d9cf;
+  background: #a8d9cf;
+  color: #101a36;
+}
+:root[data-design-v3] :is(.cp-tick, .cp-num) svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+:root[data-design-v3] .cp-task-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  font: 400 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .cp-task-text strong {
+  font: 700 16px/21px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-task-text em {
+  font: 700 14px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-steps > li {
+  align-items: flex-start;
+}
+:root[data-design-v3] .cp-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--v8-sunken);
+  font: 800 16px/1 var(--v8-font-display);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-steps > [data-state='done'] .cp-num {
+  background: #a8d9cf;
+  color: #101a36;
+}
+:root[data-design-v3] .cp-steps > [data-state='now'] .cp-num {
+  background: var(--v8-saffron);
+  color: #101a36;
+}
+:root[data-design-v3] .cp-state {
+  flex: none;
+  font: 600 13px/21px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+
+/* Community: three totals, then ways to stay connected. */
+:root[data-design-v3] .cp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+:root[data-design-v3] .cp-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 12px;
+  background: #f3f4f8;
+  color: #101a36;
+}
+:root[data-design-v3] .cp-stats > [data-tone='seafoam'] {
+  background: #e3f3ef;
+}
+:root[data-design-v3] .cp-stats > [data-tone='saffron'] {
+  background: #fff1cc;
+}
+:root[data-design-v3] .cp-stats dt {
+  font: 500 13px/17px var(--v8-font-body);
+  color: #3a4262;
+}
+:root[data-design-v3] .cp-stats dd {
+  margin: 0;
+  font: 800 22px/26px var(--v8-font-display);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .cp-stats dd[data-small] {
+  font-size: 18px;
+}
+:root[data-design-v3] .cp-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .cp-ideas a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--v8-btn);
+  font: 600 15px/1 var(--v8-font-body);
+  color: var(--v8-ink);
+  text-decoration: none;
+}
+
+/* The goal, and choosing it. */
+:root[data-design-v3] .cp-goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--v8-surf);
+  box-shadow: var(--v8-cardline);
+}
+:root[data-design-v3] .cp-goal > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  font: 400 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .cp-goal strong {
+  font: 700 16px/21px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] :is(.cp-goal button, .cp-cancel) {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: 700 15px/1 var(--v8-font-body);
+  color: var(--v8-link);
+}
+:root[data-design-v3] .cp-plan {
+  display: grid;
+  gap: 18px;
+  padding: 18px 16px;
+  background: var(--v8-surf);
+  box-shadow: var(--v8-cardline);
+}
+:root[data-design-v3] .cp-plan fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root[data-design-v3] .cp-plan legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font: 600 16px/22px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .cp-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+:root[data-design-v3] .cp-choice {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 64px;
+  background: var(--v8-btn);
+  font: 500 13px/17px var(--v8-font-body);
+  color: var(--v8-ink2);
+  cursor: pointer;
+}
+:root[data-design-v3] .cp-choice strong {
+  font: 700 16px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] :is(.cp-choice-on, .cp-choice-on strong) {
+  color: #ffffff;
+}
+:root[data-design-v3] .cp-choice-on {
+  background: var(--v8-cobalt);
+}
+:root[data-design-v3] .cp-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+:root[data-design-v3] .cp-button {
+  flex: 1;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--v8-primary);
+  font: 700 16px/1 var(--v8-font-body);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3] :is(.cp-points, .cp-task, .cp-ideas a, .cp-goal button, .cp-cancel, .cp-button):focus-visible,
+:root[data-design-v3] .cp-choice:focus-within {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+
+/* Live points: the total counting up, the bar to the next round number, and each way to earn lighting up as it grows. */
+:root[data-design-v3] .ap-card {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-family: var(--v8-font-body);
+}
+:root[data-design-v3] .ap-top {
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  background: var(--v8-navy);
+  color: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .ap-top {
+  background: #0b1f42;
+}
+:root[data-design-v3] .ap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root[data-design-v3] .ap-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 15px/20px var(--v8-font-body);
+  color: inherit;
+}
+:root[data-design-v3] .ap-sim {
+  font: 600 13px/18px var(--v8-font-body);
+  opacity: 0.85;
+}
+:root[data-design-v3] .ap-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--v8-coral);
+  animation: ap-beat 1.8s var(--v8-ease) infinite;
+}
+:root[data-design-v3] .ap-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 0;
+  font: 800 52px/56px var(--v8-font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .ap-gain {
+  padding: 4px 9px;
+  background: var(--v8-saffron);
+  font: 800 20px/24px var(--v8-font-display);
+  letter-spacing: 0;
+  color: #101a36;
+  animation: ap-in 0.45s var(--v8-ease);
+}
+:root[data-design-v3] .ap-today {
+  margin: 2px 0 14px;
+  font: 500 15px/21px var(--v8-font-body);
+}
+:root[data-design-v3] [data-celebrate] .ap-today {
+  font-weight: 700;
+  color: var(--v8-saffron);
+}
+:root[data-design-v3] .ap-bar {
+  height: 10px;
+  background: rgb(255 255 255 / 0.18);
+}
+:root[data-design-v3] .ap-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--v8-saffron);
+  transition: width 0.7s var(--v8-ease);
+}
+:root[data-design-v3] .ap-next {
+  margin: 8px 0 0;
+  font: 600 14px/19px var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .ap-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .ap-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px 14px;
+  background: var(--pt);
+  color: #101a36;
+}
+:root[data-design-v3][data-theme='dark'] .ap-line {
+  background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
+  color: #ffffff;
+}
+:root[data-design-v3] .ap-line-up {
+  animation: ap-lift 0.6s var(--v8-ease);
+}
+:root[data-design-v3] .ap-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: #ffffff;
+  color: var(--pi);
+}
+:root[data-design-v3] .ap-tile svg {
+  width: 20px;
+  height: 20px;
+}
+:root[data-design-v3][data-theme='dark'] .ap-tile {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+:root[data-design-v3] .ap-text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  font: 400 13.5px/18px var(--v8-font-body);
+}
+:root[data-design-v3] .ap-text strong {
+  font: 700 15.5px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .ap-points {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 1px;
+  font: 500 13px/18px var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .ap-points strong {
+  font: 800 20px/24px var(--v8-font-display);
+}
+:root[data-design-v3] .ap-line-gain {
+  padding: 1px 6px;
+  background: var(--v8-saffron);
+  font: 800 13px/18px var(--v8-font-body);
+  color: #101a36;
+  animation: ap-in 0.45s var(--v8-ease);
+}
+:root[data-design-v3] .ap-note {
+  margin: 0;
+  font: 500 12.5px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .ap-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+:root[data-design-v3] .ap-burst i {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: 9px;
+  height: 9px;
+  animation: ap-fall 1.9s var(--d) cubic-bezier(0.3, 0.2, 0.6, 1) both;
+}
+/* The header: what just arrived, over the balance. */
+:root[data-design-v3] .sp3-header .sp3-cp {
+  position: relative;
+}
+:root[data-design-v3] .ap-pop {
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  z-index: 5;
+  padding: 3px 8px;
+  background: var(--v8-saffron);
+  font: 800 14px/18px var(--v8-font-body);
+  color: #101a36;
+  pointer-events: none;
+  animation: ap-in 0.45s var(--v8-ease);
+}
+/* Create: the line to start from. */
+:root[data-design-v3] .cp-idea {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  background: #fff1cc;
+  font: 400 14px/20px var(--v8-font-body);
+  color: #101a36;
+}
+:root[data-design-v3] .cp-idea strong {
+  font: 700 15px/20px var(--v8-font-body);
+}
+
+@keyframes ap-beat {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.3;
+  }
+}
+@keyframes ap-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+}
+@keyframes ap-lift {
+  40% {
+    transform: scale(1.025);
+  }
+}
+@keyframes ap-fall {
+  from {
+    opacity: 1;
+    transform: rotate(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(230px) rotate(calc(var(--r) + 200deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design-v3] :is(.ap-dot, .ap-gain, .ap-line-up, .ap-line-gain, .ap-pop) {
+    animation: none;
+  }
+  :root[data-design-v3] .ap-burst {
+    display: none;
+  }
+  :root[data-design-v3] :is(.ap-bar > span, .cp-bars i) {
+    transition: none;
+  }
+}

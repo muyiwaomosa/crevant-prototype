@@ -1241,6 +1241,12 @@ export type Features = {
   videoMeasurement?: boolean
   /** Test ads in videos (ad_test_video, 20270205000000; created off, absent means off): v8/videoAds.tsx. */
   adTestVideo?: boolean
+  /** Your path in My Split (creator_path, 20270207000000; created off; the server answers true for the founder while it is off). */
+  creatorPath?: boolean
+  /** Active points counting now (active_points, 20270207000000; created off; the server also needs the documents that describe it). */
+  activePoints?: boolean
+  /** The database has active points at all, so points earned before they were switched off still show. */
+  activePointsAvailable?: boolean
   /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
@@ -1676,6 +1682,32 @@ export type SwitchFeature =
   | 'long_videos'
   /** Test ads in videos (20270205000000; created off; shown only to members on privacy notice 1.9). */
   | 'ad_test_video'
+  /** Your path in My Split (20270207000000; created off; the founder sees it while it is off). */
+  | 'creator_path'
+  /** Points for views, Clique additions, comments and coming back (20270207000000; created off; needs Rewards Rules 1.6 and Privacy Notice 1.11). */
+  | 'active_points'
+export type ActivePointsKind = 'view' | 'clique' | 'comment' | 'return'
+export const ACTIVE_POINTS_KINDS: readonly ActivePointsKind[] = ['view', 'clique', 'comment', 'return']
+/** One way to earn: what each is worth, how many count in a day, and this member's own totals. */
+export type ActivePointsLine = { each: number; aDay: number; points: number; times: number; today: number; timesToday: number }
+/** The member's own active points (app_active_points): simulated, totals only. `earning` false: nothing new counts, what was earned stays. */
+export type ActivePoints = { earning: boolean; total: number; today: number; kinds: Record<ActivePointsKind, ActivePointsLine> }
+/** The member's own path (app_my_creator_path): totals only. `regulars` is null while fewer than `few`. */
+export type CreatorPath = {
+  few: number
+  postsThisWeek: number
+  hasPosted: boolean
+  weeks: number
+  weeksGoal: number
+  regulars: number | null
+  regularsGoal: number
+  supportersGoal: number
+  followers: number
+  newFollowers: number
+  clique: number
+  waiting: number
+  waitingPost: string | null
+}
 /** One play of a video so far (videoMeasure.ts): reported again as it goes on, each time with the whole play. */
 export type VideoPlayReport = { id: string; post: string; /** A reaction's clip at this place, else the post's video. */ piece: number | null; chosen: boolean; watchedMs: number; loadedMs: number; /** Bit m: it played through minute m. */ passed: number }
 /** Totals of one video length. By the ad rules (20270205000000): 1 under 3 minutes, 2 from 3, 3 from 8, 4 from 15. Before it: from 0, 1, 5 and 10 minutes. */
@@ -2388,6 +2420,9 @@ export interface AppApi {
   /** Founder: the Monetization Lab's totals and assumptions. Null when the database doesn't have them. */
   founderVideoLab?(days: number): Promise<VideoLabReport | null>
   founderVideoLabSave?(s: VideoLabSettings): Promise<void>
+  /** Active points and Your path (20270207000000, awaiting their own member Production release): null when the database doesn't have them or they are off. */
+  activePoints?(): Promise<ActivePoints | null>
+  creatorPath?(): Promise<CreatorPath | null>
   /**
    * Test ads in videos (20270205000000, awaiting its own member Production release). adVideo: null when the database doesn't have
    * them; `preview` answers the founder only, and is never counted. Recording one never throws.
@@ -6492,6 +6527,37 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async adTestVisit(id, seconds) {
       await client.rpc('app_ad_test_visit', { p_id: id, p_seconds: seconds }).then(undefined, () => undefined)
     },
+    async activePoints() {
+      const { data, error } = await client.rpc('app_active_points')
+      if (error) {
+        if (isMissingFunction(error, 'app_active_points')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { available?: boolean; earning?: boolean; total?: unknown; today?: unknown; kinds?: Record<string, Record<string, unknown>> }
+      if (r.available !== true) return null
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const line = (k: ActivePointsKind): ActivePointsLine => {
+        const x = r.kinds?.[k] ?? {}
+        return { each: n(x.each), aDay: n(x.a_day), points: n(x.points), times: n(x.times), today: n(x.today), timesToday: n(x.times_today) }
+      }
+      return { earning: r.earning === true, total: n(r.total), today: n(r.today), kinds: { view: line('view'), clique: line('clique'), comment: line('comment'), return: line('return') } }
+    },
+    async creatorPath() {
+      const { data, error } = await client.rpc('app_my_creator_path')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_creator_path') || error.message === 'not_available') return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      if (r.available !== true) return null
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      return {
+        few: n(r.few), postsThisWeek: n(r.posts_this_week), hasPosted: r.has_posted === true, weeks: n(r.weeks), weeksGoal: n(r.weeks_goal),
+        regulars: r.regulars === null || r.regulars === undefined ? null : n(r.regulars), regularsGoal: n(r.regulars_goal), supportersGoal: n(r.supporters_goal),
+        followers: n(r.followers), newFollowers: n(r.new_followers), clique: n(r.clique), waiting: n(r.waiting),
+        waitingPost: typeof r.waiting_post === 'string' ? r.waiting_post : null,
+      }
+    },
     async adVideo(post, preview) {
       const { data, error } = await client.rpc('app_ad_video', { p_post: post, p_preview: preview })
       if (error) {
@@ -8009,7 +8075,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true, videoMeasurement: r.video_measurement === true, adTestVideo: r.ad_test_video === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true, videoMeasurement: r.video_measurement === true, adTestVideo: r.ad_test_video === true, creatorPath: r.creator_path === true, activePoints: r.active_points === true, activePointsAvailable: 'active_points' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

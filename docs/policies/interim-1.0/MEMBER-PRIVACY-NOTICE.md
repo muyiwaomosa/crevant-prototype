@@ -1,17 +1,17 @@
-> **Interim Early Access Policy v1.10. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.11. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.10-interim | Effective date: January 2, 2027 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.11-interim | Effective date: January 2, 2027 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.10
+## What changed in version 1.11
 
-* **Shared posts:** when one of your posts is shared outside Splitpost with a link, people without an account can now see that post, including its photo or video. You can turn this off (sections 3, 5 and 8).
-* **Pictures in notifications:** on phones that support it, a notification about a post can show its picture (sections 3 and 5).
+* **Active points:** creators earn points when people see their posts for the first time, and supporters for adding creators to their Clique, comments and coming back. We explain what we keep for this, and that a creator never learns who or which post (sections 2, 3, 5 and 10).
+* **Your path:** creators can see totals about how regularly they post and about their community (sections 3 and 5).
 
-The changes made in versions 1.1 to 1.9 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1 to 1.10 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -55,6 +55,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Connection Points and simulated earnings:** a ledger of points, reversals, simulated amounts, goals, qualification decisions and any holds.
 
+**Active points:** for views of your posts, how many people saw each post for the first time each day, never who. For adding creators to your Clique, comments and coming back, which creator or post the points were for, and the day.
+
 **Optional:** Support Intent (no payment details), commercial preferences (not used while advertising is off), feedback you choose to send, and whether you choose to appear in Community Champions (with the date of the wording you agreed to).
 
 **Privacy requests and moderation:** your requests and their steps; reports, notices, enforcement and appeals involving you.
@@ -75,6 +77,8 @@ We never collect payment details. We don't sell personal information.
 * **To show a picture with a notification:** a small copy of the post's picture, through a private link that stops working after about 4 and a half hours.
 * **To show a shared post** to someone who opens its link, with a way to join. The link can carry the referral code of the member who shared it, so they are credited if the person joins. Opening a link earns no points.
 * **To award Clique points and Boost** under the Rewards Rules, using the viewing signals only to decide whether a view qualified. They are not used for ads, Discover, Home, creator insights or anything else.
+* **To award active points** under the Rewards Rules. The first time you see someone's post counts toward that creator's points, and adding to your Clique, commenting and coming back count toward yours. They aren't used for ads, Discover or Home.
+* **To show creators their own path** in My Split: how regularly they post, and how many people follow them, come back and have them in their Clique.
 * **To keep rewards fair:** to detect automation, duplicated content and coordinated farming. A suspicious award can be held for review by a person at Splitpost; no automatic decision is made about you, and you can appeal.
 * **To suggest posts in Discover ("For you").** Discover can use the interests, areas of life, aspirations and priorities you chose, the subjects creators say they post about, and perspectives you picked. Priorities weigh more; they never exclude anything. A sensitive area is used only while your consent to it is active. If a creator allowed it, a summary of their own public posts can help suggest them to people with matching interests. Each suggestion says why it was shown. Discover never uses your likes, views, opens, shares, follower counts, points, rewards or ads. Your choices are private to you and never used for ads.
 * **Your activity in Discover (off unless you turn it on):** if you turn it on, Discover also uses the topics of posts you saved, commented on or reposted in the last 30 days, never health, faith or family topics, worked out each time and not stored as a profile. You can turn it off or reset it at any time.
@@ -112,7 +116,7 @@ We will publish a new version of this notice before real advertising is turned o
 * Your profile, posts and comments, including photos in comments, are visible to signed-in members, except people you've blocked (and people who blocked you). Your cover image is shown the same way, never to people without an account, and not while your profile is hidden after a report.
 * The posts you repost are listed on your profile, under Reposts, for signed-in members who can see your profile.
 * Who you follow and who follows you are listed on your profile for signed-in members who can see your profile. People you've blocked (and people who blocked you) aren't listed and can't see your lists, and accounts hidden after a report aren't listed.
-* Members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post. Creators see where new followers came from only in groups of at least 5.
+* Members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post. A creator's points go up by one when someone sees a post for the first time, so they can tell that someone did, but never who or which post. Your path shows creators totals only, and "under 5" when few people come back. Creators see where new followers came from only in groups of at least 5.
 * **Your viewing signals, Clique points, Boost and slots** are visible to you and to authorized Splitpost staff, not to other members, except the approximate points total shown in Community Champions if you choose to appear there (below). Creators don't see who gave them Boost.
 * **Community Champions** is off unless you turn it on. If you choose to appear, other signed-in members who accepted this notice can see your display name, your profile photo, your main interest (the first topic you post about, as on your profile), your ranking position and your approximate Connection Points that count toward the ranking (rounded to the nearest 10; you see your own exactly), for this week, this month and all time. Rankings use the exact points. Referral points never count toward the ranking. Other members never see your earnings or any simulated financial amount, your referral activity, your viewing signals, your private interests or your private relationship information, such as who you follow or who is in your Clique. You can turn it off at any time in Community Champions (from My Split). **Turning it off, blocking and deleting your account take effect straight away:** from the moment you turn it off, no other member sees you there; from the moment you block someone, or someone blocks you, neither of you sees the other there; and if you delete your account, you're removed at once. Our daily ranking calculation never overrides these choices. Splitpost's own, sample, test and team accounts, and accounts under review or restricted, never appear, and only members who confirmed they are 18 or older appear or can see it. If you turned Community Champions on before December 25, 2026, your photo and interest are shown only after you turn it on again with this wording.
 * **What matters to you** is private to you. Nobody else sees it, including creators.
@@ -187,6 +191,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
+| Active points | While your account exists; deleted with your account |
 | Community Champions choice, the wording you agreed to, and ranking totals | Your choice and the wording date: until you change it or delete your account. Ranking totals for the current week, month and all time: recalculated every day and replaced. Weeks unusually far above your normal activity may be held for review before they count. Totals never decide who is shown, because turning it off, blocks and account deletion apply straight away. On account deletion your ranking records are deleted with your account |
 | What matters to you, your consents, your introduction | Until you remove or clear them, withdraw the consent for that area, or delete your account. Consent history is kept until your account is deleted |
 | Creator profile | Until you clear it or delete your account |
@@ -225,6 +230,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.9-interim (December 31, 2026):** test ads for real businesses, with links to their websites; test ads on Discover, and before and during videos of 3 minutes or more; what we record about them, and how long videos are watched and what sending them costs, in totals (sections 2, 3, 4, 5, 8 and 10).
 
 **Version 1.10-interim (January 2, 2027):** people without an account can open a post through a shared link, with a picture beside the link in chat apps, unless its creator turned that off; and pictures in phone notifications (sections 2, 3, 5, 6, 8 and 10).
+
+**Version 1.11-interim (January 2, 2027):** active points for views of a creator's posts, adding to a Clique, comments and coming back, and the totals creators see in Your path (sections 2, 3, 5 and 10).
 
 ## 12. Contact
 

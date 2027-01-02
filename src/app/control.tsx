@@ -772,6 +772,14 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Test ads in videos',
     body: "Shows test ads before and during videos of 3 minutes or more that a member chose to play: one before the video, one more from 8 minutes, two more from 15. Each can be skipped after 5 seconds, and the video carries on from where it was. Never in reactions, videos that play by themselves or a member's own. The ads are the campaigns in Ad campaigns that are on and have a video; how often, and the results, are in the Monetization Lab. Only members who accepted Privacy Notice 1.9 are shown any. No advertiser pays, and no points or rewards change. Apart from Test ads in the feed. Off: none is shown or counted; the results so far stay.",
   },
+  creator_path: {
+    title: 'Creator path',
+    body: "Adds Your path as the first tab in My Split: five steps from showing up to creating full time, a goal and a posting rhythm kept on the member's own device, this week's plan and their community in totals. Nobody is named, small numbers show as fewer than 5, and only the member sees their own. Monthly supporters and income show as planned, with no amounts. You see it while this is off. Off: nobody else does, and nothing is lost.",
+  },
+  active_points: {
+    title: 'Active points',
+    body: "Creators earn 1 point for each person who sees a post of theirs for the first time. Members earn 10 for adding a creator to their Clique, 2 for a real comment on a Clique creator's post, and 2 for coming back on another day to something new from them, each with a daily limit. Points update while the app is open. They are simulated, have no cash value and count toward no settlement, qualification or Champions place. Nothing counts until this is on and members must accept Rewards Rules 1.6 and Privacy Notice 1.11. If the live points engine is ever installed here, creators would be counted twice while both run (docs/CREATOR-PATH.md). Off: nothing new counts; points already earned stay.",
+  },
   long_videos: {
     title: 'Longer videos',
     body: "Lets you and the members listed under Longer videos pilot post videos of up to 20 minutes, with 3 GB of space for their videos. Everyone else stays at 5 minutes and 1 GB, and reactions stay at 5 minutes for all. Everyone can watch the longer videos. No ads, points or rewards change. Off: new uploads are back to 5 minutes; longer videos already posted keep playing.",

@@ -1,3 +1,4 @@
+import { useConnection } from './connection'
 import { useEffect, useState } from 'react'
 import type { EarningRules } from './api'
 import { useAppApi } from './AppApiContext'
@@ -132,8 +133,11 @@ export function earnRules(r: EarningRules): EarnRule[] {
 }
 
 export const DOES_NOT_EARN = 'Liking, saving, commenting, reposting or sharing a post; following; joining a Clique; publishing; and viewing or clicking an ad don’t earn points.'
+/** While active points count (active_points): comments and adding to a Clique do earn. */
+export const DOES_NOT_EARN_ACTIVE = 'Liking, saving, reposting or sharing a post; following; publishing; and viewing or clicking an ad don’t earn points.'
 
 export function HowToEarn({ rules }: { rules: EarningRules | null | undefined }) {
+  const active = useConnection()?.active?.earning === true
   if (rules === undefined) return <p className="text-meta text-ink-500">Loading the rules in force…</p>
   if (rules === null)
     return (
@@ -173,7 +177,7 @@ export function HowToEarn({ rules }: { rules: EarningRules | null | undefined })
         ))}
       </ol>
       <p className="m-0 text-meta text-ink-700" data-testid="split-earn-not">
-        {DOES_NOT_EARN}
+        {active ? DOES_NOT_EARN_ACTIVE : DOES_NOT_EARN}
       </p>
       <p className="m-0 text-caption text-ink-500" data-testid="split-earn-versions">
         Rules in force{rules.loyalty ? `: ${rules.loyalty.version}` : ''}

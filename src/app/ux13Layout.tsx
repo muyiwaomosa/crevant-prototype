@@ -10,6 +10,7 @@ import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
 import { ActivityBell, MessagesLink } from './activity'
 import { useAppApi } from './AppApiContext'
+import { GainPop } from './activePoints'
 import { fmt, qualifyingScore, useConnection } from './connection'
 import { useFeaturesState } from './onboarding'
 import { useCountUp } from './points'
@@ -153,11 +154,13 @@ export function HeaderPoints({ quiet = false }: { quiet?: boolean } = {}) {
   const shown = useCountUp(balance ?? undefined)
   if (!ctx || balance === null) return null
   const paused = ctx.paused
-  const counted = loyalty ? balance : p ? qualifyingScore(p) : balance
-  const levels = journeyLevels(p?.levels, balance)
+  // Active points are in the balance, never in a level, the goal or qualification.
+  const own = balance - (loyalty?.active ?? 0)
+  const counted = loyalty ? own : p ? qualifyingScore(p) : own
+  const levels = journeyLevels(p?.levels, own)
   // Until the switches are known (and, with live_points on, the server's qualification), no goal: the ring never shows
   // the superseded goal first.
-  const goal = features === undefined || features?.livePointsPending === true || qualification === undefined ? null : journeyGoal({ p, balance, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
+  const goal = features === undefined || features?.livePointsPending === true || qualification === undefined ? null : journeyGoal({ p, balance: own, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
   const progress = !paused && goal && (goal.kind === 'qualify' || goal.kind === 'level') ? goal.pct : null
   // SP-PRODUCT-007 Cobalt: today's points are in My Split, not the header; only the paused state is still shown here.
   // The name starts with exactly what is on screen (WCAG 2.5.3 label in name), then says it all in words.
@@ -172,11 +175,12 @@ export function HeaderPoints({ quiet = false }: { quiet?: boolean } = {}) {
   // Premium redesign (design_v3, `quiet`): the number and "CP", no bar; the same link and name.
   if (quiet)
     return (
-      <Link to="/app/split" aria-label={said} className="sp3-cp" data-testid="header-points" data-tour="score" data-goal={goal?.kind ?? 'pending'} data-paused={paused ? 'true' : undefined} data-design="v3">
+      <Link to={features?.creatorPath ? '/app/split?view=points' : '/app/split'} aria-label={said} className="sp3-cp" data-testid="header-points" data-tour="score" data-goal={goal?.kind ?? 'pending'} data-paused={paused ? 'true' : undefined} data-design="v3">
         <span data-testid="header-points-balance" data-value={balance}>
           {fmt(shown)}
         </span>
         <small>CP</small>
+        <GainPop gain={loyalty ? ctx.gain : null} />
       </Link>
     )
   return (

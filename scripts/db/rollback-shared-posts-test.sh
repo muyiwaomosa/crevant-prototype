@@ -12,6 +12,16 @@ PRESENT="to_regprocedure('public.svc_public_post(uuid, text, boolean)') is not n
 NEXT_SQL=scripts/db/staging-rollback-video-ads.sql
 NEXT_LABEL='video ads'
 . scripts/db/rollback-ext-lib.sh
+# 20270207000000 (creator path) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (both its switches are created off and stay off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270207000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE CREATOR PATH' -f scripts/db/staging-rollback-creator-path.sql 2>&1); then
+    ok "20270207000000 (creator path, newer) rolled back first"
+  else
+    bad "the newer 20270207000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 common_refusals
 refuses_with "previews on" "select ops.set_public_previews('rollback-test', true, 'rollback test');" "previews are on project-wide"
 refuses_with "another function using one" "create function public.zz_uses_shared_posts() returns jsonb language sql security definer as \$f\$ select public.svc_public_post(null) \$f\$;" "another function uses an object of 20270206000000"

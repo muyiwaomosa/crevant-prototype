@@ -715,6 +715,10 @@ begin
   if to_regprocedure('public.app_founder_ad_video(integer)') is not null then
     expected := expected || array['public.app_ad_video(uuid,boolean)', 'public.app_ad_video_shown(uuid,uuid,text,integer)', 'public.app_ad_video_mark(uuid,text,integer)', 'public.app_founder_ad_video(integer)', 'public.app_founder_ad_video_save(integer,integer)'];
   end if;
+  -- The creator path and active points (20270207000000): the caller's own totals; tested in 999997_creator_path, checked in 165.
+  if to_regclass('sim.active_points') is not null then
+    expected := expected || array['public.app_active_points()', 'public.app_my_creator_path()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

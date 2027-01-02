@@ -14,6 +14,8 @@ import {
   GUIDE_COPY,
   boostMilestoneText,
   earnValues,
+  ACTIVE_REACTION_LINES,
+  withActiveRules,
   earningGuide,
   earningSuggestions,
   milestoneText,
@@ -298,8 +300,10 @@ export function GuidePage({ fallback }: { fallback: ReactNode }) {
   // With live_points on, the guide waits for the revised engine's answer (never the superseded wording first).
   if (f?.livePointsPending === true || (live && revisedState === undefined)) return null
   const revised = live && revisedState?.inForce ? revisedValues(revisedState.connections) : null
-  const guide = earningGuide(live, values, revised)
-  const reactions = reactionAttribution(live, revised !== null)
+  const active = ctx?.active?.earning ? ctx.active : null
+  const guide = withActiveRules(earningGuide(live, values, revised), active)
+  const attribution = reactionAttribution(live, revised !== null)
+  const reactions = active && !live ? { ...attribution, lines: ACTIVE_REACTION_LINES } : attribution
   const total = ctx?.loyalty ? (ctx.loyalty.lifetime ?? ctx.loyalty.balance) : null
   return (
     <div className="grid gap-5" data-testid="guide-page" data-engine={revised ? 'revised' : live ? 'live_points' : 'current'}>

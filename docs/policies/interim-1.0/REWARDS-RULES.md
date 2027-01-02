@@ -1,8 +1,8 @@
-> **Interim Early Access Policy v1.5. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.6. Not reviewed by legal counsel.**
 
 # Splitpost Rewards Rules (Connection Points, simulated rewards and qualification)
 
-Version: 1.5-interim | Effective date: December 17, 2026 | Operator: 1000859123 ONTARIO INC.
+Version: 1.6-interim | Effective date: January 2, 2027 | Operator: 1000859123 ONTARIO INC.
 
 ## Read this first
 
@@ -14,23 +14,21 @@ Version: 1.5-interim | Effective date: December 17, 2026 | Operator: 1000859123 
 * Nobody pays to join, refer, or earn points.
 * **Points and earnings during early access are simulated, have no monetary value and cannot be redeemed. They don't carry over automatically into any balance that can be redeemed at launch. Any future redemption would be subject to separate eligibility requirements and the terms that apply at launch.**
 
-## What changed in version 1.5
+## What changed in version 1.6
 
-* **Your Clique holds up to 25 creators.** You can follow as many creators as you like. Your Clique is a more personal selection of up to 25 creators. When your Clique is full, you can replace a creator while continuing to follow them (section 4).
-* **If you already have more than 25 creators in your Clique,** you keep every one of them. You can add someone new once you have fewer than 25, and you can replace one creator with another at any time (section 4).
-* **How the 14 day cooldown works when you remove or replace someone** is now explained step by step (section 4). The cooldown itself hasn't changed.
-* **Nothing else changes.** Point values, Boost, referrals, earning slots, the cooldown, qualified views, limits and calculations are as in version 1.4. Points you already have stay exactly as they are.
+* **Active points:** creators earn points when people see their posts for the first time. Supporters earn points for adding creators to their Clique, real comments and coming back (section 2).
+* **Nothing else changes.** The points for new posts from your Clique, Boost, referrals, earning slots, the cooldown, qualified views and simulated rewards are as in version 1.5. Points you already have stay exactly as they are.
 
-The changes of versions 1.2, 1.3 and 1.4 are kept in the archived texts.
+The changes of versions 1.2 to 1.5 are kept in the archived texts.
 
 ## 1. Connection Points
 
 Connection Points ("points") are how Splitpost recognizes contributions to the community. There is one kind of point and one balance.
 
-* Your Connection Points total is every point you've earned legitimately and that is confirmed: points earned under earlier versions, Clique points (sections 2 and 3) and referral points (section 7). Points still under review are shown separately until the review ends, and reversed points don't count. Each point counts once.
+* Your Connection Points total is every point you've earned legitimately and that is confirmed: points earned under earlier versions, Clique points (sections 2 and 3), active points (section 2) and referral points (section 7). Points still under review are shown separately until the review ends, and reversed points don't count. Each point counts once.
 * Points never expire, and simulated settlement (section 9) never reduces your total. Every entry in your history says where it came from and which rule version it was given under.
 
-## 2. How you earn points: new posts from your Clique
+## 2. How you earn points: new posts from your Clique, and active points
 
 You earn **4 points** for each post that meets all of these:
 
@@ -46,7 +44,16 @@ Each post earns once, ever. Viewing it again, or seeing an exact copy of it post
 
 **No ordinary limit on these 4 points.** Splitpost doesn't cap how many new Clique posts you can earn from in a day or a week. Reviews (section 6) and emergency pauses (section 8) still apply.
 
-**What doesn't earn:** liking, saving, commenting on, reposting or sharing a post; opening a post without a qualified view; following; joining a Clique; publishing; viewing or clicking an ad; how many followers anyone has.
+**Active points.** You also earn points as your community grows:
+
+* **As a creator, 1 point** each time someone sees one of your posts for the first time. At most 10 a day count from the same person, and at most 500 a day in all.
+* **10 points** when you add a creator to your Clique. Once for each creator, ever, and for at most 5 a day.
+* **2 points** for a real comment (20 characters or more, not a copy of one you already wrote) on a post by a creator in your Clique. Once for each post, and at most 10 a day.
+* **2 points** when you come back on another day, within a week, to see something new from a creator in your Clique. Once a day for each creator, and at most 10 a day.
+
+Your own posts never count, and neither do the official Splitpost account or sample creators. These points are simulated and have no cash value. They are part of your total. They don't take part in simulated rewards (section 9), qualification or Community Champions.
+
+**What doesn't earn:** liking, saving, reposting or sharing a post; following; publishing; viewing or clicking an ad; how many followers anyone has.
 
 ## 3. Boost: the weekly consistency bonus
 
@@ -116,7 +123,7 @@ A referral **qualifies** when a person joins through your personal link, confirm
 ## 9. Monthly simulated rewards
 
 * **The split.** Simulated content advertising revenue is divided 40% to the creator, 20% to the fan pool and 40% to Splitpost. Feed advertising stays with Splitpost. Advertising is off during early access, so these amounts are simulated.
-* **What takes part in the fan pool:** confirmed Clique points (base, Boost and Boost Plus) and qualified referral points, from your first qualifying contribution. Own-audience referral points don't. Points from earlier versions keep the eligibility they had when they were given.
+* **What takes part in the fan pool:** confirmed Clique points (base, Boost and Boost Plus) and qualified referral points, from your first qualifying contribution. Own-audience referral points don't. Active points (section 2) don't. Points from earlier versions keep the eligibility they had when they were given.
 * **Each month's eligibility ends at midnight on the 1st** (Toronto time). Points confirmed before then take part in that month; points confirmed later, or still under review then, take part in the month they are confirmed or released. The simulated settlement for a month is calculated some days after it ends; calculating it later never changes which points belong to it. Each point takes part once only.
 * **Simulated earnings** are your share of the fan pool, worked out from your eligible points. They are a calculation in the simulation: nothing is paid out, held for you or owed. Settlement doesn't use up your Connection Points.
 * If points are reversed after a month closed, a correction is recorded in a later month, with a reason.

@@ -26,13 +26,11 @@ const text = (title: string, version = '1.0-interim', date = '2026-12-01') =>
   `> **Interim Early Access Policy. Not legally reviewed.**\n\n# Splitpost ${title}\n\nVersion: ${version} | Effective date: ${date}\n\n## 1. Your account\n\n* One account per person.\n* You are 18 or older.\n`
 const FIXTURE_TEXTS = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [`/${d.file}`, text(d.title)]))
 const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
-// SP-PRODUCT-004A: the effective date of Rewards Rules 1.5-interim and Member Privacy Notice 1.4-interim, set at the
-// release sitting, in the same change as their two headers and Privacy Notice section 11 (docs/policies/PUBLISHING.md).
-// While the texts say "[to be set on publication]" they are not publishable, so this build publishes nothing and the
+// While a text says "[to be set on publication]" it is not publishable, so this build publishes nothing and the
 // tests below fail on purpose: such a build must never merge.
-const SP004A_EFFECTIVE_DATE = 'December 17, 2026'
 // Member Privacy Notice 1.10-interim and Terms 1.2-interim (shared posts people without an account can open), wording approved
-// by the founder and effective January 2, 2027; Rewards Rules stay at 1.5-interim. (Privacy 1.9-interim: December 31, 2026.)
+// by the founder and effective January 2, 2027. (Privacy 1.9-interim: December 31, 2026.) The same day: Privacy 1.11-interim and
+// Rewards Rules 1.6-interim (active points, Your path), wording approved by the founder on January 2, 2027.
 const SHARED_POSTS_EFFECTIVE_DATE = 'January 2, 2027'
 // The real files, read the way the app reads them once published.
 const REAL_TEXTS = import.meta.glob(
@@ -84,14 +82,14 @@ function fill(accept: boolean | null) {
 }
 
 describe('member policies: published by a reviewed PR once the founder approved the interim texts', () => {
-  it('this build publishes the four interim texts: Terms 1.2-interim, Privacy Notice 1.10-interim, Community Standards 1.0-interim and Rewards Rules 1.5-interim (shared posts)', () => {
+  it('this build publishes the four interim texts: Terms 1.2-interim, Privacy Notice 1.11-interim, Community Standards 1.0-interim and Rewards Rules 1.6-interim (shared posts, active points)', () => {
     expect(POLICIES_PUBLISHED).toBe(true)
     expect(registrationPolicies()?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
     expect(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version, p.effectiveDate])).toEqual([
       ['terms', '1.2-interim', SHARED_POSTS_EFFECTIVE_DATE],
-      ['privacy', '1.10-interim', SHARED_POSTS_EFFECTIVE_DATE],
+      ['privacy', '1.11-interim', SHARED_POSTS_EFFECTIVE_DATE],
       ['standards', '1.0-interim', 'November 29, 2026'],
-      ['rewards', '1.5-interim', SP004A_EFFECTIVE_DATE],
+      ['rewards', '1.6-interim', SHARED_POSTS_EFFECTIVE_DATE],
     ])
     expect(POLICY_TEXT_FILES).toHaveLength(4)
     // Each keeps its interim label, shown as written.
@@ -116,7 +114,7 @@ describe('member policies: published by a reviewed PR once the founder approved 
       Object.entries(REAL_TEXTS).map(([k, t]) => [k, t.replace(/\[FOUNDER TO CONFIRM: effective date\]/gi, '2026-12-15').replace(/\[FOUNDER TO CONFIRM:[^\]]*\]/gi, 'Confirmed').replace(/\[to be set on publication\]/gi, 'December 31, 2026')]),
     )
     for (const d of MEMBER_POLICY_DOCUMENTS)
-      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.5/ : d.key === 'privacy' ? /^1\.10/ : d.key === 'terms' ? /^1\.2/ : /^1\.0/)
+      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.6/ : d.key === 'privacy' ? /^1\.11/ : d.key === 'terms' ? /^1\.2/ : /^1\.0/)
     // And the app itself never shows a text with one, even with the switch on.
     for (const d of unconfirmed) expect(approvedPolicy(d, REAL_TEXTS), d.file).toBeNull()
     expect(publishable(`${text('Terms')}\nOperator: [FOUNDER TO CONFIRM: legal entity name]\n`)).toBe(false)
@@ -180,7 +178,7 @@ describe('what publishing changes', () => {
       registration_code: CODE,
       adult_attested: true,
       display_name: 'New Member',
-      policies_accepted: { wording: 'policies-v1', terms: '1.2-interim', privacy: '1.10-interim', standards: '1.0-interim', rewards: '1.5-interim' },
+      policies_accepted: { wording: 'policies-v1', terms: '1.2-interim', privacy: '1.11-interim', standards: '1.0-interim', rewards: '1.6-interim' },
     })
   })
 
