@@ -75,7 +75,7 @@
     },
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
-      "note": "SP-PRODUCT-005I revised, myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Also asked once per session while live_points is on (livePointsInstalled): missing means the live engine is held back here, so the app states today's rules. Tests: src/app/api.sp005revisedEngine.test.ts, src/app/pointsRulesInstalled.test.tsx."
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
     }
   }
 }
