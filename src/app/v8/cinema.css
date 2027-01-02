@@ -382,7 +382,7 @@
   padding: 10px 0 0;
   margin-left: -8px;
 }
-:root[data-design-v3] .cine .cine-acts > :not(.v8f-react),
+:root[data-design-v3] .cine .cine-acts > *,
 :root[data-design-v3] .cine .cine-acts > span :is(button, a),
 :root[data-design-v3] .cine-line > :is(span, button, a) {
   color: #ffffff !important;
@@ -390,10 +390,6 @@
 :root[data-design-v3] .cine .cine-acts [aria-pressed='true'] svg {
   fill: #ff6b4a;
   color: #ff6b4a;
-}
-:root[data-design-v3] .cine .v8f-react {
-  background: #ffffff;
-  color: #2447a6;
 }
 :root[data-design-v3] .cine-more {
   padding: 0 20px;

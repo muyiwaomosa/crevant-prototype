@@ -113,6 +113,7 @@ import { fitWithin } from './photoPrep'
 import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
 import { CUE_LABEL_MS, VideoTestPage, clampRatio } from './video'
+import { chooseSound, soundForNext } from './videoAutoplay'
 import { mediaFrameRatio } from './mediaFrame'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
@@ -165,6 +166,8 @@ import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isS
 import { HOW_POINTS_WORK } from './loyaltyCopy'
 import { formatDuration } from './videoPrep'
 
+// The sound a member chose lasts while the app is open: each test opens it anew.
+afterEach(() => chooseSound(null))
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
@@ -13912,7 +13915,34 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         expect(screen.queryByTestId('post-video-progress')).toBeNull()
         // Turning the sound on is the member's action, as the player's own volume control always was.
         expect(f.gam.videoStarts).toEqual([id])
+        // The videos after it follow: they start with sound, until the member turns one off.
+        expect(soundForNext()).toBe(true)
+        feed.muted = true
+        fireEvent.volumeChange(feed)
+        expect(soundForNext()).toBe(false)
       } finally {
+        chooseSound(null)
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('sound already on: the next video starts with sound by itself, and still counts nothing', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f } = seed(true)
+        chooseSound(true)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        show(feed, 0.8)
+        await settle()
+        expect(feed.muted).toBe(false)
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        expect(f.gam.videoStarts).toEqual([])
+      } finally {
+        chooseSound(null)
         vi.stubGlobal('IntersectionObserver', original)
       }
     })
@@ -17285,7 +17315,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
         .map((a) => a.getAttribute('href'))
         .sort(),
     ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toMatch(/ and .+ reactedWatch$/)
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
     const acts = within(card).getByTestId('post-actions')

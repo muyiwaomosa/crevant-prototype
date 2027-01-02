@@ -359,6 +359,7 @@ async function newContext(browser, options = {}) {
         ['/media/brand/icon-512.png', 'image/png'],
         ['/media/brand/icon-maskable-512.png', 'image/png'],
         ['/media/brand/og-image.png', 'image/png'],
+        ['/media/brand/share-card.jpg', 'image/jpeg'],
       ]) {
         const res = await page.request.get(`${BASE}${path}`)
         const ct = res.headers()['content-type'] || ''

@@ -17,8 +17,8 @@ import './mix.css'
  *           behind a photo is the same photo, blurred
  *   words   no picture: the words are the cover, on the standard blue or the colour the creator chose
  *
- * In "the mix" (postLook.ts) the head is above the picture and the caption under it: only who reacted is on it, and every
- * picture is at its own shape.
+ * In "the mix" (postLook.ts) the head is above the picture, and who reacted and the caption are under it: nothing is on it,
+ * and every picture is at its own shape.
  */
 export function V8Cover({
   post,
@@ -26,6 +26,7 @@ export function V8Cover({
   head,
   testId,
   caption,
+  reactions,
   children,
 }: {
   post: Post
@@ -34,7 +35,8 @@ export function V8Cover({
   head: ReactNode
   testId: string
   caption?: ReactNode
-  /** Who reacted. */
+  /** Who reacted: a row of its own under the picture in the mix (founder, Jan 1, 2027), on the cover's foot otherwise. */
+  reactions?: ReactNode
   children?: ReactNode
 }) {
   const mix = postLook() === 'mix'
@@ -65,6 +67,7 @@ export function V8Cover({
       )}
       <div className="v8f-foot">
         {(!mix || !media) && caption}
+        {!mix && reactions}
         {children}
       </div>
     </div>
@@ -74,6 +77,7 @@ export function V8Cover({
     <>
       {head}
       {cover}
+      {reactions}
       {media && caption}
     </>
   )

@@ -19,7 +19,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
 import { markChosen, measured } from './videoMeasure'
-import { useVideoAutoplay } from './videoAutoplay'
+import { chooseSound, setMutedByApp, useVideoAutoplay } from './videoAutoplay'
 import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
@@ -329,13 +329,13 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
       // The member was watching: it carries on as their play, exactly as pressing play here would (one session, the
       // same rules). The tap that opened the post lets it keep its sound where the browser allows; otherwise muted.
       autoRef.current.engage()
-      v.muted = h.muted
+      setMutedByApp(v, h.muted)
       started = true
       const p = v.play()
       if (p && typeof p.catch === 'function')
         p.catch(() => {
           if (v.muted) return setCovering(false)
-          v.muted = true
+          setMutedByApp(v, true)
           const again = v.play()
           if (again && typeof again.catch === 'function') again.catch(() => setCovering(false))
         })
@@ -367,6 +367,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
       // A browser that fixes the level (iOS Safari): unmuting still applies.
     }
     v.muted = false
+    // Said here too, inside the tap itself, so Safari lets the other videos play with sound.
+    if (autoplayOn) chooseSound(true)
   }
   useEffect(() => {
     if (!covering) return
@@ -495,6 +497,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             onVolumeChange={(e) => {
               syncCue(e.currentTarget)
               if (auto.takeAppVolumeChange()) return
+              // The member's own: the videos after this one follow it.
+              if (autoplayOn) chooseSound(!e.currentTarget.muted)
               if (!e.currentTarget.muted) engage()
             }}
             onLoadedMetadata={(e) => {
