@@ -7527,7 +7527,7 @@ describe('discovery (20261203000000): value and intent based, search, share', ()
     // No device share sheet here: "Share outside Splitpost" copies the link instead.
     fireEvent.click(await screen.findByRole('button', { name: /^Share outside Splitpost/ }))
     expect(await screen.findByText('Link copied')).toBeTruthy()
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&v=2`))
     await waitFor(() => expect(fake.shares).toEqual([{ id, channel: 'copy_link' }]))
   })
 })
@@ -7930,7 +7930,7 @@ describe('previews and search measurement (20261204000000)', () => {
     renderApp(`/app/post/${id}`, fake.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Copy link/ }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&v=2`))
   })
 
   it('BL-006: public previews are on by default, explained in Settings, and switched off at once (and on again)', async () => {
@@ -14112,7 +14112,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     renderApp(`/app/post/${id}`, f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Copy link/ }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&s=${TOKEN}`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&s=${TOKEN}&v=2`))
     expect(f.gam.shareLinkCalls).toEqual([{ postId: id, channel: 'copy_link' }])
     expect(await screen.findByText('Link copied')).toBeTruthy()
     expect(
@@ -14129,7 +14129,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     renderApp(`/app/post/${id}`, f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Copy link/ }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${id}?r=0123456789abcdef&v=2`))
     await waitFor(() => expect(f.shares).toEqual([{ id, channel: 'copy_link' }]))
   })
 
