@@ -146,7 +146,7 @@ export function EmptyBoard({ joined, clique, when, category = 'overall' }: { joi
           ? 'Top Supporters is warming up'
           : 'The board is warming up'
   const body = !joined
-    ? `Turn on “${SHOW_ME_LABEL}” below, then earn Connection Points by viewing posts from your Clique and sharing posts worth a view. The board fills in as members join.`
+    ? `Turn on “${SHOW_ME_LABEL}” below, then earn Connection Points by viewing new posts from your Clique. The board fills in as members join.`
     : clique
       ? 'My Clique ranks you with the creators in your own Clique who chose to appear. It shows once enough of them have joined. Keep earning Connection Points in the meantime.'
       : category === 'creators'

@@ -93,7 +93,8 @@ export function SplitJourneyPage({
   const revisedState = useRevisedEngine(true)
   const qualification = useOptionalRead('myQualification')
   // With live_points on, wait for the revised engine's answers so the ring and the steps never show the superseded rules first.
-  const ready = (connection === null || connection.progress !== undefined) && (!livePoints || (revisedState !== undefined && qualification !== undefined))
+  // Nor while the app is still finding out whether the engine behind that switch is installed (livePointsPending).
+  const ready = features.livePointsPending !== true && (connection === null || connection.progress !== undefined) && (!livePoints || (revisedState !== undefined && qualification !== undefined))
   const connections = revisedState?.connections ?? null
   const inForce = livePoints && revisedState?.inForce === true
   const p = connection?.progress ?? null

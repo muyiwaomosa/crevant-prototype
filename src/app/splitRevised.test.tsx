@@ -117,6 +117,7 @@ function fakeApi(o: Opts = {}) {
     return qual === undefined || qual === 'missing' ? null : qual
   })
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     connectionProgress: async () => (o.p === undefined ? progress() : o.p) as ConnectionProgress,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],

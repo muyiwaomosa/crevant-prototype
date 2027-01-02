@@ -1196,6 +1196,11 @@ export type Features = {
    * Until it is on, creators and reaction authors earn nothing, so nothing in the app may imply a 50/50 split.
    */
   livePoints?: boolean
+  /**
+   * True only while the app is still finding out whether the live engine is installed on this database (loadFeatures,
+   * livePointsInstalled). Meanwhile livePoints is false; what states the rules waits instead of naming the wrong ones.
+   */
+  livePointsPending?: boolean
   /** SP-PRODUCT-005C (reaction_permanence, 20270129200000): reactions survive a voluntary deletion of the original. */
   reactionPermanence?: boolean
   /**
@@ -2757,8 +2762,14 @@ export interface AppApi {
   requestAdvertising(r: AdvertisingRequest): Promise<string>
   myAdvertising(): Promise<MyAdvertising | null>
   myCampaignReport(campaignId: string): Promise<CampaignReport>
-  /** Privacy requests and switches (20261212000000). */
+  /** Privacy requests and switches (20261212000000). livePoints is the switch alone: loadFeatures checks the engine too. */
   features(): Promise<Features | null>
+  /**
+   * Whether the live points engine is installed on this database, whatever its switch says. Its migrations are held
+   * back from member Production, where the switch exists (and can be on) while nothing that awards points reads it.
+   * Rejects when it can't be told (offline, a server failure).
+   */
+  livePointsInstalled?(): Promise<boolean>
   /**
    * SP-UX-002 v1.3 S2: the public topic tags of the posts on screen (app_post_topics), read in one call per page of
    * cards, keyed by post id. A post without tags is absent. {} while ux13_post_layout is off or before the function
@@ -8046,6 +8057,16 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const byCategory = (raw.by_category ?? {}) as Record<string, Record<string, unknown>>
       for (const [c, v] of Object.entries(byCategory)) for (const k of ['impressions', 'clicks']) if (v?.[k] === null) withheld.push(`by_category.${c}.${k}`)
       return { ...toCampaignReport(raw), feedbackWithheld, withheld }
+    },
+    async livePointsInstalled() {
+      // app_my_qualification comes with the engine in force (20270130000000) and with nothing else. not_available is the
+      // function itself answering (split_journey off), so it is installed; anything else proves nothing either way.
+      const { error } = await client.rpc('app_my_qualification')
+      if (!error) return true
+      if (isMissingFunction(error, 'app_my_qualification')) return false
+      const e = toAppError(error)
+      if (e.code === 'not_available') return true
+      throw e
     },
     async features() {
       const { data, error } = await client.rpc('app_features')

@@ -74,6 +74,7 @@ function connections(inForce: boolean): MyConnections {
 function fakeApi(features: Partial<Features>, over: Partial<AppApi> = {}) {
   const myConnections = vi.fn(async () => connections(true))
   const api = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: vi.fn(async () => ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, ...features }) as Features),
     me: vi.fn(async () => ({ cliqueCount: 3, postCount: 0, followingCount: 0 })),
     myMilestones: vi.fn(async () => ({ welcomeCompletedAt: null, tourCompletedAt: null, tourDismissedAt: null })),
@@ -268,7 +269,8 @@ describe('005I revised: the guide page and the Clique tip follow app_my_connecti
     expect(within(page).queryByTestId('guide-tiers')).toBeNull()
   })
 
-  it('member Production (app_my_connections missing or null) and split_journey off: the earlier wording, nothing new read', async () => {
+  // Where the engine itself is missing (member Production): pointsRulesInstalled.test.tsx.
+  it('installed, but app_my_connections missing or null, or split_journey off: the earlier live wording, nothing new read', async () => {
     for (const over of [{ myConnections: undefined }, { myConnections: vi.fn(async () => null) }, { myConnections: vi.fn(async () => Promise.reject(new Error('x'))) }] as Array<Partial<AppApi>>) {
       resetRevisedEngineForTests()
       const f = fakeApi({ guideV2: true, livePoints: true, splitJourney: true }, over)

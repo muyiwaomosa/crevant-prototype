@@ -160,7 +160,7 @@ export function HeaderPoints({ quiet = false }: { quiet?: boolean } = {}) {
   const levels = journeyLevels(p?.levels, own)
   // Until the switches are known (and, with live_points on, the server's qualification), no goal: the ring never shows
   // the superseded goal first.
-  const goal = features === undefined || qualification === undefined ? null : journeyGoal({ p, balance: own, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
+  const goal = features === undefined || features?.livePointsPending === true || qualification === undefined ? null : journeyGoal({ p, balance: own, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
   const progress = !paused && goal && (goal.kind === 'qualify' || goal.kind === 'level') ? goal.pct : null
   // SP-PRODUCT-007 Cobalt: today's points are in My Split, not the header; only the paused state is still shown here.
   // The name starts with exactly what is on screen (WCAG 2.5.3 label in name), then says it all in words.

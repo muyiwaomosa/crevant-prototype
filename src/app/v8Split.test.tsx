@@ -101,6 +101,7 @@ const entry = (id: number, points: number, h: number): PointsEntry => ({
 function splitApi(features: Partial<Features> = {}): AppApi {
   const all = { ...BASE, splitJourney: true, designV2: true, designV3: true, livePoints: true, ...features } as Features
   const base: Partial<AppApi> = {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => all,
     connectionProgress: async () => progress() as ConnectionProgress,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],
@@ -195,6 +196,7 @@ const todayBoard = (period: ChampionsPeriod): ChampionsBoard => {
 function champsApi(o: { v3?: boolean; periods?: boolean; board?: (s: ChampionsScope) => ChampionsPeriodBoard | null; fail?: boolean } = {}): AppApi {
   const features = { ...BASE, communityChampions: true, championsPeriods: o.periods !== false, designV2: true, designV3: o.v3 !== false } as Features
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: async () => features,
     champions: async (p: ChampionsPeriod) => {
       if (o.fail) throw new Error('nope')

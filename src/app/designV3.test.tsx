@@ -618,6 +618,7 @@ describe('a single reaction’s header', () => {
   function show(v3: boolean) {
     const api = new Proxy(
       {
+        livePointsInstalled: async () => true, // these databases have the engine
         features: async () => ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: true, rewards: true, reactions: true, reactionsAvailable: true, reactionIdentity: true, livePoints: true, designV2: v3, designV3: v3 }),
         postReactions: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { takes: 0, takeAllowed: false, reaction: id === RT ? { state: 'available', originalCreator: lena, original } : null }])),
         postMeta: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { repostedByMe: false, repostCount: 0, savedByMe: false } as unknown as PostMeta])),

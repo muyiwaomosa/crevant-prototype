@@ -113,6 +113,7 @@ const STATES: Record<string, { withFields: PostReaction; without: PostReaction }
 
 function cardApi(f: Partial<Features>, reaction: PostReaction) {
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: features({ reactions: true, reactionsAvailable: true, ...f }),
     postReactions: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === T ? info({ reaction }) : info({ takeAllowed: true })]))),
     postMeta: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, meta()]))),
@@ -343,6 +344,7 @@ describe('005C: nothing implies a 50/50 split or earnings while live_points is o
 
 function settingApi(value: { available: boolean; keep: boolean; noticeVersion: string } | null, f: Partial<Features> = { reactionPermanence: true }) {
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: features(f),
     reactionPersistence: vi.fn(async () => value),
     setReactionPersistence: vi.fn(async () => undefined),
@@ -419,6 +421,7 @@ describe('005C: the creator setting "Keep reactions if you delete a post"', () =
 
 function flowApi(f: Partial<Features>) {
   return {
+    livePointsInstalled: async () => true, // these databases have the engine
     features: features(f),
     createReaction: vi.fn(async () => 'take-1'),
     createSequencedReaction: vi.fn(async () => 'take-2'),
