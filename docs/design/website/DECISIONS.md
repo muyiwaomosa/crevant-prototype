@@ -283,7 +283,7 @@ The founder supplied the full homepage copy. It replaces the words of sections 1
 
 | Part | On the page |
 | --- | --- |
-| Hook | "Tired of posting and hoping?" and one sentence under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
+| Hook | "Tired of posting and hoping?" with "You shouldn't have to go viral to make a living. Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time." under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
 | Why | Four beats (reach, income, losing what you built, originality). The pyramid beat is gone, and with it H5 and its counsel item |
 | Who | Six creators, named by what they struggle with |
 | Where | Four promises, then how the income adds up (founder direction after seeing the page, Jan 2): recurring support from members and supporters is the foundation, and the 50/50 ad split is a smaller supplement on top, then the founder's goal ("Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY."). Both are the long-term vision, with the disclosure right under them |
@@ -293,7 +293,7 @@ The founder supplied the full homepage copy. It replaces the words of sections 1
 
 Kept from before: the line that followers choose when they open the app, the app screen and photo notices, the pilot disclosures and the founder's sign-off.
 
-Founder-locked exceptions are now four exact sentences, listed in `FOUNDER_LOCKED_EXCEPTIONS`: "You earn an income you can't plan around." (other platforms today), "50% for creators.", "50% for Splitpost." (the long-term vision) and "Your post doesn't need to go viral to earn its place there." (the Home feed). No check was loosened. Counsel review is still pending.
+Founder-locked exceptions are now five exact sentences, listed in `FOUNDER_LOCKED_EXCEPTIONS`: "You shouldn't have to go viral to make a living." (the hook), "You earn an income you can't plan around." (other platforms today), "50% for creators.", "50% for Splitpost." (the long-term vision) and "Your post doesn't need to go viral to earn its place there." (the Home feed). No check was loosened. Counsel review is still pending.
 
 The public bundle check now allows a second exact member app address, `https://app.splitpost.ca/community-standards`. Any other path, query or host is still refused.
 

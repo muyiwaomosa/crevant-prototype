@@ -29,7 +29,9 @@ export const HOMEPAGE_COPY = {
     status: 'final' as CopyStatus,
     headline: 'Tired of posting and hoping?',
     headlineLines: ['Tired of posting', 'and hoping?'],
-    promise: "We're building a social network where your members and supporters help you build a career you can plan for.",
+    /** The founder's words (Jan 2, 2027). */
+    lead: "You shouldn't have to go viral to make a living.",
+    promise: 'Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time.',
     primaryCta: 'Join the Waitlist',
     secondaryCta: 'Discover Splitpost',
     smallPrint: 'Invitation-only pilot for adults 18+. Pilot earnings are simulated. No payouts or guaranteed earnings.',
@@ -352,6 +354,11 @@ export const HOMEPAGE_COPY = {
  * match; every other sentence still goes through every check.
  */
 export const FOUNDER_LOCKED_EXCEPTIONS: ReadonlyArray<{ sentence: string; checks: readonly string[]; approved: string }> = [
+  {
+    sentence: "You shouldn't have to go viral to make a living.",
+    checks: ['banned phrase: go viral'],
+    approved: 'Founder, Jan 2, 2027 (website copy, HOOK, verbatim); says the opposite of the banned promise',
+  },
   {
     sentence: "You earn an income you can't plan around.",
     checks: ['a promise of money, pay or income'],

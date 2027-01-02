@@ -10,9 +10,10 @@ describe('Splitpost homepage copy (Jan 2, 2027)', () => {
   it('HOOK: the approved headline, body, promise, calls to action and disclosure', () => {
     expect(c.hero.headline).toBe('Tired of posting and hoping?')
     expect(c.hero.headlineLines.join(' ')).toBe(c.hero.headline)
-    // Short, strong and memorable (founder direction, Jan 2, 2027): at most six words, then one sentence.
+    // Short, strong and memorable (founder direction, Jan 2, 2027): at most six words, then two sentences.
     expect(c.hero.headline.split(' ').length).toBeLessThanOrEqual(6)
-    expect(c.hero.promise).toBe("We're building a social network where your members and supporters help you build a career you can plan for.")
+    expect(c.hero.lead).toBe("You shouldn't have to go viral to make a living.")
+    expect(c.hero.promise).toBe('Splitpost is building a more predictable way to reach your followers, earn from your content and go full-time.')
     expect([c.hero.primaryCta, c.hero.secondaryCta]).toEqual(['Join the Waitlist', 'Discover Splitpost'])
     expect(c.hero.smallPrint).toBe('Invitation-only pilot for adults 18+. Pilot earnings are simulated. No payouts or guaranteed earnings.')
   })
@@ -138,7 +139,7 @@ describe('Splitpost homepage copy (Jan 2, 2027)', () => {
   })
 
   it('lists exactly the founder-locked exceptions, each word for word in the copy', () => {
-    expect(FOUNDER_LOCKED_EXCEPTIONS.map((e) => e.sentence)).toEqual([c.why.beats[1].title, ...c.where.income.extra.ratioLines, c.how.steps[0].body[1]])
+    expect(FOUNDER_LOCKED_EXCEPTIONS.map((e) => e.sentence)).toEqual([c.hero.lead, c.why.beats[1].title, ...c.where.income.extra.ratioLines, c.how.steps[0].body[1]])
     for (const e of FOUNDER_LOCKED_EXCEPTIONS) expect(e.approved).toMatch(/^Founder, Jan 2, 2027/)
   })
 

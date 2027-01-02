@@ -112,7 +112,7 @@ describe('HOOK', () => {
     expect(h1.querySelector('[data-testid="headline-emphasis"]')!.className).toContain('text-sp-primary')
   })
   it('uses the approved body and disclosure, and offers Join the Waitlist first, then Discover Splitpost', () => {
-    expect(norm(hero().querySelector('[data-testid="hero-value"]'))).toBe(HOMEPAGE_COPY.hero.promise)
+    expect(norm(hero().querySelector('[data-testid="hero-value"]'))).toBe(`${HOMEPAGE_COPY.hero.lead} ${HOMEPAGE_COPY.hero.promise}`)
     expect(norm(hero().querySelector('[data-testid="hero-small-print"]'))).toBe(HOMEPAGE_COPY.hero.smallPrint)
     const links = [...hero().querySelectorAll('[data-testid="hero-actions"] a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
     expect(links).toEqual([

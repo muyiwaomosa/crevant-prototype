@@ -37,7 +37,7 @@ export function Hero() {
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
           <p data-testid="hero-value" className="max-w-[32rem] text-xl leading-relaxed text-lp-ink sm:text-2xl sm:leading-snug lg:mt-6">
-            {copy.promise}
+            <strong className="font-bold">{copy.lead}</strong> {copy.promise}
           </p>
           <div data-testid="hero-actions" className="mt-7 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
             <Link
