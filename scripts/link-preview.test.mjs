@@ -19,11 +19,14 @@ test('only link readers on the member app go there, before the catch-all; people
   const ua = new RegExp(`^${first.has.find((h) => h.type === 'header').value}$`)
   assert.deepEqual(first.has.find((h) => h.type === 'host'), { type: 'host', value: 'app.splitpost.ca' })
   for (const bot of [
+    'WhatsApp', 'WhatsApp/2.24 i', 'Mozilla/5.0 (compatible; WhatsApp/2.24.1)', 'Meta-ExternalFetcher/1.1',
+    'Mozilla/5.0 (compatible; meta-externalfetcher/1.1)', 'facebookcatalog/1.0', 'TwitterBot/1.0',
     'WhatsApp/2.23.20.0', 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Twitterbot/1.0', 'TelegramBot (like TwitterBot)',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0',
     'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', 'LinkedInBot/1.0 (compatible; Mozilla/5.0)',
   ]) assert.match(bot, ua)
   for (const person of [
+    'Mozilla/5.0 (iPhone) Mobile Safari/604.1 WhatsApp/2.24.1',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
     'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0 [FBAN/FBIOS;FBAV/480.0]',
@@ -69,4 +72,18 @@ test('asks as a preview (no visit counted), and any trouble gives the plain card
   await handler({ query: { id: 'nope' } }, res)
   assert.equal(res.h['Cache-Control'], 'no-store')
   assert.match(res.body, /og:image/)
+})
+
+test('a referral link for an eligible video advertises its poster and omits the referral and video URL', async (t) => {
+  const small = '/object/sign/post-videos/a/b-poster.jpg?token=example'
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.deepEqual(JSON.parse(options.body), { id: ID, preview: true })
+    return Response.json(post({ media: { kind: 'video', small, src: null } }))
+  })
+  const res = { setHeader() {}, end(body) { this.body = body } }
+  await handler({ query: { id: ID, r: '1234567890abcdef' } }, res)
+  for (const name of ['og:image', 'twitter:image']) {
+    assert.ok(res.body.includes(`"${name}" content="${PROJECT}/storage/v1${small}"`))
+  }
+  assert.doesNotMatch(res.body, /share-card|1234567890abcdef|\.mp4/)
 })
