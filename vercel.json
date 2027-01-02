@@ -7,7 +7,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(WhatsApp/.*|.*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|redditbot|Pinterestbot|SkypeUriPreview).*)"
+          "value": "(WhatsApp(/.*)?|Mozilla/.*compatible; WhatsApp/.*|.*([Mm]eta-[Ee]xternal[Ff]etcher|facebookcatalog|facebookexternalhit|Facebot|Twitter[Bb]ot|TelegramBot|Slackbot|Discordbot|LinkedInBot|redditbot|Pinterestbot|SkypeUriPreview).*)"
         },
         {
           "type": "host",
