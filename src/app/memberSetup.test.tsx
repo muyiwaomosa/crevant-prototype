@@ -390,7 +390,7 @@ describe('first run with the switches on: what brings you, interests, then the o
     expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you want to see more of?'))
     expect(screen.getByTestId('interests-intro').textContent).toBe('Pick a few.')
-    expect(screen.getByText('You can always change these later.')).toBeTruthy()
+    expect(await screen.findByText('You can always change these later.')).toBeTruthy()
     const go = screen.getByTestId('interests-continue')
     expect(go.className).toMatch(/\bw-full\b/)
     expect(go.className).toMatch(/\border-first\b/)

@@ -117,13 +117,15 @@ describe('push-notifications/run', () => {
     const rows = { ok: true, data: [{ post_id: A, kind: 'photo', path: photo }, { post_id: B, kind: 'video', path: cover }] }
 
     it('goes with a message that opens the post, as a link that outlives a phone that is off', async () => {
-      const s = pictures(rows, [message({ url: `/app/post/${A}?comment=${B}` }), message({ url: `/app/post/${B}` }), message({ url: '/app/activity' })])
+      const s = pictures(rows, [message({ url: `/app/post/${A}?comment=${B}`, tag: 'photo' }), message({ url: `/app/post/${B}`, tag: 'video' }), message({ url: '/app/activity', tag: 'plain' })])
       expect(await (await s.run()).json()).toMatchObject({ sent: 3 })
       expect(s.calls.filter((c) => c.fn === 'svc_push_pictures')).toEqual([{ fn: 'svc_push_pictures', body: { p_posts: [A, B] } }])
       expect(s.signed).toEqual([['post-photos', [photo], PICTURE_SECONDS], ['post-videos', [cover], PICTURE_SECONDS]])
       expect(PICTURE_SECONDS).toBeGreaterThan(TTL_SECONDS)
-      expect(s.posts[0].size).toBeGreaterThan(s.posts[2].size + 300)
-      expect(s.posts[1].size).toBeGreaterThan(s.posts[2].size + 300)
+      // They go out together, so they can finish in any order.
+      const size = (tag: string) => s.posts.find((p) => p.headers.Topic === tag)!.size
+      expect(size('photo')).toBeGreaterThan(size('plain') + 300)
+      expect(size('video')).toBeGreaterThan(size('plain') + 300)
     })
     it('is not asked for when nothing opens a post (hidden names and words, or a summary)', async () => {
       const s = pictures(rows, [message({ url: '/app/activity' }), message({ url: '/app' })])
