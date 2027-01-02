@@ -15,7 +15,7 @@ import { Wave } from './landing/ui/Story'
 // invitation. The message: content creation can be a career people can plan
 // for; what Splitpost stands against is unpredictability.
 //
-//  HOOK        Quit guessing. Create full-time.
+//  HOOK        Tired of posting and hoping?
 //  WHY         You show up consistently. The results don't.
 //  WHO         We built Splitpost for you.
 //  WHERE       Imagine knowing when you're ready to go full-time.

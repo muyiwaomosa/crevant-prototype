@@ -27,8 +27,8 @@ export type CopyStatus = 'final' | 'approved-in-principle' | 'proposed'
 export const HOMEPAGE_COPY = {
   hero: {
     status: 'final' as CopyStatus,
-    headline: 'Quit guessing. Create full-time.',
-    headlineLines: ['Quit guessing.', 'Create full-time.'],
+    headline: 'Tired of posting and hoping?',
+    headlineLines: ['Tired of posting', 'and hoping?'],
     promise: "We're building a social network where your members and supporters help you build a career you can plan for.",
     primaryCta: 'Join the Waitlist',
     secondaryCta: 'Discover Splitpost',
@@ -164,6 +164,8 @@ export const HOMEPAGE_COPY = {
         ratioLines: ['50% for creators.', '50% for Splitpost.'],
         punch: 'It adds to what your members and supporters give. It never has to carry you.',
       },
+      /** The founder's words (Jan 2, 2027). PAY and SAY stay in capitals. */
+      goal: 'Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY.',
       belief: 'Because the people who help build a successful platform deserve to share in its success.',
       chart: { members: 'Members and supporters', membersValue: 'The foundation', ads: 'Ad split', adsValue: 'On top', note: 'An illustration of the idea, not a forecast.' },
     },

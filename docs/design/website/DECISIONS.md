@@ -283,10 +283,10 @@ The founder supplied the full homepage copy. It replaces the words of sections 1
 
 | Part | On the page |
 | --- | --- |
-| Hook | "Quit guessing. Create full-time." and one sentence under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
+| Hook | "Tired of posting and hoping?" and one sentence under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
 | Why | Four beats (reach, income, losing what you built, originality). The pyramid beat is gone, and with it H5 and its counsel item |
 | Who | Six creators, named by what they struggle with |
-| Where | Four promises, then how the income adds up (founder direction after seeing the page, Jan 2): recurring support from members and supporters is the foundation, and the 50/50 ad split is a smaller supplement on top. Both are the long-term vision, with the disclosure right under them |
+| Where | Four promises, then how the income adds up (founder direction after seeing the page, Jan 2): recurring support from members and supporters is the foundation, and the 50/50 ad split is a smaller supplement on top, then the founder's goal ("Our goal is to help generate sustainable PAY for content creators who have something valuable to SAY."). Both are the long-term vision, with the disclosure right under them |
 | How | Seven steps. Memberships do not exist yet, so that step always carries a visible "Planned" label; its drawing shows no amounts |
 | Creator Protection (new) | Four commitments the app already keeps (notices with a reason, one appeal per notice, restoring what an overturned decision removed), with a link to the Community Standards in the app |
 | Invitation | "What would you create if you could do it full-time?" |

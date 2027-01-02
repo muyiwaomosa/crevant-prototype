@@ -69,6 +69,17 @@ export function Where() {
               <p className="mt-4 text-[15px] font-semibold">{m.extra.punch}</p>
             </div>
           </div>
+          <p data-testid="where-goal" className="mt-4 rounded-[28px] bg-lp-saffron px-7 py-10 text-center font-sp-display text-[clamp(1.35rem,3vw,2.2rem)] font-extrabold leading-snug text-lp-ink sm:px-14 sm:py-14">
+            {m.goal.split(/(PAY|SAY)/).map((part, i) =>
+              i % 2 ? (
+                <strong key={part} className="inline-block rounded-xl bg-sp-primary px-2.5 font-black text-white [font-stretch:115%]">
+                  {part}
+                </strong>
+              ) : (
+                part
+              ),
+            )}
+          </p>
           <p data-testid="where-belief" className="mt-8 text-lg font-semibold">
             {m.belief}
           </p>

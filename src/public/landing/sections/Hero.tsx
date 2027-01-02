@@ -11,7 +11,7 @@ const copy = HOMEPAGE_COPY.hero
 export const focusRing = 'focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-sp-primary'
 
 /**
- * HOOK (Jan 2, 2027): "Quit guessing. Create full-time."
+ * HOOK (Jan 2, 2027): "Tired of posting and hoping?"
  * The picture is the app's reaction screen, the reaction on top and the
  * original underneath, with the credited original labelled.
  */
@@ -27,10 +27,7 @@ export function Hero() {
         <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
           <h1 id="hero-title" className="font-sp-display text-[clamp(2.2rem,5.2vw,4.1rem)] font-black uppercase leading-[1.02] tracking-[-0.01em] [font-stretch:115%]">
             <span data-testid="headline-line" className="block">{copy.headlineLines[0]}</span>{' '}
-            {/* "full-time." never breaks at its hyphen. */}
-            <span data-testid="headline-emphasis" className="block text-sp-primary">
-              {copy.headlineLines[1].split(' ')[0]} <span className="whitespace-nowrap">{copy.headlineLines[1].split(' ')[1]}</span>
-            </span>
+            <span data-testid="headline-emphasis" className="block text-sp-primary">{copy.headlineLines[1]}</span>
           </h1>
         </div>
         <div data-testid="hero-scene" className="relative mx-auto w-full max-w-[230px] sm:max-w-[300px] lg:col-start-2 lg:row-span-2 lg:row-start-1">

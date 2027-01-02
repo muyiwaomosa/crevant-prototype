@@ -387,7 +387,7 @@ async function shows(locator, timeout = 5000) {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await page.goto(`${APP}/`)
-      check('landing page loads', ((await page.getByRole('heading', { level: 1 }).textContent()) ?? '').replace(/\s+/g, ' ').includes("Quit guessing. Create full-time."))
+      check('landing page loads', ((await page.getByRole('heading', { level: 1 }).textContent()) ?? '').replace(/\s+/g, ' ').includes("Tired of posting and hoping?"))
       await page.goto(`${APP}/tour/discover`)
       await page.waitForURL(`${APP}/`, { timeout: 5000 }).catch(() => {})
       check('the retired sample tour redirects to the landing page', page.url() === `${APP}/` && (await page.getByRole('complementary', { name: 'Sample tour' }).count()) === 0, page.url())

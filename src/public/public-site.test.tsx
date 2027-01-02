@@ -44,7 +44,7 @@ const section = (id: string) => landing().querySelector(`#${id}`)!
 // The founder's copy of Jan 2, 2027: Hook, Why, Who, Where, How, Creator Protection, then the invitation.
 const SECTION_ORDER = ['hero', 'why', 'who', 'where', 'how', 'protection', 'invitation']
 const HEADINGS = [
-  'Quit guessing. Create full-time.',
+  'Tired of posting and hoping?',
   "You show up consistently. The results don't.",
   'We built Splitpost for you.',
   "Imagine knowing when you're ready to go full-time.",
@@ -193,6 +193,7 @@ describe('WHERE', () => {
     const order = [...where.querySelectorAll('[data-testid="where-foundation"], [data-testid="where-vision"], [data-testid="where-ratio"], [data-testid="where-belief"], [data-testid="where-disclosure"]')]
     expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['where-foundation', 'where-vision', 'where-ratio', 'where-belief', 'where-disclosure'])
     expect(norm(order[0])).toBe(Object.values(W.income.foundation).join(''))
+    expect(norm(where.querySelector('[data-testid="where-goal"]'))).toBe(W.income.goal)
     expect([norm(order[1]), norm(order[3]), norm(order[4])]).toEqual([W.income.extra.vision, W.income.belief, W.disclosure])
   })
 })
