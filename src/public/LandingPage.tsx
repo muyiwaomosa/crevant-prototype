@@ -15,7 +15,7 @@ import { Wave } from './landing/ui/Story'
 // invitation. The message: content creation can be a career people can plan
 // for; what Splitpost stands against is unpredictability.
 //
-//  HOOK        You want to create full-time. But can you afford to?
+//  HOOK        Quit guessing. Create full-time.
 //  WHY         You show up consistently. The results don't.
 //  WHO         We built Splitpost for you.
 //  WHERE       Imagine knowing when you're ready to go full-time.
@@ -49,9 +49,9 @@ export function LandingPage() {
       <Why />
       <Wave from="bg-white" to="fill-lp-tint-saffron" shape="b" />
       <Who />
-      <Wave from="bg-lp-tint-saffron" to="fill-lp-ink" shape="c" />
+      <Wave from="bg-lp-tint-saffron" to="fill-lp-tint-cobalt" shape="c" />
       <Where />
-      <Wave from="bg-lp-ink" to="fill-white" shape="d" />
+      <Wave from="bg-lp-tint-cobalt" to="fill-white" shape="d" />
       <How />
       <Wave from="bg-white" to="fill-lp-tint-violet" shape="a" />
       <Protection />

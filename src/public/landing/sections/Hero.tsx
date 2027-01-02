@@ -11,7 +11,7 @@ const copy = HOMEPAGE_COPY.hero
 export const focusRing = 'focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-sp-primary'
 
 /**
- * HOOK (Jan 2, 2027): "You want to create full-time. But can you afford to?"
+ * HOOK (Jan 2, 2027): "Quit guessing. Create full-time."
  * The picture is the app's reaction screen, the reaction on top and the
  * original underneath, with the credited original labelled.
  */
@@ -25,12 +25,12 @@ export function Hero() {
           so the picture is on the first screen. Desktop: words on the left, the screen on the right. */}
       <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-8 px-5 pb-6 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1.2fr_0.8fr] lg:grid-rows-[auto_auto] lg:gap-y-0 lg:pt-20">
         <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
-          <h1 id="hero-title" className="font-sp-display text-[clamp(2.2rem,4.1vw,3.4rem)] font-black uppercase leading-[1.02] tracking-[-0.01em] [font-stretch:115%]">
-            <span data-testid="headline-line" className="block">
-              {/* "full-time." never breaks at its hyphen. */}
-              {copy.headlineLines[0].split(' ').slice(0, -1).join(' ')} <span className="whitespace-nowrap">{copy.headlineLines[0].split(' ').at(-1)}</span>
-            </span>{' '}
-            <span data-testid="headline-emphasis" className="block text-sp-primary">{copy.headlineLines[1]}</span>
+          <h1 id="hero-title" className="font-sp-display text-[clamp(2.2rem,5.2vw,4.1rem)] font-black uppercase leading-[1.02] tracking-[-0.01em] [font-stretch:115%]">
+            <span data-testid="headline-line" className="block">{copy.headlineLines[0]}</span>{' '}
+            {/* "full-time." never breaks at its hyphen. */}
+            <span data-testid="headline-emphasis" className="block text-sp-primary">
+              {copy.headlineLines[1].split(' ')[0]} <span className="whitespace-nowrap">{copy.headlineLines[1].split(' ')[1]}</span>
+            </span>
           </h1>
         </div>
         <div data-testid="hero-scene" className="relative mx-auto w-full max-w-[230px] sm:max-w-[300px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -39,14 +39,9 @@ export function Hero() {
           <p className="sr-only">{HOMEPAGE_COPY.how.screenLabel}</p>
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <div data-testid="hero-value" className="max-w-[34rem] space-y-3 text-[1.1rem] leading-relaxed text-lp-ink-2 sm:text-xl lg:mt-6">
-            {copy.body.map((b) => (
-              <p key={b}>{b}</p>
-            ))}
-            <p data-testid="hero-promise" className="font-bold text-lp-ink">
-              {copy.promise}
-            </p>
-          </div>
+          <p data-testid="hero-value" className="max-w-[32rem] text-xl leading-relaxed text-lp-ink sm:text-2xl sm:leading-snug lg:mt-6">
+            {copy.promise}
+          </p>
           <div data-testid="hero-actions" className="mt-7 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
             <Link
               to={JOIN_PATH}

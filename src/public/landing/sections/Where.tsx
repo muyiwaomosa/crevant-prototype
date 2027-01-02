@@ -1,6 +1,5 @@
-import clsx from 'clsx'
 import { HOMEPAGE_COPY } from '../copy'
-import { SplitCoin } from '../ui/Illustrations'
+import { IncomeStack, SplitCoin } from '../ui/Illustrations'
 import { SitePicture } from '../ui/SitePicture'
 import { Eyebrow } from '../ui/Story'
 
@@ -8,20 +7,20 @@ const copy = HOMEPAGE_COPY.where
 
 /**
  * WHERE (Jan 2, 2027): "Imagine knowing when you're ready to go full-time."
- * The opposite of each WHY beat, then the shared success: 50% for creators
- * and 50% for Splitpost, always the long-term vision, with the disclosure
- * (memberships and revenue sharing are not here yet) right under it.
+ * What changes for a creator, then how the income adds up: members and
+ * supporters are the foundation, and the 50/50 ad split is a supplement on
+ * top. Both are the long-term vision, with the disclosure right under them.
  */
 export function Where() {
-  const s = copy.shared
+  const m = copy.income
   return (
-    <section id="where" aria-labelledby="where-title" className="bg-lp-ink pt-12 text-white">
+    <section id="where" aria-labelledby="where-title" className="bg-lp-tint-cobalt pt-12 text-lp-ink">
       <div className="mx-auto max-w-6xl px-5 sm:px-6">
-        <Eyebrow tone="dark">{copy.eyebrow}</Eyebrow>
+        <Eyebrow className="bg-white">{copy.eyebrow}</Eyebrow>
         <h2 id="where-title" className="mt-4 max-w-[22ch] font-sp-display text-[clamp(1.55rem,4.6vw,3.4rem)] font-black uppercase leading-[1.02] [font-stretch:115%]">
           {copy.headline}
         </h2>
-        <p data-testid="where-intro" className="mt-5 max-w-[60ch] text-lg leading-relaxed text-lp-on-navy">
+        <p data-testid="where-intro" className="mt-5 max-w-[60ch] text-lg leading-relaxed text-lp-ink-2">
           {copy.intro}
         </p>
         <figure data-testid="where-picture" className="mt-10 max-w-[840px]">
@@ -30,31 +29,52 @@ export function Where() {
         <p data-testid="where-lead" className="mt-12 font-sp-display text-2xl font-extrabold">
           {copy.lead}
         </p>
-        <ul className="mt-6 grid gap-4 md:grid-cols-6">
-          {copy.promises.map((p, i) => (
-            <li key={p.id} data-testid={`where-${p.id}`} className={clsx('rounded-[26px] bg-lp-navy p-6', i < 2 ? 'md:col-span-3' : 'md:col-span-2')}>
+        <ul className="mt-6 grid gap-4 md:grid-cols-2">
+          {copy.promises.map((p) => (
+            <li key={p.id} data-testid={`where-${p.id}`} className="rounded-[26px] bg-white p-6 shadow-[0_24px_40px_-30px_rgb(16_26_54/0.45)]">
               <h3 className="font-sp-display text-xl font-extrabold">{p.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-lp-on-navy">{p.body}</p>
+              <p className="mt-2 text-[15px] leading-relaxed text-lp-ink-2">{p.body}</p>
             </li>
           ))}
         </ul>
-        <div data-testid="where-shared" className="mt-16 grid items-center gap-10 lg:grid-cols-[1.3fr_0.7fr]">
-          <div className="min-w-0">
-            <h3 className="font-sp-display text-2xl font-extrabold">{s.title}</h3>
-            <p data-testid="where-vision" className="mt-3 max-w-[56ch] text-lg leading-relaxed text-lp-on-navy">
-              {s.vision}
-            </p>
-            <p data-testid="where-ratio" className="mt-6 font-sp-display text-[clamp(1.7rem,5.4vw,3.6rem)] font-black leading-[1.05] text-lp-saffron [font-stretch:115%]">
-              <span className="block">{s.ratioLines[0]}</span> <span className="block">{s.ratioLines[1]}</span>
-            </p>
-            <p data-testid="where-belief" className="mt-6 text-lg font-semibold">
-              {s.belief}
-            </p>
-            <p data-testid="where-disclosure" className="mt-3 max-w-[60ch] text-sm leading-relaxed text-lp-on-navy">
-              {copy.disclosure}
-            </p>
+        <div data-testid="where-income" className="mt-16">
+          <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+            <h3 className="font-sp-display text-[clamp(1.5rem,4vw,2.8rem)] font-black uppercase leading-[1.04] [font-stretch:115%]">{m.headline}</h3>
+            <div>
+              <IncomeStack />
+              <p className="mt-2 text-center text-[13px] text-lp-ink-2">{m.chart.note}</p>
+            </div>
           </div>
-          <SplitCoin />
+          <div className="mt-8 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+            <div data-testid="where-foundation" className="flex flex-col rounded-[28px] bg-sp-primary p-7 text-white sm:p-9">
+              <p className="w-fit rounded-full bg-white px-3 py-1 text-sm font-bold text-sp-primary">{m.foundation.label}</p>
+              <h4 className="mt-5 font-sp-display text-[clamp(1.5rem,3.2vw,2.3rem)] font-extrabold leading-tight">{m.foundation.title}</h4>
+              <p className="mt-3 max-w-[52ch] text-lg leading-relaxed">{m.foundation.body}</p>
+              <p className="mt-auto pt-6 font-sp-display text-xl font-extrabold text-lp-saffron">{m.foundation.punch}</p>
+            </div>
+            <div data-testid="where-extra" className="rounded-[28px] bg-white p-7 shadow-[0_24px_40px_-30px_rgb(16_26_54/0.45)]">
+              <p className="w-fit rounded-full bg-lp-saffron px-3 py-1 text-sm font-bold text-lp-ink">{m.extra.label}</p>
+              <h4 className="mt-5 font-sp-display text-xl font-extrabold">{m.extra.title}</h4>
+              <p data-testid="where-vision" className="mt-2 text-[15px] leading-relaxed text-lp-ink-2">
+                {m.extra.vision}
+              </p>
+              <div className="mt-4 flex items-center justify-between gap-3 sm:justify-start sm:gap-6">
+                <p data-testid="where-ratio" className="font-sp-display text-base font-black leading-snug min-[380px]:text-lg text-sp-primary sm:text-xl">
+                  <span className="block whitespace-nowrap">{m.extra.ratioLines[0]}</span> <span className="block whitespace-nowrap">{m.extra.ratioLines[1]}</span>
+                </p>
+                <div className="w-24 shrink-0 sm:w-28">
+                  <SplitCoin />
+                </div>
+              </div>
+              <p className="mt-4 text-[15px] font-semibold">{m.extra.punch}</p>
+            </div>
+          </div>
+          <p data-testid="where-belief" className="mt-8 text-lg font-semibold">
+            {m.belief}
+          </p>
+          <p data-testid="where-disclosure" className="mt-3 max-w-[60ch] text-sm leading-relaxed text-lp-ink-2">
+            {copy.disclosure}
+          </p>
         </div>
       </div>
       <div className="h-16" />

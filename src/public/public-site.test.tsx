@@ -44,7 +44,7 @@ const section = (id: string) => landing().querySelector(`#${id}`)!
 // The founder's copy of Jan 2, 2027: Hook, Why, Who, Where, How, Creator Protection, then the invitation.
 const SECTION_ORDER = ['hero', 'why', 'who', 'where', 'how', 'protection', 'invitation']
 const HEADINGS = [
-  'You want to create full-time. But can you afford to?',
+  'Quit guessing. Create full-time.',
   "You show up consistently. The results don't.",
   'We built Splitpost for you.',
   "Imagine knowing when you're ready to go full-time.",
@@ -112,7 +112,7 @@ describe('HOOK', () => {
     expect(h1.querySelector('[data-testid="headline-emphasis"]')!.className).toContain('text-sp-primary')
   })
   it('uses the approved body and disclosure, and offers Join the Waitlist first, then Discover Splitpost', () => {
-    expect([...hero().querySelectorAll('[data-testid="hero-value"] p')].map((p) => norm(p))).toEqual([...HOMEPAGE_COPY.hero.body, HOMEPAGE_COPY.hero.promise])
+    expect(norm(hero().querySelector('[data-testid="hero-value"]'))).toBe(HOMEPAGE_COPY.hero.promise)
     expect(norm(hero().querySelector('[data-testid="hero-small-print"]'))).toBe(HOMEPAGE_COPY.hero.smallPrint)
     const links = [...hero().querySelectorAll('[data-testid="hero-actions"] a')].map((a) => [norm(a).trim(), a.getAttribute('href')])
     expect(links).toEqual([
@@ -184,15 +184,16 @@ describe('WHO', () => {
 })
 
 describe('WHERE', () => {
-  it('shows the five promises, then the shared success as a long-term vision, with the disclosure right under it', () => {
+  it('shows the four promises, then members as the foundation before the ad split on top, with the disclosure right under them', () => {
     const where = section('where')
     const W = HOMEPAGE_COPY.where
     expect([...where.querySelectorAll('li h3')].map((h) => norm(h))).toEqual(W.promises.map((p) => p.title))
-    expect(norm(where.querySelector('[data-testid="where-ratio"]'))).toBe(W.shared.ratioLines.join(' '))
-    expect(W.shared.vision).toMatch(/^Our long-term vision/)
-    const order = [...where.querySelectorAll('[data-testid="where-vision"], [data-testid="where-ratio"], [data-testid="where-belief"], [data-testid="where-disclosure"]')]
-    expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['where-vision', 'where-ratio', 'where-belief', 'where-disclosure'])
-    expect([norm(order[0]), norm(order[2]), norm(order[3])]).toEqual([W.shared.vision, W.shared.belief, W.disclosure])
+    expect(norm(where.querySelector('[data-testid="where-ratio"]'))).toBe(W.income.extra.ratioLines.join(' '))
+    expect(W.income.extra.vision).toMatch(/^Our long-term vision/)
+    const order = [...where.querySelectorAll('[data-testid="where-foundation"], [data-testid="where-vision"], [data-testid="where-ratio"], [data-testid="where-belief"], [data-testid="where-disclosure"]')]
+    expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['where-foundation', 'where-vision', 'where-ratio', 'where-belief', 'where-disclosure'])
+    expect(norm(order[0])).toBe(Object.values(W.income.foundation).join(''))
+    expect([norm(order[1]), norm(order[3]), norm(order[4])]).toEqual([W.income.extra.vision, W.income.belief, W.disclosure])
   })
 })
 

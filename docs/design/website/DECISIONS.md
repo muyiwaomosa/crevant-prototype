@@ -283,10 +283,10 @@ The founder supplied the full homepage copy. It replaces the words of sections 1
 
 | Part | On the page |
 | --- | --- |
-| Hook | "You want to create full-time. But can you afford to?" The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
+| Hook | "Quit guessing. Create full-time." and one sentence under it: the founder asked for a short, strong, memorable hook after seeing the longer first version ("You want to create full-time. But can you afford to?"). The "Split 50:50, share what it earns" label came off the phone: revenue sharing is a long-term vision |
 | Why | Four beats (reach, income, losing what you built, originality). The pyramid beat is gone, and with it H5 and its counsel item |
 | Who | Six creators, named by what they struggle with |
-| Where | Five promises, then "50% for creators. 50% for Splitpost." as the long-term vision, with the disclosure right under it |
+| Where | Four promises, then how the income adds up (founder direction after seeing the page, Jan 2): recurring support from members and supporters is the foundation, and the 50/50 ad split is a smaller supplement on top. Both are the long-term vision, with the disclosure right under them |
 | How | Seven steps. Memberships do not exist yet, so that step always carries a visible "Planned" label; its drawing shows no amounts |
 | Creator Protection (new) | Four commitments the app already keeps (notices with a reason, one appeal per notice, restoring what an overturned decision removed), with a link to the Community Standards in the app |
 | Invitation | "What would you create if you could do it full-time?" |
@@ -298,3 +298,5 @@ Founder-locked exceptions are now four exact sentences, listed in `FOUNDER_LOCKE
 The public bundle check now allows a second exact member app address, `https://app.splitpost.ca/community-standards`. Any other path, query or host is still refused.
 
 Not decided, so not on the page: the Full-Time Calculator, a new tagline (the footer keeps "Every Post. A Better Split.") and a separate Creator Protection Commitment document.
+
+Colour (founder, Jan 2, 2027): the navy background of WHERE was too dark. WHERE is now soft blue with white cards, and the two other navy cards (the WHY closing statement and one WHO card) are royal blue and coral.

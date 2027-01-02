@@ -113,17 +113,42 @@ export function UnexplainedRemoval() {
   )
 }
 
+/** WHERE: the answer to beat two's chart. A level base from members and supporters every month, with the ad split varying on top. */
+export function IncomeStack() {
+  const c = where.income.chart
+  const extra = [22, 58, 14, 40, 18, 52, 28, 36, 16]
+  const label = "'Inter Variable', Inter, sans-serif"
+  const strong = "'Archivo Variable', Archivo, sans-serif"
+  return (
+    <svg viewBox="0 0 420 300" role="img" aria-label="Illustration: every month starts from the same level of support from members and supporters, and the ad split adds a little more on top, different each month." className="h-auto w-full">
+      <rect x="10" y="10" width="400" height="280" rx="26" fill="#fff" />
+      <rect x="34" y="36" width="18" height="26" rx="6" fill={COBALT} />
+      <text x="62" y="45" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{c.members}</text>
+      <text x="62" y="62" fontFamily={strong} fontSize="14" fontWeight="900" fill={COBALT}>{c.membersValue}</text>
+      <rect x="262" y="36" width="18" height="26" rx="6" fill={SAFFRON} />
+      <text x="290" y="45" fontFamily={label} fontSize="12" fill={INK2} fontWeight="600">{c.ads}</text>
+      <text x="290" y="62" fontFamily={strong} fontSize="14" fontWeight="900" fill="#7a5600">{c.adsValue}</text>
+      {extra.map((h, i) => (
+        <g key={i}>
+          <rect x={36 + i * 39.5} y={148 - h} width="30" height={h} rx="8" fill={SAFFRON} />
+          <rect x={36 + i * 39.5} y={152} width="30" height="116" rx="8" fill={COBALT} />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 /** WHERE: one coin split down the middle, half to creators, half to Splitpost. */
 export function SplitCoin() {
   return (
-    <svg viewBox="0 0 360 300" role="img" aria-label="Illustration: one coin split down the middle, half to creators and half to Splitpost." className="mx-auto h-auto w-full max-w-[360px]">
+    <svg viewBox="40 0 280 275" role="img" aria-label="Illustration: one coin split down the middle, half to creators and half to Splitpost." className="mx-auto h-auto w-full max-w-[360px]">
       <defs>
         <linearGradient id="lp-coin-l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd76a" /><stop offset="1" stopColor="#f0a800" /></linearGradient>
         <linearGradient id="lp-coin-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c8ece4" /><stop offset="1" stopColor="#7cc7b8" /></linearGradient>
         <radialGradient id="lp-coin-glow"><stop offset="0" stopColor={SAFFRON} stopOpacity=".35" /><stop offset="1" stopColor={SAFFRON} stopOpacity="0" /></radialGradient>
       </defs>
       <circle cx="180" cy="140" r="150" fill="url(#lp-coin-glow)" />
-      <circle cx="180" cy="140" r="110" fill="#1c2648" />
+      <circle cx="180" cy="140" r="110" fill="#fff" />
       <path d="M174 30.2 A110 110 0 0 0 174 249.8 Z" fill="url(#lp-coin-l)" />
       <path d="M186 30.2 A110 110 0 0 1 186 249.8 Z" fill="url(#lp-coin-r)" />
       <g fill={SAFFRON}>
@@ -132,8 +157,6 @@ export function SplitCoin() {
       </g>
       <text x="112" y="154" textAnchor="middle" fontFamily="'Archivo Variable', Archivo, sans-serif" fontWeight="900" fontSize="42" fill={INK}>50</text>
       <text x="248" y="154" textAnchor="middle" fontFamily="'Archivo Variable', Archivo, sans-serif" fontWeight="900" fontSize="42" fill={INK}>50</text>
-      <text x="112" y="290" textAnchor="middle" fontSize="15" fill="#c3c8da" fontFamily="'Inter Variable', Inter, sans-serif" fontWeight="600">{where.coin.left}</text>
-      <text x="248" y="290" textAnchor="middle" fontSize="15" fill="#c3c8da" fontFamily="'Inter Variable', Inter, sans-serif" fontWeight="600">{where.coin.right}</text>
     </svg>
   )
 }

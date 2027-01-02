@@ -64,8 +64,8 @@ export function Why() {
         />
         <Beat flip beat={originality} art={<ReactionCompare />} />
 
-        <div data-testid="why-verdict" className="mx-auto mt-24 max-w-4xl rounded-[36px] bg-lp-ink px-6 py-14 text-center text-white">
-          <p className="text-lg text-lp-on-navy">{copy.verdict.body}</p>
+        <div data-testid="why-verdict" className="mx-auto mt-24 max-w-4xl rounded-[36px] bg-sp-primary px-6 py-14 text-center text-white">
+          <p className="text-lg text-white">{copy.verdict.body}</p>
           <p className="mx-auto mt-4 max-w-[24ch] font-sp-display text-[clamp(1.3rem,4vw,2.9rem)] font-black uppercase leading-[1.05] [font-stretch:115%]">{copy.verdict.headline}</p>
         </div>
       </div>

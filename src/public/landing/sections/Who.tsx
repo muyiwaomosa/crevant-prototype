@@ -13,7 +13,7 @@ const LOOKS: Record<(typeof copy.cards)[number]['id'], Look> = {
   quit: { picture: 'fullTime' },
   algorithms: { Icon: Route, tint: 'bg-sp-primary text-white' },
   audience: { picture: 'leader' },
-  losing: { Icon: HeartCrack, tint: 'bg-lp-ink text-white' },
+  losing: { Icon: HeartCrack, tint: 'bg-lp-coral text-lp-ink' },
   inspires: { picture: 'originalCreator' },
   stuck: { Icon: Lightbulb, tint: 'bg-lp-saffron text-lp-ink' },
 }
