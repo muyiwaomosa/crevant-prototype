@@ -7937,13 +7937,13 @@ describe('previews and search measurement (20261204000000)', () => {
     const fake = fakeApi()
     renderApp('/app/settings/privacy', fake.api)
     const setting = within(await screen.findByTestId('public-previews-setting'))
-    const box = setting.getByRole('checkbox', { name: 'Allow public previews of my posts' }) as HTMLInputElement
+    const box = setting.getByRole('checkbox', { name: 'Let people without an account open my shared posts' }) as HTMLInputElement
     expect(box.checked).toBe(true)
-    expect(setting.getByText(/Public previews are on unless you switch them off/)).toBeTruthy()
-    expect(setting.getByText(/They never see photos or videos, comments, likes or anything about other members/)).toBeTruthy()
+    expect(setting.getByText(/people without an account can open the link and see that one post: the photo or video/)).toBeTruthy()
+    expect(setting.getByText(/They never see comments, likes, your other posts or anything about other members/)).toBeTruthy()
     expect(setting.getByText(/deleted, hidden by moderation or under review are never shown/)).toBeTruthy()
-    expect(setting.getByText(/only when the pilot opens to the public/)).toBeTruthy()
-    expect(setting.getByText('On: shared links to your posts show a public preview.')).toBeTruthy()
+    expect(setting.getByText(/only after you accept Member Privacy Notice 1.10 and Terms of Service 1.2/)).toBeTruthy()
+    expect(setting.getByText('On: anyone with a shared link can see that post.')).toBeTruthy()
     fireEvent.click(box)
     await waitFor(() => expect(fake.previews.allowed).toBe(false))
     expect(await setting.findByText('Off: only members can open links to your posts.')).toBeTruthy()
@@ -7966,7 +7966,7 @@ describe('previews and search measurement (20261204000000)', () => {
     // Said in the sheet, before sharing.
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
     const notice = await screen.findByTestId('share-notice')
-    expect(notice.textContent).toMatch(/You switched public previews off, so only members can open this link/)
+    expect(notice.textContent).toMatch(/You switched shared posts off, so only members can open this link/)
     expect(within(notice).getByRole('link', { name: 'Privacy, sharing and ads' }).getAttribute('href')).toBe('/app/settings/privacy')
   })
 
@@ -14176,7 +14176,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         </MemoryRouter>
       </AuthProvider>,
     )
-    const signIn = await screen.findByRole('link', { name: "I'm a member: sign in" })
+    const signIn = await screen.findByRole('link', { name: "Sign in" })
     expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
     // R1.10 follow-up: a visitor with an invitation joins from here and lands on this post (with the share token).
     cleanup()
@@ -14189,7 +14189,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         </MemoryRouter>
       </AuthProvider>,
     )
-    const join = await screen.findByRole('link', { name: 'Join with this invitation' })
+    const join = await screen.findByRole('link', { name: 'Join Splitpost' })
     expect(join.getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
     window.localStorage.clear()
   })

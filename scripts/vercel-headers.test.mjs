@@ -33,6 +33,8 @@ test('the earlier security headers are still present', () => {
 })
 
 const PRODUCTION_HOST = 'crevant-prototype.vercel.app'
+/** Every page of the app (the one rewrite to index.html). */
+const pages = config.rewrites.find((r) => r.destination === '/index.html')
 const robotsRules = config.headers.filter((h) => h.headers.some((x) => x.key === 'X-Robots-Tag'))
 
 test('every address except the production one is noindex (Previews, deployment addresses, anything else)', () => {
@@ -67,7 +69,7 @@ test('the robots header rules are exactly two, and nothing ever sends an "index"
   ])
   assert.equal(config.headers.some((h) => h.headers.some((x) => x.key === 'X-Robots-Tag' && x.value !== 'noindex')), false)
   // The same source style as the existing rewrite, which Vercel already serves.
-  assert.equal(config.rewrites[0].source, '/((?!media/|assets/|favicon).*)')
+  assert.equal(pages.source, '/((?!media/|assets/|favicon).*)')
 })
 
 // The security headers come as exactly three rules, split by host:
@@ -214,8 +216,9 @@ test('forwards homepage pictures to one public bucket per host, and nothing else
     { source: PICTURE_SOURCE, missing: [{ type: 'host', value: SITE_HOST }, { type: 'host', value: APP_HOST }], destination: bucket(STAGING) },
   ])
   // The page router never takes these paths, and the forwarding comes after it, so it can never shadow a page.
-  assert.equal(config.rewrites[0].destination, '/index.html')
-  assert.ok(!new RegExp(`^${config.rewrites[0].source}$`).test('/media/site/v1/a-480.webp'))
+  // (Before it, only shared posts' link readers: scripts/link-preview.test.mjs.)
+  assert.deepEqual(config.rewrites.slice(0, 2).map((r) => r.destination), ['/api/link-preview?id=:id', '/index.html'])
+  assert.ok(!new RegExp(`^${pages.source}$`).test('/media/site/v1/a-480.webp'))
   for (const rule of securityRules) assert.deepEqual(cspOf(rule)['img-src'].slice(0, 3), ["'self'", 'data:', 'blob:'])
   assert.deepEqual(cspOf(securityRules[1])['img-src'], ["'self'", 'data:', 'blob:'])
 })

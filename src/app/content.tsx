@@ -1141,7 +1141,7 @@ export function ShareAction({ post }: { post: Post }) {
         <div className="space-y-3" data-testid="share-sheet">
           {previewsOff && (
             <p role="status" className="rounded-media bg-paper px-3.5 py-2.5 text-meta text-ink-700 ring-1 ring-hairline" data-testid="share-notice">
-              You switched public previews off, so only members can open this link. You can switch them back on in{' '}
+              You switched shared posts off, so only members can open this link. You can switch them back on in{' '}
               <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline">
                 Privacy, sharing and ads
               </Link>
@@ -1277,16 +1277,17 @@ export function PublicPreviewsSetting() {
     <Card className="mt-4 p-5">
       <h2 className="font-display text-lg font-bold text-ink-900">Sharing outside Splitpost</h2>
       <p className="mt-2 text-body leading-relaxed text-ink-700">
-        Public previews are on unless you switch them off. When you or someone else shares one of your posts outside Splitpost, people who aren't members can open
-        the link and see a public preview: the post's text, when it was posted, its topic and your name and username. They never see photos or videos, comments,
-        likes or anything about other members, and posts that are deleted, hidden by moderation or under review are never shown. Switch previews off at any time
-        and they stop straight away. Splitpost turns previews on for visitors only when the pilot opens to the public.
+        When you or someone else shares one of your posts outside Splitpost, people without an account can open the link and see that one post: the photo or video,
+        your words, its topic, when it was posted, and your name and username. They're invited to join. They never see comments, likes, your other posts or anything
+        about other members, and posts that are deleted, hidden by moderation or under review are never shown. Chat apps show the same picture beside the link. Switch
+        this off at any time and links open for members only, straight away. Pictures a chat app already copied stay in that chat.
+        Links open this way only after you accept Member Privacy Notice 1.10 and Terms of Service 1.2.
       </p>
       <label htmlFor={id} className="mt-3 flex items-start gap-3 text-body font-semibold text-ink-900">
         <input id={id} type="checkbox" checked={allowed} disabled={busy} onChange={(e) => void change(e.target.checked)} className="mt-1 h-4 w-4 accent-brand-600" />
-        <span>Allow public previews of my posts</span>
+        <span>Let people without an account open my shared posts</span>
       </label>
-      <p className="mt-1 pl-7 text-meta text-ink-600">{allowed ? 'On: shared links to your posts show a public preview.' : 'Off: only members can open links to your posts.'}</p>
+      <p className="mt-1 pl-7 text-meta text-ink-600">{allowed ? 'On: anyone with a shared link can see that post.' : 'Off: only members can open links to your posts.'}</p>
       {error !== null && <ErrorNote error={error} />}
     </Card>
     </section>

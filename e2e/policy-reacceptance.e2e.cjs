@@ -166,6 +166,8 @@ async function signIn(page, email) {
     check('signing in again goes straight to Home', (await page2.getByTestId('policy-update').count()) === 0)
 
     // 5. Another version becomes required while the app is open (one the app keeps a copy of).
+    // Home has finished loading first: a request still on its way would bring the update up before the click below.
+    await page2.waitForLoadState('networkidle')
     requireVersions(KEPT, 'policy journey: a version required while the app is open')
     await page2.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discover' }).click()
     const layer = page2.getByRole('dialog', { name: 'Updated Splitpost policies' })

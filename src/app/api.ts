@@ -400,7 +400,7 @@ export type CliqueLatest = { at: Record<string, string> }
 export type SupportChoice = 'not_sure' | `usd_${number}`
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
 /** The wording members see in Settings (v2: on by default, BL-006, 20261222000000). */
-export const PREVIEW_WORDING_VERSION = 'previews-v2'
+export const PREVIEW_WORDING_VERSION = 'previews-v3'
 export const SUPPORT_CHOICES: Array<{ value: SupportChoice; label: string }> = [
   { value: 'usd_3', label: '$3 a month' },
   { value: 'usd_5', label: '$5 a month' },

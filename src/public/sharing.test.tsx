@@ -44,10 +44,10 @@ describe("a shared post's next step (BL-008)", () => {
     )
     const box = within(screen.getByTestId('join-closed'))
     expect(box.getByText(/isn't open to new members yet\. Your invitation is saved on this device/)).toBeTruthy()
-    expect(box.getByRole('link', { name: "I'm a member: sign in and follow" }).getAttribute('href')).toBe('/sign-in?next=%2Fapp%2Fu%2Fmia')
+    expect(box.getByRole('link', { name: "Sign in and follow" }).getAttribute('href')).toBe('/sign-in?next=%2Fapp%2Fu%2Fmia')
     expect(box.getByRole('link', { name: 'About Splitpost' }).getAttribute('href')).toBe('https://www.splitpost.ca/')
     expect(box.getByRole('link', { name: 'The waitlist' }).getAttribute('href')).toBe('https://www.splitpost.ca/join')
-    expect(screen.queryByRole('link', { name: 'Join with this invitation' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Join Splitpost' })).toBeNull()
   })
 
   it('once joining opens: the invitation link, or the waitlist without one, and sign in', () => {
@@ -56,8 +56,8 @@ describe("a shared post's next step (BL-008)", () => {
         <JoinActions ref_="0123456789abcdef" registrationOpen />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')).toBe('/register/0123456789abcdef')
-    expect(screen.getByRole('link', { name: "I'm a member: sign in" })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')).toBe('/register/0123456789abcdef')
+    expect(screen.getByRole('link', { name: "Sign in" })).toBeTruthy()
     cleanup()
     render(
       <MemoryRouter>
@@ -74,8 +74,8 @@ describe("a shared post's next step (BL-008)", () => {
         <JoinActions ref_="0123456789abcdef" username="mia" joinTo={post} registrationOpen />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(post)}`)
+    expect(screen.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(post)}`)
     // Signing in still offers to follow the creator, as before.
-    expect(screen.getByRole('link', { name: "I'm a member: sign in and follow" }).getAttribute('href')).toBe('/sign-in?next=%2Fapp%2Fu%2Fmia')
+    expect(screen.getByRole('link', { name: "Sign in and follow" }).getAttribute('href')).toBe('/sign-in?next=%2Fapp%2Fu%2Fmia')
   })
 })

@@ -138,6 +138,8 @@ async function signIn(page, email) {
     const created = await rpc(tokenC, 'app_create_post', { p_body: `A preview worth sharing ${RUN}` })
     const postId = created.body
     await rpc(tokenC, 'app_set_post_topic', { p_post: postId, p_topic: 'money' })
+    // Visitors can open a creator's posts only once the creator accepted the documents that cover it (20270206000000).
+    sql(`insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source) values ('${c}', 'privacy', '1.10-interim', 'policies-v1', now(), 'registration'), ('${c}', 'terms', '1.2-interim', 'policies-v1', now(), 'registration')`)
     const tokenS = await tokenFor(`pv-s-${RUN}@example.test`)
     const ref = (await rpc(tokenS, 'app_my_referral_link')).body
     check('the sharer has a referral link', /^[0-9a-f]{16}$/.test(String(ref)), String(ref))
@@ -159,31 +161,31 @@ async function signIn(page, email) {
       const pageC = await ctxC.newPage()
       await signIn(pageC, `pv-c-${RUN}@example.test`)
       await pageC.goto(`${APP}/app/settings/privacy`)
-      const box = pageC.getByRole('checkbox', { name: 'Allow public previews of my posts' })
+      const box = pageC.getByRole('checkbox', { name: 'Let people without an account open my shared posts' })
       await box.waitFor()
       check('previews are on by default for every creator', await box.isChecked())
       await screenChecks(pageC, 'the public preview setting')
       await box.uncheck()
       await pageC.getByText('Off: only members can open links to your posts.').waitFor()
       // The text changes at once (optimistic); the box is re-enabled only when the save has finished.
-      await pageC.getByRole('checkbox', { name: 'Allow public previews of my posts', disabled: false }).waitFor()
+      await pageC.getByRole('checkbox', { name: 'Let people without an account open my shared posts', disabled: false }).waitFor()
       check('switching off is recorded at once', sql(`select count(*) from social.preview_optouts where member_id = '${c}'`) === '1')
       await page.goto(`${APP}/p/${postId}?r=${ref}`)
       await page.getByRole('heading', { name: "This post isn't available" }).waitFor()
       check('a creator who switched previews off is never previewed', true)
       // And on again, recording the wording shown.
       await box.check()
-      await pageC.getByText('On: shared links to your posts show a public preview.').waitFor()
-      await pageC.getByRole('checkbox', { name: 'Allow public previews of my posts', disabled: false }).waitFor()
-      check('switching on again records the wording shown', sql(`select wording_version from social.preview_consents where member_id = '${c}'`) === 'previews-v2')
+      await pageC.getByText('On: anyone with a shared link can see that post.').waitFor()
+      await pageC.getByRole('checkbox', { name: 'Let people without an account open my shared posts', disabled: false }).waitFor()
+      check('switching on again records the wording shown', sql(`select wording_version from social.preview_consents where member_id = '${c}'`) === 'previews-v3')
       await ctxC.close()
     }
     await page.goto(`${APP}/p/${postId}?r=${ref}`)
     await page.getByTestId('public-post').waitFor()
     const text = await page.getByTestId('public-post').innerText()
     check('the preview shows the text, topic and creator', text.includes(`A preview worth sharing ${RUN}`) && text.includes('Cora Preview') && text.includes('Money & business'))
-    check('the join link carries the sharer\'s referral link and this post', (await page.getByRole('link', { name: 'Join with this invitation' }).getAttribute('href')) === `/register/${ref}?next=${encodeURIComponent(`/app/post/${postId}`)}`)
-    check('members can sign in and go straight to the creator', (await page.getByRole('link', { name: /sign in and follow/ }).getAttribute('href')) === `/sign-in?next=${encodeURIComponent(`/app/u/pvc${RUN}`)}`)
+    check('the join link carries the sharer\'s referral link and this post', (await page.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')) === `/register/${ref}?next=${encodeURIComponent(`/app/post/${postId}`)}`)
+    check('members can sign in and go straight to the post', (await page.getByRole('link', { name: 'Sign in' }).getAttribute('href')) === `/sign-in?next=${encodeURIComponent(`/app/post/${postId}`)}`)
     await screenChecks(page, 'the public preview')
 
     // 3. Counted per referral link, no visitor identity.

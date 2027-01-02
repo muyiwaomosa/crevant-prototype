@@ -993,6 +993,9 @@ begin
                                        then regexp_replace(p.prosrc, '\m(ops\.champions_excluded|sim\.champions_(totals|settings|week_of|month_of))\M', '', 'g')
                                        when n.nspname = 'social' and p.proname = 'reaction_rank_counted'
                                        then regexp_replace(p.prosrc, '\mops\.champions_excluded\M', '', 'g')
+                                       -- Shared posts (20270206000000): whether the creator accepted the documents that cover them (check 164).
+                                       when n.nspname = 'public' and p.proname = 'app_public_post'
+                                       then regexp_replace(p.prosrc, '\mops\.preview_notice_accepted\M', '', 'g')
                                        -- Phone notifications (20270131990000): the caller's own choices and browsers, each
                                        -- function pinned to ops.push_* alone (check 158).
                                        when n.nspname = 'public' and p.proname in ('app_push_state', 'app_push_save', 'app_push_device_add', 'app_push_device_remove')
