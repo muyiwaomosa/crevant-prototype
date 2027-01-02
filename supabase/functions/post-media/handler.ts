@@ -8,6 +8,8 @@
 // still exists. The one exception is the scheduled drain, which carries no
 // member: it must present the drain key (a secret only the schedule and the
 // function know), and all it can do is delete files the database has queued.
+// A shared post (public-post) is the other: anyone may open one, and the database
+// decides whether that post may be opened at all (svc_public_post).
 //
 // Authorization: every member action then asks the database, as the caller,
 // whether they may: membership, the switch, limits and the cap (uploads);
@@ -134,8 +136,8 @@ async function readBody(req: Request, limit: number): Promise<Uint8Array | null>
   }
   return out
 }
-async function readJson(req: Request): Promise<Record<string, unknown> | null> {
-  const bytes = await readBody(req, 16_384)
+async function readJson(req: Request, limit = 16_384): Promise<Record<string, unknown> | null> {
+  const bytes = await readBody(req, limit)
   if (!bytes) return null
   try {
     const v = JSON.parse(new TextDecoder().decode(bytes))
@@ -256,6 +258,9 @@ export async function handle(req: Request, route: string, deps: Deps): Promise<R
     if (!deps.sampleKeyMatches(req.headers.get('x-sample-media-key') ?? '')) return json(401, { error: 'not_signed_in' })
     return await posterBackfill(req, deps)
   }
+
+  // A shared post, for anyone with its link (20270206000000). No member: nothing of the caller is read but the post's id.
+  if (action === 'public-post') return await publicPost(req, deps)
 
   const token = bearer(req)
   if (!token) return json(401, { error: 'not_signed_in' })
@@ -690,6 +695,60 @@ async function handleVideo(req: Request, action: string, deps: Deps, asCaller: C
   }
 
   return json(404, { error: 'not_found' })
+}
+
+/** All a visitor may send: a post's id and a link's code. */
+export const PUBLIC_POST_BODY_BYTES = 1024
+const REF = /^[0-9a-f]{16}$/
+
+/**
+ * One shared post for someone without an account (20270206000000). The database decides alone whether it may be opened: previews on
+ * project-wide, the creator's choice and accepted notice, a live, visible, unreported post, and the limits. What goes back is the
+ * post's words, topic, time, the creator's name, and short-lived links to its own photo or video: never
+ * a count, a comment or anything about another member. With `preview: true` (a chat app reading the link) only the small picture is signed and no visit is counted.
+ */
+export async function publicPost(req: Request, deps: Deps): Promise<Response> {
+  const body = await readJson(req, PUBLIC_POST_BODY_BYTES)
+  const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : null
+  if (!id) return json(400, { error: 'invalid_request' })
+  const ref = typeof body?.ref === 'string' && REF.test(body.ref) ? body.ref : null
+  const preview = body?.preview === true
+  const r = await deps.serviceRpc('svc_public_post', { p_post: id, p_ref: ref, p_count: !preview })
+  if (!r.ok) {
+    // The same answer for every post that can't be opened, whatever the reason.
+    if (r.code === 'not_found' || r.code === 'not_available') return json(404, { error: 'not_found' })
+    // Before 20270206000000: the page then reads the words the older way.
+    if (r.status === 404) return json(503, { error: 'unavailable' })
+    return r.code === 'rate_limited' ? json(429, { error: 'rate_limited' }) : json(502, { error: 'unknown' })
+  }
+  const p = r.data as Record<string, unknown> | null
+  if (!p || p.id !== id || typeof p.username !== 'string' || typeof p.display_name !== 'string' || typeof p.created_at !== 'string') {
+    deps.log('public_post_unexpected')
+    return json(502, { error: 'unknown' })
+  }
+  const m = (p.media && typeof p.media === 'object' ? p.media : null) as Record<string, unknown> | null
+  let media: Record<string, unknown> | null = null
+  if (m) {
+    const video = m.kind === 'video'
+    const full = typeof m.full_path === 'string' && (video ? VIDEO_PATH : PHOTO_PATH).test(m.full_path) ? m.full_path : null
+    const small = typeof m.feed_path === 'string' && (video ? POSTER_PATH : PHOTO_PATH).test(m.feed_path) ? m.feed_path : null
+    const paths = [preview ? null : full, small].filter((x): x is string => x !== null)
+    const links = paths.length ? await deps.sign(paths, video ? VIDEO_LINK_SECONDS : LINK_SECONDS, video ? 'post-videos' : 'post-photos') : null
+    const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null)
+    media = {
+      kind: video ? 'video' : 'photo',
+      src: (full && !preview && links?.[full]) || null,
+      small: (small && links?.[small]) || null,
+      width: num(m.width), height: num(m.height),
+      description: typeof m.description === 'string' ? m.description : null,
+    }
+    // Best effort, as for members' links: the founder's delivery estimate counts this video too.
+    if (video && media.src) await deps.serviceRpc('svc_video_links_issued', { p_links: 1, p_bytes: num(m.bytes) ?? 0 }).catch(() => undefined)
+  }
+  return json(200, {
+    id, body: typeof p.body === 'string' ? p.body : '', createdAt: p.created_at, edited: p.edited === true,
+    topic: typeof p.topic === 'string' ? p.topic : null, username: p.username, displayName: p.display_name, media,
+  })
 }
 
 const SAMPLE_KEY = /^[a-z]{2,20}-[a-z0-9-]{2,20}$/

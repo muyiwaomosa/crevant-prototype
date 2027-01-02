@@ -37,7 +37,8 @@
 // /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
 // 20270130700000: Staging and local only, with the sample media key), /comment-photo and /comment-links (Splitpost v8.3
 // photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos), /ad-file (the founder's upload
-// of a test ad's picture or video, 20270204000000).
+// of a test ad's picture or video, 20270204000000), /public-post (a shared post, for anyone with its link, 20270206000000: the
+// database decides which posts may be opened).
 import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 import { settleUnreadBody } from '../_shared/unread-body.ts'

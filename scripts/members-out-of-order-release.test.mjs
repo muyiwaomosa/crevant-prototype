@@ -69,7 +69,9 @@ const laterHeld = (root) => [
       // The ad campaigns (20270204000000), the same.
       '20270204000000 independent from the start (ad campaigns; older test copies only)',
       // The video ads (20270205000000), the same.
-      '20270205000000 independent from the start (video ads; older test copies only)'])
+      '20270205000000 independent from the start (video ads; older test copies only)',
+      // Shared posts (20270206000000), the same.
+      '20270206000000 independent from the start (shared posts; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

@@ -398,7 +398,7 @@ async function confirmAndSetUp(page, email, username, displayName, { pick = [], 
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await page.goto(`${APP}/p/${postId}?r=${refCode}`)
-      const join = page.getByRole('link', { name: 'Join with this invitation' })
+      const join = page.getByRole('link', { name: 'Join Splitpost' })
       await join.waitFor()
       await join.click()
       await page.getByTestId('register-form').waitFor()

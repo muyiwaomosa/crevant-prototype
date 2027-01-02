@@ -13,6 +13,16 @@ PRESENT="to_regclass('ops.push_devices') is not null"
 NEXT_SQL=scripts/db/staging-rollback-v83-comment-photos.sql
 NEXT_LABEL='v8.3 comment photos'
 . scripts/db/rollback-ext-lib.sh
+# 20270206000000 (shared posts) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (previews stay off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270206000000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE SHARED POSTS' -f scripts/db/staging-rollback-shared-posts.sql 2>&1); then
+    ok "20270206000000 (shared posts, newer) rolled back first"
+  else
+    bad "the newer 20270206000000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 # 20270205000000 (video ads) is newer, and this rollback refuses while it is recorded. In the chain
 # (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
 # (ad_test_video is created off and stays off here).

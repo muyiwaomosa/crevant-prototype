@@ -19,6 +19,10 @@ select ops.grant_member_access(('00000000-0000-4000-8000-fdfdfd00' || n)::uuid, 
 insert into ops.age_attestations (user_id, wording_version, source)
 select ('00000000-0000-4000-8000-fdfdfd00' || n)::uuid, 'adult-v1', 'test' from unnest(array['5101', '5102', '5103']) n
 on conflict do nothing;
+-- 20270206000000: a creator's posts open for visitors only once they accepted the documents that cover it.
+insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
+select ('00000000-0000-4000-8000-fdfdfd00' || n)::uuid, d.document, d.version, 'policies-v1', now(), 'registration'
+from unnest(array['5102', '5103']) n, (values ('privacy', '1.10-interim'), ('terms', '1.2-interim')) d(document, version);
 insert into social.member_topics (user_id, topic) values ('00000000-0000-4000-8000-fdfdfd005101', 'money');
 
 create function pg_temp.expect_error(sql text, expected text, what text)
@@ -225,6 +229,7 @@ begin
   end if;
 end $$;
 select ops.set_public_previews('test', false, 'preview tests done');
+delete from ops.policy_acceptances where user_id in (pg_temp.p('5102'), pg_temp.p('5103')); -- later files count them
 do $$
 begin
   perform pg_temp.expect_error('update ops.public_preview_events set reason = ''x''', 'append-only', 'rewriting the switch history');

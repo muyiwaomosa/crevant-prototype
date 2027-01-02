@@ -45,3 +45,7 @@ immediate effect, and on again (recording the wording shown). Everything
 else above is unchanged, including the project-wide switch, which stays off
 in member Production until counsel answers question 27 and the founder
 approves. `docs/SP-BACKLOG-001.md`, BL-006.
+
+## Since 20270206000000: the whole post
+
+A visitor sees the photo or video too, and only posts of creators who accepted Member Privacy Notice 1.10 and Terms 1.2 open. This replaces "never the photo" and "has text" above. `docs/SHARED-POSTS.md`.

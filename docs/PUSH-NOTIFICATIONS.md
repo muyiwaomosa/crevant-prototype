@@ -13,6 +13,7 @@ Status: **live on member Production since December 30, 2026.** The founder appro
 * Quiet hours, 10 pm to 8 am in the member's own time zone, are on. What happens then waits in Activity.
 * "Show names and words" is on. Off, the lock screen only says "New on Splitpost".
 * More than 3 in one minute, or 6 in an hour, become one quiet "5 new comments."
+* A message about one post shows its picture (from 20270206000000, docs/SHARED-POSTS.md), never with names and words off, and not on iPhones, where Apple shows the app's icon.
 * Nobody's Clique is ever mentioned, and neither are points. Blocked and muted people, hidden posts and things already read send nothing.
 * Offered once a post is up. "Not now" waits 30 days, twice at most. Always in Settings, Notifications.
 * An iPhone or iPad can only show them once Splitpost is on the home screen (iOS 16.4 or later): there the offer leads to the picture guide first.
