@@ -243,7 +243,7 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   // Splitpost v8.3 photos in comments (20270131980000).
   'uploadCommentPhoto', 'addCommentPhoto',
   // engagement and points
-  'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',
+  'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport', 'videoPlay',
   'readingSessionStart', 'readingSessionReport', 'readingSessionEnd', 'loyaltyAward',
   // relationships
   'follow', 'unfollow', 'cliqueAdd', 'cliqueRemove', 'cliqueReplace', 'mute', 'unmute', 'block', 'unblock', 'recordSupportIntent', 'recordSupportInterestStep', 'muteReposts', 'unmuteReposts',
@@ -269,7 +269,7 @@ const OTHER_WRITES = new Set([
   'founderOfficialEdit', 'founderOfficialWithdraw', 'founderSetSwitch', 'founderSetGoals', 'founderSettleEligible', 'founderDecideQualification',
   'founderPlaceHold', 'founderReleaseHold', 'founderCorrectRevenue', 'founderCorrectAllocation', 'founderResolveMemberRequest', 'founderDeleteMember',
   // SP-UX-002 v1.3 S6: the duplicate link and feedback recognition.
-  'founderLinkFeedback', 'founderRecogniseFeedback', 'founderReverseFeedbackRecognition',
+  'founderVideoLabSave', 'founderLongVideoMember', 'founderAdAdvertiserSave', 'founderAdCampaignSave', 'founderAdDiscover', 'founderAdVideoSave', 'founderAdFile', 'founderLinkFeedback', 'founderRecogniseFeedback', 'founderReverseFeedbackRecognition',
 ])
 
 /** Whether the tour sandboxes a method: the lists above, and anything named like a write that a later change adds. */

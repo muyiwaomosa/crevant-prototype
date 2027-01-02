@@ -28,6 +28,9 @@ import { AboutSampleCreatorsPage } from './sampleCreators'
 import { TopReactionsPage } from './v8/topReactions'
 import { CatchUpRoute } from './v8/catchUpV8'
 import { PushSettingsPage } from './v8/pushV8'
+import { AdTestPage } from './adTestResults'
+import { AdCampaignsPage } from './adCampaigns'
+import { MonetizationLabPage } from './monetizationLab'
 import type { AppApi } from './api'
 import { AccountPage } from '../public/auth/AccountPage'
 
@@ -86,6 +89,10 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="messages" element={<MessagesPage fallback={<AppNotFound />} />} />
           <Route path="ads" element={<AdsManagePage />} />
           <Route path="control" element={<ControlCenterPage />} />
+          {/* Test ads in the feed: the founder's results. */}
+          <Route path="control/ad-test" element={<AdTestPage />} />
+          <Route path="control/ad-campaigns" element={<AdCampaignsPage />} />
+          <Route path="control/monetization-lab" element={<MonetizationLabPage />} />
           <Route path="advertise" element={<AdvertisePage />} />
           <Route path="privacy" element={<MemberPrivacyPage />} />
           <Route path="settings" element={<SettingsPage />} />

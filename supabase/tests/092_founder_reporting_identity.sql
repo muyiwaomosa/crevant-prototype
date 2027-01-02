@@ -150,6 +150,8 @@ begin
   end if;
   for r in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'sim' and p.proname <> 'sample_award_guard'
+             -- Active points (20270207000000, check 165): a sample creator earns none, as under the Rewards Rules (section 2).
+             and p.proname <> 'active_points_from_views'
              and p.prosrc ~ '\m(ops\.(is_sample|is_managed|is_synthetic|managed_accounts|synthetic_accounts)|analytics\.reporting_class)\M' loop
     bad := bad || ('sim.' || r.proname || ' tells sample creators, synthetic accounts or reporting classes apart');
   end loop;

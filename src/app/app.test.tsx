@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { clearLoadCache } from './loadCache'
+import { notePolicyRefusal } from './policyRefusal'
+import { PULL_DISTANCE } from './pullToRefresh'
 import { clearHandoffs } from './playbackHandoff'
 import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
@@ -111,6 +113,7 @@ import { fitWithin } from './photoPrep'
 import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
 import { CUE_LABEL_MS, VideoTestPage, clampRatio } from './video'
+import { chooseSound, soundForNext } from './videoAutoplay'
 import { mediaFrameRatio } from './mediaFrame'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
@@ -163,6 +166,8 @@ import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isS
 import { HOW_POINTS_WORK } from './loyaltyCopy'
 import { formatDuration } from './videoPrep'
 
+// The sound a member chose lasts while the app is open: each test opens it anew.
+afterEach(() => chooseSound(null))
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
@@ -7932,13 +7937,13 @@ describe('previews and search measurement (20261204000000)', () => {
     const fake = fakeApi()
     renderApp('/app/settings/privacy', fake.api)
     const setting = within(await screen.findByTestId('public-previews-setting'))
-    const box = setting.getByRole('checkbox', { name: 'Allow public previews of my posts' }) as HTMLInputElement
+    const box = setting.getByRole('checkbox', { name: 'Let people without an account open my shared posts' }) as HTMLInputElement
     expect(box.checked).toBe(true)
-    expect(setting.getByText(/Public previews are on unless you switch them off/)).toBeTruthy()
-    expect(setting.getByText(/They never see photos or videos, comments, likes or anything about other members/)).toBeTruthy()
+    expect(setting.getByText(/people without an account can open the link and see that one post: the photo or video/)).toBeTruthy()
+    expect(setting.getByText(/They never see comments, likes, your other posts or anything about other members/)).toBeTruthy()
     expect(setting.getByText(/deleted, hidden by moderation or under review are never shown/)).toBeTruthy()
-    expect(setting.getByText(/only when the pilot opens to the public/)).toBeTruthy()
-    expect(setting.getByText('On: shared links to your posts show a public preview.')).toBeTruthy()
+    expect(setting.getByText(/only after you accept Member Privacy Notice 1.10 and Terms of Service 1.2/)).toBeTruthy()
+    expect(setting.getByText('On: anyone with a shared link can see that post.')).toBeTruthy()
     fireEvent.click(box)
     await waitFor(() => expect(fake.previews.allowed).toBe(false))
     expect(await setting.findByText('Off: only members can open links to your posts.')).toBeTruthy()
@@ -7961,7 +7966,7 @@ describe('previews and search measurement (20261204000000)', () => {
     // Said in the sheet, before sharing.
     fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
     const notice = await screen.findByTestId('share-notice')
-    expect(notice.textContent).toMatch(/You switched public previews off, so only members can open this link/)
+    expect(notice.textContent).toMatch(/You switched shared posts off, so only members can open this link/)
     expect(within(notice).getByRole('link', { name: 'Privacy, sharing and ads' }).getAttribute('href')).toBe('/app/settings/privacy')
   })
 
@@ -13910,7 +13915,34 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         expect(screen.queryByTestId('post-video-progress')).toBeNull()
         // Turning the sound on is the member's action, as the player's own volume control always was.
         expect(f.gam.videoStarts).toEqual([id])
+        // The videos after it follow: they start with sound, until the member turns one off.
+        expect(soundForNext()).toBe(true)
+        feed.muted = true
+        fireEvent.volumeChange(feed)
+        expect(soundForNext()).toBe(false)
       } finally {
+        chooseSound(null)
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('sound already on: the next video starts with sound by itself, and still counts nothing', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f } = seed(true)
+        chooseSound(true)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        show(feed, 0.8)
+        await settle()
+        expect(feed.muted).toBe(false)
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        expect(f.gam.videoStarts).toEqual([])
+      } finally {
+        chooseSound(null)
         vi.stubGlobal('IntersectionObserver', original)
       }
     })
@@ -14144,7 +14176,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         </MemoryRouter>
       </AuthProvider>,
     )
-    const signIn = await screen.findByRole('link', { name: "I'm a member: sign in" })
+    const signIn = await screen.findByRole('link', { name: "Sign in" })
     expect(signIn.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
     // R1.10 follow-up: a visitor with an invitation joins from here and lands on this post (with the share token).
     cleanup()
@@ -14157,7 +14189,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         </MemoryRouter>
       </AuthProvider>,
     )
-    const join = await screen.findByRole('link', { name: 'Join with this invitation' })
+    const join = await screen.findByRole('link', { name: 'Join Splitpost' })
     expect(join.getAttribute('href')).toBe(`/register/0123456789abcdef?next=${encodeURIComponent(`/app/post/${post}?s=${TOKEN}`)}`)
     window.localStorage.clear()
   })
@@ -14345,6 +14377,75 @@ describe('updated policies: existing members accept a later required version (20
     fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
     expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
+  })
+
+  it('a document that becomes required while the app is open: the step comes up over the app, and accepting refreshes the page', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    const home = vi.spyOn(api, 'homeFeed')
+    const { container } = renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await waitFor(() => expect(home).toHaveBeenCalled())
+    policy.status = { required: appVersions(), outstanding: ['privacy'] }
+    home.mockImplementationOnce(async () => {
+      notePolicyRefusal()
+      throw new AppApiError('policies_not_accepted')
+    })
+    await act(async () => void (await api.homeFeed(undefined, 'all').catch(() => null)))
+    const layer = await screen.findByRole('dialog', { name: 'Updated Splitpost policies' })
+    // The app is still there, out of reach.
+    expect(container.querySelector('[data-testid="member-shell"]')).toBeTruthy()
+    expect(container.hasAttribute('inert')).toBe(true)
+    const calls = home.mock.calls.length
+    fireEvent.click(within(layer).getByLabelText(/I have read and agree to the updated/))
+    fireEvent.click(within(layer).getByRole('button', { name: 'Accept and continue' }))
+    await waitFor(() => expect(screen.queryByTestId('policy-update')).toBeNull())
+    expect(container.hasAttribute('inert')).toBe(false)
+    expect(policy.accepts).toEqual([{ wording: POLICY_REACCEPTANCE_WORDING, versions: appVersions() }])
+    await waitFor(() => expect(home.mock.calls.length).toBeGreaterThan(calls))
+    // A late refusal of something asked before accepting doesn't bring it back.
+    await act(async () => notePolicyRefusal())
+    expect(screen.queryByTestId('policy-update')).toBeNull()
+  })
+
+  it('what the member is writing is still there after they accept an update that came up over it', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    const { container } = renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    const home = vi.spyOn(api, 'homeFeed')
+    const draft = document.createElement('textarea')
+    draft.value = 'half a thought'
+    container.querySelector('#main')!.append(draft)
+    policy.status = { required: appVersions(), outstanding: ['privacy'] }
+    await act(async () => notePolicyRefusal())
+    fireEvent.click(await screen.findByLabelText(/I have read and agree to the updated/))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
+    await waitFor(() => expect(screen.queryByTestId('policy-update')).toBeNull())
+    expect(draft.isConnected).toBe(true)
+    expect(home).not.toHaveBeenCalled()
+  })
+
+  it('a refusal while nothing is outstanding, or an unreadable status, changes nothing', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: appVersions(), outstanding: [] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+    await act(async () => notePolicyRefusal())
+    vi.spyOn(api, 'myPolicyStatus').mockRejectedValue(new AppApiError('network'))
+    await act(async () => notePolicyRefusal())
+    expect(screen.queryByTestId('policy-update')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy()
+  })
+
+  it('a version this build doesn\'t carry offers Reload; the link to the account page works', async () => {
+    const { api, policy } = fakeApi()
+    policy.status = { required: { ...appVersions(), rewards: '9.9-interim' }, outstanding: ['rewards'] }
+    renderApp('/app', api)
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'your account settings' }))
+    expect(await screen.findByTestId('account-actions')).toBeTruthy()
+    expect(screen.queryByTestId('policy-update')).toBeNull()
   })
 
   it('shows the bullet points of a text\'s "What changed" section', () => {
@@ -17214,7 +17315,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
         .map((a) => a.getAttribute('href'))
         .sort(),
     ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toMatch(/ and .+ reactedWatch$/)
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
     const acts = within(card).getByTestId('post-actions')
@@ -17399,5 +17500,75 @@ describe('design_v3 (premium redesign, PR A)', () => {
     for (const el of lower) expect(page.contains(el)).toBe(true)
     expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
     expect(within(screen.getByTestId('split-snapshot')).getByText(/No cash value/)).toBeTruthy()
+  })
+})
+
+describe('pull to refresh in an app opened from an iPhone home screen', () => {
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  afterEach(() => {
+    delete nav.standalone
+  })
+  const pull = (el: Element, dx: number, dy: number) => {
+    fireEvent.touchStart(el, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: 100 + dx / 2, clientY: 100 + dy / 2 }] })
+    fireEvent.touchMove(el, { touches: [{ clientX: 100 + dx, clientY: 100 + dy }] })
+  }
+  const open = async (standalone: boolean) => {
+    if (standalone) Object.defineProperty(nav, 'standalone', { value: true, configurable: true })
+    const { api } = fakeApi()
+    const home = vi.spyOn(api, 'homeFeed')
+    renderApp('/app', api)
+    const heading = await screen.findByRole('heading', { name: 'Home' })
+    await waitFor(() => expect(home).toHaveBeenCalled())
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))))
+    return { home, heading, calls: home.mock.calls.length }
+  }
+
+  it('pulling far enough and letting go asks for the page again', async () => {
+    const { home, heading, calls } = await open(true)
+    pull(heading, 0, PULL_DISTANCE + 10)
+    expect(screen.getByTestId('pull-to-refresh').getAttribute('data-state')).toBe('ready')
+    expect(home.mock.calls.length).toBe(calls)
+    fireEvent.touchEnd(heading)
+    await waitFor(() => expect(home.mock.calls.length).toBeGreaterThan(calls))
+    expect(screen.getByTestId('pull-to-refresh').getAttribute('data-state')).toBe('refreshing')
+    await waitFor(() => expect(screen.queryByTestId('pull-to-refresh')).toBeNull(), { timeout: 3000 })
+  })
+
+  it('a short pull, a sideways swipe, or a pull with something typed refreshes nothing', async () => {
+    const { home, heading, calls } = await open(true)
+    pull(heading, 0, PULL_DISTANCE - 20)
+    fireEvent.touchEnd(heading)
+    pull(heading, 200, 90)
+    fireEvent.touchEnd(heading)
+    const draft = document.createElement('textarea')
+    draft.value = 'half a thought'
+    document.querySelector('#main')!.append(draft)
+    pull(heading, 0, PULL_DISTANCE + 50)
+    fireEvent.touchEnd(heading)
+    expect(screen.queryByTestId('pull-to-refresh')).toBeNull()
+    expect(home.mock.calls.length).toBe(calls)
+  })
+
+  it('pulling also asks whether there is a newer app, and stays as it is when that can\'t be told', async () => {
+    document.head.insertAdjacentHTML('beforeend', '<link rel="modulepreload" href="/assets/index-old.js" id="running">')
+    const asked = vi.fn(async () => new Response('', { status: 503 }))
+    vi.stubGlobal('fetch', asked)
+    try {
+      const { heading } = await open(true)
+      pull(heading, 0, PULL_DISTANCE + 10)
+      fireEvent.touchEnd(heading)
+      await waitFor(() => expect(asked).toHaveBeenCalledWith('/', { cache: 'no-store' }))
+    } finally {
+      vi.unstubAllGlobals()
+      document.getElementById('running')!.remove()
+    }
+  })
+
+  it('in a browser, which has its own, there is none', async () => {
+    const { home, heading, calls } = await open(false)
+    pull(heading, 0, PULL_DISTANCE + 50)
+    fireEvent.touchEnd(heading)
+    expect(home.mock.calls.length).toBe(calls)
   })
 })

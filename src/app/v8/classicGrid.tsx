@@ -20,11 +20,12 @@ import './classicGrid.css'
  * The classic grid (design_v3; founder approved, Dec 28, 2026): three square pictures across with a hairline gap, as
  * everyone knows it, on Discover and on every profile. A post is a square corner picture; a reaction is the corner
  * frame (reactionThumb.tsx), so the two are told apart without a word; a post of words is on its maker's soft tint, or
- * the colour they chose. `lead`: the first tile twice the size (Discover).
+ * the colour they chose. `lead`: the first tile twice the size (Discover). `tall`: 3:4 tiles, the shape of a phone's photo, so
+ * one shows whole; anything else fills the tile, its crop kept near the top, where faces are (profiles; founder, Jan 1, 2027).
  */
-export function ClassicGrid({ label, testId, lead = false, children }: { label: string; testId?: string; lead?: boolean; children: ReactNode }) {
+export function ClassicGrid({ label, testId, lead = false, tall = false, children }: { label: string; testId?: string; lead?: boolean; tall?: boolean; children: ReactNode }) {
   return (
-    <ul className="v8g" aria-label={label} data-testid={testId} data-lead={lead ? '' : undefined} data-layout="classic">
+    <ul className="v8g" aria-label={label} data-testid={testId} data-lead={lead ? '' : undefined} data-tall={tall ? '' : undefined} data-layout="classic">
       {children}
     </ul>
   )

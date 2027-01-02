@@ -88,7 +88,13 @@ describe('logo derivatives (built by scripts/brand/build-icons.mjs)', () => {
       expect(html).toContain(`href="${href}"`)
       expect(existsSync(join(ROOT, 'public', href)), href).toBe(true)
     }
-    expect(html).toContain('content="https://crevant-prototype.vercel.app/media/brand/og-image.png"')
+    // The picture a shared link shows: on the public site's own address, as the old preview address no longer serves it.
+    expect(html).toContain('<meta property="og:image" content="https://www.splitpost.ca/media/brand/share-card.jpg" />')
+    expect(html).toContain('<meta name="twitter:image" content="https://www.splitpost.ca/media/brand/share-card.jpg" />')
+    const card = read('public', 'media', 'brand', 'share-card.jpg')
+    expect([card[0], card[1]]).toEqual([0xff, 0xd8])
+    // WhatsApp skips large pictures.
+    expect(card.length).toBeLessThan(300_000)
   })
 
   it('has the right sizes', () => {

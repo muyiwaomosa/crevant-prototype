@@ -1,8 +1,9 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Share, Tag } from 'lucide-react'
 import { discoverTopicPostsOf, type DiscoverPersonCard, type Post, type ReactionItem } from '../api'
 import type { CatalogInterest, MyInterests, PopularKind, SearchAll } from '../api/ux13Topics'
+import { TestAd, useTestAds } from './testAdCard'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, profilePath, useLoad } from '../components'
 import { BackButton, useUrlChoice } from '../navigation'
@@ -238,6 +239,7 @@ export function V8ForYou({ feed = 'popular', kind = null }: { feed?: 'popular' |
   const creators = useLoad(() => loadCreatorsFrom(api, null), [api], { cacheKey: `${CACHE}:v8:creators` })
   const [shown, setShown] = useState(FOR_YOU_PAGE)
   const [followed, setFollowed] = useState<Record<string, boolean>>({})
+  const testAds = useTestAds(0, 'discover')
   useKeptGridScroll(`discover:for-you:${feed}:${kind ?? 'all'}`, lists.data !== undefined)
   const ofKind = (p: Post) => !kind || mosaicKind(p) === kind
   const read = (lists.data ?? []).map((l) => l.filter(ofKind))
@@ -263,8 +265,6 @@ export function V8ForYou({ feed = 'popular', kind = null }: { feed?: 'popular' |
       </div>
     )
   const page = stream.slice(0, shown)
-  const head = page.slice(0, FOR_YOU_CREATORS_AFTER)
-  const tail = page.slice(FOR_YOU_CREATORS_AFTER)
   const row =
     rowPeople.length > 0 ? (
       <V8CreatorsRow
@@ -274,15 +274,27 @@ export function V8ForYou({ feed = 'popular', kind = null }: { feed?: 'popular' |
         onFollow={(id) => (f) => setFollowed((m) => ({ ...m, [id]: f }))}
       />
     ) : null
+  // The creators row after 12 tiles (or the last one), and the test ads after full rows, never both in one place.
+  const creatorsAfter = Math.min(FOR_YOU_CREATORS_AFTER, page.length)
+  const ads = testAds?.rows(page.length, stream.length > shown, row ? creatorsAfter : undefined)
+  const parts = [...new Set([0, creatorsAfter, ...(ads?.keys() ?? [])])].filter((n) => n < page.length).sort((a, b) => a - b)
   return (
     <section aria-labelledby="v8d-fy" className="v8d-fy" data-testid="discover-for-you" data-feed={feed} data-scope={feed === 'latest' ? 'latest' : sources.length > 0 ? 'mix' : 'feed'}>
       <h2 id="v8d-fy" className="sr-only">
         {what}
       </h2>
       <div data-testid="discover-grid">
-        <V8Grid posts={head} label={what} lead={head.length > 3} />
-        {row}
-        {tail.length > 0 && <V8Grid posts={tail} label={`More ${what.toLowerCase()}`} />}
+        {parts.map((from, i) => {
+          const posts = page.slice(from, parts[i + 1])
+          const ad = ads?.get(from + posts.length)
+          return (
+            <Fragment key={from}>
+              {posts.length > 0 && <V8Grid posts={posts} label={i === 0 ? what : `More ${what.toLowerCase()}`} lead={from === 0 && page.length > 3} />}
+              {ad && <TestAd place={ad} />}
+              {from + posts.length === creatorsAfter && row}
+            </Fragment>
+          )
+        })}
       </div>
       {stream.length > shown ? (
         <button type="button" className="v8d-btn v8d-more" data-look="secondary" onClick={() => setShown((n) => n + FOR_YOU_PAGE)} data-testid="discover-for-you-more">

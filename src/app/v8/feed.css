@@ -2,7 +2,7 @@
  * Posts, "The cover" (design_v3; founder approved, Dec 28, 2026): cover.tsx, HomeCard.tsx, HomeReactionCard.tsx,
  * HomeReactions.tsx V8ReactionFaces, otherPost.tsx. The picture is the post; who, the caption and who reacted sit on it
  * in white, each on a shade that grows with its text: 60% or more of #080c1a wherever there is text, so white reads
- * (4.5:1) even on a white photo. --v8f-b and --v8f-bt: React, in the standard blue, and the text on it.
+ * (4.5:1) even on a white photo. --v8f-b and --v8f-bt: the standard blue, and the text on it.
  */
 :root[data-design-v3] .v8f-post {
   --v8f-g: 16px;
@@ -134,6 +134,30 @@
 }
 :root[data-design-v3] .v8f-media [data-testid='photo-expand-hint'] {
   display: none;
+}
+/* A photo is never cropped (founder, Dec 31, 2026): its frame has its own shape (tileShape.ts frameRatio), and where the frame
+   is held shorter the photo is whole inside it, on the same photo blurred (cover.tsx). */
+:root[data-design-v3] .v8f-media [data-testid='post-photo'] img {
+  object-fit: contain;
+}
+/* Nor is a video (founder, Jan 1, 2027). */
+:root[data-design-v3] .v8f-media video[data-fit],
+:root[data-design-v3] .v8f-media img[data-testid='post-video-handoff-cover'] {
+  object-fit: contain;
+}
+:root[data-design-v3] .v8f-media[data-tall] [data-testid='post-photo'] {
+  background: none;
+}
+:root[data-design-v3] .v8f-media[data-tall='tall'] > .v8f-back {
+  display: none;
+}
+@media (min-width: 900px) {
+  :root[data-design-v3] .v8f-media [data-media-frame] {
+    max-height: 85vh !important;
+  }
+  :root[data-design-v3] .v8f-media[data-tall='tall'] > .v8f-back {
+    display: block;
+  }
 }
 /* A landscape one, whole, in a tall cover. */
 :root[data-design-v3] .v8f-cover[data-fit='stage'] {
@@ -274,19 +298,63 @@
   font: 650 14.5px/1 var(--v8-font-body);
   text-decoration: none;
 }
-/* Under a reaction post's frame, on the page's own ground. */
-:root[data-design-v3] .v8f-rxpost .v8f-rx {
-  margin: 6px 12px 0 8px;
+:root[data-design-v3] .v8f-rx-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8f-rx-who b {
+  font-weight: 750;
+}
+:root[data-design-v3] .v8f-rx-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+/* A row of its own under the picture or a reaction post's frame (founder, Jan 1, 2027): who reacted, and Watch. */
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx {
+  margin: 0 12px;
+  padding-left: 2px;
+  background: color-mix(in srgb, var(--v8f-b) 9%, var(--v8-bg));
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8f-post.v8f-rxpost .v8f-rx {
+  margin-top: 8px;
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-face > [data-avatar] {
+  width: 30px !important;
+  height: 30px !important;
+  box-shadow: 0 0 0 2px var(--v8f-b);
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-faces > li + li {
+  margin-left: -28px;
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-line {
+  flex: 1;
+  margin-left: -6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px 0 0;
+  border-radius: 0;
+  font: 500 14px/1.3 var(--v8-font-body);
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-go {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--v8f-b);
+  font-weight: 700;
 }
 
-/* Like, comment, repost, save, share, then React in the standard blue. */
+/* Like, comment, React, repost, save, share. */
 :root[data-design-v3] .v8f-acts {
   display: flex;
   align-items: center;
   min-height: 44px;
   padding: 8px 12px 0 6px;
 }
-:root[data-design-v3] .v8f-acts > :is(button, a):not(.v8f-react),
+:root[data-design-v3] .v8f-acts > :is(button, a),
 :root[data-design-v3] .v8f-acts > span button,
 :root[data-design-v3] .v8f-acts [data-testid='share-action'] {
   min-width: 40px;
@@ -304,48 +372,33 @@
   color: var(--v8-ink);
   font: 600 15px/1 var(--v8-font-body);
 }
-/* A small phone: the row keeps its size and React loses its icon. */
+/* A small phone: the row keeps its size. */
 @media (max-width: 399.98px) {
-  :root[data-design-v3] .v8f-post .v8f-react {
-    padding: 0 14px;
-  }
-  :root[data-design-v3] .v8o-post .v8f-react > svg {
-    display: none;
-  }
   :root[data-design-v3] .v8o-post .v8f-acts {
     padding: 8px 8px 6px 2px;
   }
-  :root[data-design-v3] .v8o-post .v8f-acts > :not(.v8f-react),
+  :root[data-design-v3] .v8o-post .v8f-acts > *,
   :root[data-design-v3] .v8o-post .v8f-acts > span button {
     min-width: 34px;
     padding: 0 5px;
   }
 }
-@media (max-width: 379.98px) {
-  :root[data-design-v3] .v8f-post .v8f-react > svg {
-    display: none;
-  }
-}
 :root[data-design-v3] .v8f-acts [aria-pressed='true'] {
   color: var(--color-danger, #c8321b);
 }
-:root[data-design-v3] .v8f-acts > :not(.v8f-react) svg {
+:root[data-design-v3] .v8f-acts > * svg {
   width: 22px;
   height: 22px;
 }
+/* React: one of the icons, the same size and colour as the rest. */
 :root[data-design-v3] .v8f-react {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
   min-height: 44px;
-  margin-left: auto;
-  padding: 0 16px;
   border: 0;
-  border-radius: 22px;
-  background: var(--v8f-b);
-  color: var(--v8f-bt);
-  font: 700 15px/1 var(--v8-font-body);
+  background: none;
   text-decoration: none;
   cursor: pointer;
 }

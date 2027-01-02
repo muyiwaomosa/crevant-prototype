@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { handle, RUN_BUDGET_MS, TTL_SECONDS, type Deps, type RpcResult } from './handler.ts'
+import { handle, PICTURE_SECONDS, RUN_BUDGET_MS, TTL_SECONDS, type Deps, type RpcResult } from './handler.ts'
 import { toBase64Url, vapidKeys, type Vapid } from './webpush.ts'
 
 const KEY = 'k'.repeat(40)
@@ -26,6 +26,7 @@ function setup(claim: RpcResult, status: (endpoint: string) => number = () => 20
       posts.push({ endpoint, headers, size: body.length })
       return status(endpoint)
     },
+    sign: async () => null,
     vapid,
     workerKeyMatches: (k) => k === KEY,
     now: () => t,
@@ -89,5 +90,54 @@ describe('push-notifications/run', () => {
     const s = setup({ ok: false, status: 500, code: 'rpc_failed' })
     expect((await s.run()).status).toBe(503)
     expect(s.posts).toEqual([])
+  })
+
+  describe('the picture of the post', () => {
+    const A = '00000000-0000-4000-8000-0000000000a1'
+    const B = '00000000-0000-4000-8000-0000000000b2'
+    const M = '00000000-0000-4000-8000-0000000000c3'
+    const photo = `${M}/${A}-feed.jpg`
+    const cover = `${M}/${B}-poster.jpg`
+    /** What each browser would read, without the encryption. */
+    function pictures(rows: unknown, messages: unknown[], sign?: Deps['sign']) {
+      const s = setup(on([{ devices: [device('one')], messages }]))
+      const signed: unknown[] = []
+      const rpc = s.deps.serviceRpc
+      s.deps.serviceRpc = async (fn, body) => {
+        if (fn !== 'svc_push_pictures') return rpc(fn, body)
+        s.calls.push({ fn, body })
+        return rows as RpcResult
+      }
+      s.deps.sign = sign ?? (async (bucket, paths, seconds) => {
+        signed.push([bucket, paths, seconds])
+        return Object.fromEntries(paths.map((x) => [x, `https://x.supabase.co/storage/v1/object/sign/${bucket}/${x}?token=${'t'.repeat(300)}`]))
+      })
+      return { ...s, signed }
+    }
+    const rows = { ok: true, data: [{ post_id: A, kind: 'photo', path: photo }, { post_id: B, kind: 'video', path: cover }] }
+
+    it('goes with a message that opens the post, as a link that outlives a phone that is off', async () => {
+      const s = pictures(rows, [message({ url: `/app/post/${A}?comment=${B}` }), message({ url: `/app/post/${B}` }), message({ url: '/app/activity' })])
+      expect(await (await s.run()).json()).toMatchObject({ sent: 3 })
+      expect(s.calls.filter((c) => c.fn === 'svc_push_pictures')).toEqual([{ fn: 'svc_push_pictures', body: { p_posts: [A, B] } }])
+      expect(s.signed).toEqual([['post-photos', [photo], PICTURE_SECONDS], ['post-videos', [cover], PICTURE_SECONDS]])
+      expect(PICTURE_SECONDS).toBeGreaterThan(TTL_SECONDS)
+      expect(s.posts[0].size).toBeGreaterThan(s.posts[2].size + 300)
+      expect(s.posts[1].size).toBeGreaterThan(s.posts[2].size + 300)
+    })
+    it('is not asked for when nothing opens a post (hidden names and words, or a summary)', async () => {
+      const s = pictures(rows, [message({ url: '/app/activity' }), message({ url: '/app' })])
+      await s.run()
+      expect(s.calls.some((c) => c.fn === 'svc_push_pictures')).toBe(false)
+    })
+    it('never holds a message back: missing function, no link, a path that is not a small picture, an error', async () => {
+      const m = [message({ url: `/app/post/${A}` })]
+      for (const s of [
+        pictures({ ok: false, status: 404, code: 'rpc_failed' }, m),
+        pictures(rows, m, async () => null),
+        pictures(rows, m, async () => { throw new Error('x') }),
+        pictures({ ok: true, data: [{ post_id: A, kind: 'photo', path: `${M}/${A}.jpg` }, { post_id: A, kind: 'video', path: '../x-poster.jpg' }, null] }, m),
+      ]) expect(await (await s.run()).json()).toMatchObject({ sent: 1, failed: 0 })
+    })
   })
 })

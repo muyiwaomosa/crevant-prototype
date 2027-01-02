@@ -1086,6 +1086,7 @@ describe('Discover (design_v3): the search, the topics, then For you', () => {
       const grid = await screen.findByTestId('v8-interest-grid')
       await waitFor(() => expect(tileIds(grid)).toEqual(['tall', 'land', 'wds']))
       expect(grid.hasAttribute('data-lead')).toBe(false)
+      expect(grid.hasAttribute('data-tall')).toBe(false)
       for (const t of within(grid).getAllByTestId('mosaic-tile')) expect((t.closest('li') as HTMLElement).style.gridColumn).toBe('')
       // Words are on the tile; a picture's words are in its name.
       expect(within(grid).getByRole('link', { name: 'Post by Grace Mensah: Words after it' }).textContent).toBe('Words after it')
@@ -1093,6 +1094,9 @@ describe('Discover (design_v3): the search, the topics, then For you', () => {
       const css = readFileSync(resolve(__dirname, 'v8/classicGrid.css'), 'utf8')
       expect(css).toMatch(/\.v8g \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/)
       expect(css).toMatch(/\.v8g-cell \{[^}]*aspect-ratio: 1;/)
+      // Profiles: 3:4, the crop near the top.
+      expect(css).toMatch(/\.v8g\[data-tall\] > \.v8g-cell \{[^}]*aspect-ratio: 3 \/ 4;/)
+      expect(css).toMatch(/\.v8g\[data-tall\] \.v8g-pic :is\(img, video\) \{[^}]*object-position: 50% 20%;/)
       expect(css).toMatch(/\.v8g\[data-lead\] > \.v8g-cell:first-child \{[^}]*grid-column: span 2;/)
     })
 

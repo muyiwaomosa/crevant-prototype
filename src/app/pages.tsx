@@ -1,5 +1,5 @@
-import { setVideoSound, videoSoundOn } from './videoAutoplay'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { chooseSound, setVideoSound, videoSoundOn } from './videoAutoplay'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MessageSquareQuote, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
@@ -61,10 +61,13 @@ import { useDesignV2On, useDesignV3On } from './designV2'
 import { ReactionsRail, type ReactionGroup } from './designV3'
 import { V8HomeClique } from './v8/HomeClique'
 import { HomeCardsProvider } from './v8/homeShared'
-import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useReportFoldList } from './v8/homeFold'
+import { TestAd, useTestAds, type TestAdPlaces } from './v8/testAdCard'
+import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldedIds, useFoldOn, useReportFoldList } from './v8/homeFold'
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
+import { createIdea } from './v8/createIdeas'
+import './v8/creator-path.css'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, canGoBackInApp, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip, latestPostTime, type StripMember } from './ux13Layout'
@@ -130,6 +133,7 @@ function PostList({
   skip,
   onFollowed,
   reactionGroups,
+  testAds,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -156,6 +160,8 @@ function PostList({
    * them would have been; the others are not repeated as cards (paging still counts them).
    */
   reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
+  /** Home only (ad_test): the test ads between posts (v8/testAdCard.tsx). They never remove, reorder or replace one. */
+  testAds?: TestAdPlaces | null
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -173,6 +179,8 @@ function PostList({
   // anywhere but Home, nothing is reported and every item renders as before.
   const foldOn = useFoldOn()
   useReportFoldList('list', foldOn ? shown : NO_POSTS)
+  const folded = useFoldedIds()
+  const adsAfter = testAds?.place(shown.filter((p) => !folded.has(p.id)).map((p) => p.id), !done)
   useEffect(() => {
     setOlder([])
     setDone(pageOf(posts).length < 20)
@@ -202,8 +210,15 @@ function PostList({
   return (
     <div className="space-y-3">
       {shown.map((p) => {
-        if (foldOn) return <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate>
-        return listItem(p)
+        const item = foldOn ? <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate> : listItem(p)
+        const ad = adsAfter?.get(p.id)
+        if (!ad) return item
+        return (
+          <Fragment key={p.id}>
+            {item}
+            <TestAd key={`ad-${p.id}`} place={ad} />
+          </Fragment>
+        )
       })}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
@@ -370,6 +385,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  const testAds = useTestAds((group.data ?? []).length)
   // v8 redesign (design_v3): an original's reactions open from the strip under it (v8/HomeReactions.tsx); nothing is
   // gathered into the old per-original rail. The Trending carousel (v8.2) sits after the second card.
   // v8.1: reactions whose original is also in the feed fold into that original's strip (v8/homeFold.tsx). So that none
@@ -490,6 +506,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           resurfaced={resurfaced ?? undefined}
           skip={skip}
           reactionGroups={reactionGroups}
+          testAds={testAds}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
@@ -899,6 +916,8 @@ export function ComposePage() {
   // the reaction screen (take_v2 only). An old ?how=write link lands on the video choices (founder decision, Dec 27).
   const [params] = useSearchParams()
   const how = params.get('how')
+  // Your path (creator_path): ?idea= shows a line to start from. Nothing is written for the member.
+  const idea = createFeatures?.creatorPath === true ? createIdea(params.get('idea')) : null
   if (take.id && (take.loading || take.refusal || !take.original)) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
@@ -966,6 +985,12 @@ export function ComposePage() {
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
       <Card className="p-4 sm:p-5">
+        {idea && !reactionTo && (
+          <p className="cp-idea" data-testid="create-idea">
+            <strong>{idea.label}</strong>
+            {idea.line}
+          </p>
+        )}
         {take.original && (
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
             <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
@@ -2627,6 +2652,7 @@ function VideoSoundSetting() {
             checked={on}
             onChange={(e) => {
               setVideoSound(e.target.checked)
+              chooseSound(null)
               setOn(e.target.checked)
             }}
             className="h-6 w-11 shrink-0 accent-brand-600"

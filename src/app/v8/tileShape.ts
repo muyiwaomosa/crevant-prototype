@@ -7,7 +7,7 @@
 //
 // Three shapes, the same everywhere a post shows as a tile (Discover's grids, an interest's Top and New, the profile
 // grids, Home's Trending) and the same as the Thumbnail picker's guidance (coverCrop.ts):
-//   portrait  (narrower than 0.9:1)  4:5    a 9:16 video shows its middle 4:5, as on the Home card
+//   portrait  (narrower than 0.9:1)  4:5    a 9:16 video shows its middle 4:5
 //   square    (0.9:1 to 1.2:1)       1:1
 //   landscape (1.2:1 and wider)      16:9   in Discover's grids (V8Grid), across both columns at the grid's full width
 //                                           (founder, Dec 26: "a landscape video should show in that size and fill the
@@ -40,12 +40,17 @@ export function tileShape(post: Pick<Post, 'media'>): TileShape | null {
   return m ? shapeOf(m.width, m.height) : null
 }
 
+/** The tallest and widest frame a photo or video gets. One beyond them (a long screenshot, a strip) is still whole, inside it. */
+export const FRAME_MIN = 9 / 16
+export const FRAME_MAX = 3
+
 /**
  * The shape of a picture post's media frame on the Home card, and on its post page (the same framing, so opening a post
- * never crops or zooms the picture): a portrait is shown square (cropped from the centre), or 4:5 in the immersive card. */
-export function frameRatio(media: Post['media'], dark: boolean): number {
+ * never crops or zooms the picture). It keeps its own shape and is never cropped: photos since Dec 31, 2026 ("the full
+ * pics are shown"), videos since Jan 1, 2027 ("it cropped out the top, and didn't show the full video"); feed.css. */
+export function frameRatio(media: Post['media']): number {
   const w = media?.width ?? 0
   const h = media?.height ?? 0
   const r = w > 0 && h > 0 ? w / h : 4 / 3
-  return Math.min(1.91, Math.max(dark ? 0.8 : 1, r))
+  return Math.min(FRAME_MAX, Math.max(FRAME_MIN, r))
 }

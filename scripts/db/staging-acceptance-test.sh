@@ -139,8 +139,51 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
 vf_switches false
-# The phone notifications (20270131990000) go first of all, when they are recorded (push_notifications is created off and
-# nothing here turns it on), then
+# The creator path (20270207000000) goes first of all, when recorded (both its switches are off here), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270207000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE CREATOR PATH' \
+    -f scripts/db/staging-rollback-creator-path.sql >/dev/null 2>&1 || fail "the creator path rollback"
+  CREATOR_PATH_ROLLED_BACK=1
+fi
+# shared posts (20270206000000), when recorded (previews are off here), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270206000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE SHARED POSTS' \
+    -f scripts/db/staging-rollback-shared-posts.sql >/dev/null 2>&1 || fail "the shared posts rollback"
+  SHARED_POSTS_ROLLED_BACK=1
+fi
+# the video ads (20270205000000), when recorded (ad_test_video is created off and nothing here turns it on), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270205000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE VIDEO ADS' \
+    -f scripts/db/staging-rollback-video-ads.sql >/dev/null 2>&1 || fail "the video ads rollback"
+  VIDEO_ADS_ROLLED_BACK=1
+fi
+# the ad campaigns (20270204000000), when recorded (nothing here turns one on), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270204000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE AD CAMPAIGNS' \
+    -f scripts/db/staging-rollback-ad-campaigns.sql >/dev/null 2>&1 || fail "the ad campaigns rollback"
+  AD_CAMPAIGNS_ROLLED_BACK=1
+fi
+# the pilot of longer videos (20270203000000), when it is recorded (long_videos is created off and nothing here
+# turns it on), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270203000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE LONG VIDEO PILOT' \
+    -f scripts/db/staging-rollback-long-video-pilot.sql >/dev/null 2>&1 || fail "the longer videos rollback"
+  LONG_VIDEOS_ROLLED_BACK=1
+fi
+# the video measurement (20270202000000), when it is recorded (video_measurement is created off and nothing here
+# turns it on), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270202000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE VIDEO MEASUREMENT' \
+    -f scripts/db/staging-rollback-video-measurement.sql >/dev/null 2>&1 || fail "the video measurement rollback"
+  VIDEO_MEASUREMENT_ROLLED_BACK=1
+fi
+# the test ads (20270201000000), when they are recorded (ad_test is created off and nothing here turns it
+# on), then the phone notifications (20270131990000), the same way (push_notifications is created off too), then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270201000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE TEST ADS' \
+    -f scripts/db/staging-rollback-ad-test.sql >/dev/null 2>&1 || fail "the test ads rollback"
+  AD_TEST_ROLLED_BACK=1
+fi
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270131990000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE PUSH NOTIFICATIONS' \
     -f scripts/db/staging-rollback-push-notifications.sql >/dev/null 2>&1 || fail "the phone notifications rollback"
@@ -568,6 +611,34 @@ fi
 if [ -n "${PUSH_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270131990000_push_notifications.sql >/dev/null || fail "20270131990000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270131990000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${AD_TEST_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270201000000_ad_test.sql >/dev/null || fail "20270201000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270201000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${VIDEO_MEASUREMENT_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270202000000_video_measurement.sql >/dev/null || fail "20270202000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270202000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${LONG_VIDEOS_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270203000000_long_video_pilot.sql >/dev/null || fail "20270203000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270203000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${AD_CAMPAIGNS_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270204000000_ad_campaigns.sql >/dev/null || fail "20270204000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270204000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${VIDEO_ADS_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270205000000_video_ads.sql >/dev/null || fail "20270205000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270205000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SHARED_POSTS_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270206000000_shared_posts.sql >/dev/null || fail "20270206000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270206000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${CREATOR_PATH_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270207000000_creator_path.sql >/dev/null || fail "20270207000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270207000000') on conflict do nothing" >/dev/null
 fi
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 

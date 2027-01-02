@@ -447,9 +447,10 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
   // the Home card does (tileShape.ts frameRatio from the stored width and height).
   it.each([
     ['a landscape photo', { kind: 'photo', width: 1920, height: 1080, description: 'Poster' }, '1.778'],
-    ['a portrait photo', { kind: 'photo', width: 1080, height: 1920, description: 'Tall' }, '0.800'],
+    ['a portrait photo', { kind: 'photo', width: 1080, height: 1920, description: 'Tall' }, '0.563'],
+    ['a phone’s 3:4 photo', { kind: 'photo', width: 1200, height: 1600, description: 'Phone' }, '0.750'],
     ['a landscape video', { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true }, '1.778'],
-    ['a portrait video', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: true }, '0.800'],
+    ['a portrait video', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: true }, '0.563'],
   ])('v8.3: %s keeps the Home card’s shape on its page', async (_name, media, ratio) => {
     setSkin(skin)
     const post: Post = { ...ORIGINAL, media: media as unknown as Post['media'] }
@@ -457,8 +458,8 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     const hero = await screen.findByTestId('v8-post-hero')
     const { frameRatio } = await import('./tileShape')
     expect(hero.dataset.ratio).toBe(ratio)
-    expect(hero.style.getPropertyValue('--v8h-ratio')).toBe(String(frameRatio(post.media, true)))
-    expect(frameRatio(post.media, true).toFixed(3)).toBe(ratio)
+    expect(hero.style.getPropertyValue('--v8h-ratio')).toBe(String(frameRatio(post.media)))
+    expect(frameRatio(post.media).toFixed(3)).toBe(ratio)
   })
 })
 
@@ -469,6 +470,14 @@ describe('the post page’s media: feed.css', () => {
     const frame = feedCss.slice(at, feedCss.indexOf('}', at))
     expect(frame).toMatch(/aspect-ratio: var\(--v8h-ratio\) !important;/)
     expect(frame).toMatch(/max-height: none !important;/)
+  })
+  it('a photo is whole inside its frame, never cropped', () => {
+    const at = feedCss.indexOf(":root[data-design-v3] .v8f-media [data-testid='post-photo'] img {")
+    expect(at).toBeGreaterThan(-1)
+    expect(feedCss.slice(at, feedCss.indexOf('}', at))).toMatch(/object-fit: contain;/)
+  })
+  it('a video is whole inside its frame too, and so is the cover it hands over from', () => {
+    expect(feedCss).toMatch(/\.v8f-media video\[data-fit\],\s*:root\[data-design-v3\] \.v8f-media img\[data-testid='post-video-handoff-cover'\] \{\s*object-fit: contain;/)
   })
   it('every rule is gated on design_v3', () => {
     const selectors = [...feedCss.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@') && !/^(from|to|\d+%)$/.test(x))

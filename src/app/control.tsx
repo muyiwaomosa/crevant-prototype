@@ -760,6 +760,30 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Phone notifications',
     body: "Members who turn it on get notifications on their phone or computer: reactions, comments and mentions right away; likes and new followers in one summary a day; quiet from 10 pm to 8 am. Each member chooses which, and whether names and words show on the lock screen. They are offered once, after a post goes up, and always in Settings. Only members who accepted the privacy notice that covers them (1.7) are offered or sent anything, nobody's Clique is ever mentioned, and they never carry points. Needs the notifications worker deployed and scheduled (docs/PUSH-NOTIFICATIONS.md). Off: nothing is offered or sent; every choice is kept.",
   },
+  ad_test: {
+    title: 'Test ads in the feed',
+    body: "Shows made up ads between posts on Home, always labelled Test ad, and counts how often they are seen, tapped, scrolled past and hidden, and how long visits last. No real advertiser, no money and no points, and nothing about a member chooses which ad they see. The results, how often ads show and the optional ad free group are in Control Center, Ad test. Only members who accepted the privacy notice that covers them (1.8) are shown any. Real advertising stays apart, behind Ads. Off: no test ad is shown or counted; the results so far stay.",
+  },
+  video_measurement: {
+    title: 'Video measurement',
+    body: "Counts how long videos are watched and estimates how much data they use, by video length, for the Monetization Lab in Control Center. Totals only: nothing says who watched, which video it was or at what time. It shows no ads, costs nothing extra and changes no points, rewards or views. Off: nothing is counted; the totals so far stay.",
+  },
+  ad_test_video: {
+    title: 'Test ads in videos',
+    body: "Shows test ads before and during videos of 3 minutes or more that a member chose to play: one before the video, one more from 8 minutes, two more from 15. Each can be skipped after 5 seconds, and the video carries on from where it was. Never in reactions, videos that play by themselves or a member's own. The ads are the campaigns in Ad campaigns that are on and have a video; how often, and the results, are in the Monetization Lab. Only members who accepted Privacy Notice 1.9 are shown any. No advertiser pays, and no points or rewards change. Apart from Test ads in the feed. Off: none is shown or counted; the results so far stay.",
+  },
+  creator_path: {
+    title: 'Creator path',
+    body: "Adds Your path as the first tab in My Split: five steps from showing up to creating full time, a goal and a posting rhythm kept on the member's own device, this week's plan and their community in totals. Nobody is named, small numbers show as fewer than 5, and only the member sees their own. Monthly supporters and income show as planned, with no amounts. You see it while this is off. Off: nobody else does, and nothing is lost.",
+  },
+  active_points: {
+    title: 'Active points',
+    body: "Creators earn 1 point for each person who sees a post of theirs for the first time. Members earn 10 for adding a creator to their Clique, 2 for a real comment on a Clique creator's post, and 2 for coming back on another day to something new from them, each with a daily limit. Points update while the app is open. They are simulated, have no cash value and count toward no settlement, qualification or Champions place. Nothing counts until this is on and members must accept Rewards Rules 1.6 and Privacy Notice 1.11. Don't switch on together with Live points: creators would be counted twice. Off: nothing new counts; points already earned stay.",
+  },
+  long_videos: {
+    title: 'Longer videos',
+    body: "Lets you and the members listed under Longer videos pilot post videos of up to 20 minutes, with 3 GB of space for their videos. Everyone else stays at 5 minutes and 1 GB, and reactions stay at 5 minutes for all. Everyone can watch the longer videos. No ads, points or rewards change. Off: new uploads are back to 5 minutes; longer videos already posted keep playing.",
+  },
 }
 
 export function SwitchesPanel() {

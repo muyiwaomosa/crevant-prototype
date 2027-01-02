@@ -19,7 +19,7 @@ import { usePostExtras } from '../postExtras'
 import { isPostSkinId, skinField } from '../postSkins'
 import { V8Story, readLabel } from './story'
 import { V8BackBar, useV8Skin } from './otherShared'
-import { V8Icon } from './homeShared'
+import { ReactLabel } from './HomeCard'
 import { V8Cover } from './cover'
 import { postLook } from './postLook'
 import { personStyle } from './person'
@@ -132,14 +132,13 @@ export function V8PostDetail(p: V8PostParts) {
         <footer className="v8f-acts" data-testid="post-actions">
           {p.like}
           {p.comments}
-          {p.share}
-          {p.views}
           {p.canReact && (
             <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
-              <V8Icon name="react" size={18} />
-              React
+              <ReactLabel />
             </button>
           )}
+          {p.share}
+          {p.views}
         </footer>
         {look === 'cover' && full}
       </div>
@@ -188,14 +187,13 @@ export function V8ReactionDetail(p: V8ReactionParts) {
       <footer className="v8f-acts" data-testid="post-actions">
         {p.like}
         {p.comments}
-        {p.share}
-        {p.views}
         {p.canReact && (
           <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
-            <V8Icon name="react" size={18} />
-            React
+            <ReactLabel />
           </button>
         )}
+        {p.share}
+        {p.views}
       </footer>
       <div className="v8f-after">
         {p.tags}

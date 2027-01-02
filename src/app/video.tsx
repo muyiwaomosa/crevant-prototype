@@ -18,15 +18,17 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
-import { useVideoAutoplay } from './videoAutoplay'
+import { markChosen, measured } from './videoMeasure'
+import { chooseSound, setMutedByApp, useVideoAutoplay } from './videoAutoplay'
 import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
-import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { formatDuration, formatMb, formatSeconds, originalMaxSeconds, prepareAndUpload, type OriginalLimits, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
+import { useVideoAds, VideoAd, VideoAdMarks } from './v8/videoAds'
 import { takeHandoff, useIsPostPage, writeHandoff, type PlaybackHandoff } from './playbackHandoff'
 
 /**
@@ -243,12 +245,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   const links = !entry || entry.state === 'loading' ? undefined : entry.links
   // An expired link (or a dropped connection): ask once for a fresh one and carry on where it stopped.
   // A second failure with a fresh link is a real playback failure: say so, with a way to try again.
+  const failedAt = useRef(0)
   function failed() {
-    if (retried.current) {
+    // A link lasts 30 minutes, so a long video paused for a while can need a new one more than once. Two failures within a
+    // minute are a video that can't be played.
+    if (retried.current && Date.now() - failedAt.current < 60_000) {
       setBroken(true)
       return
     }
     retried.current = true
+    failedAt.current = Date.now()
     resumeAt.current = ref.current?.currentTime ?? null
     ctx.request(post.id, true)
   }
@@ -269,6 +275,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
   const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // Test ads (ad_test_video, v8/videoAds.tsx): only once the member chose to play, over the paused video.
+  const ads = useVideoAds(ref, post, counted && !bare && !bleed)
   // Playback hand-off (founder report, Dec 26; playbackHandoff.ts). The player whose post is the page (the post page)
   // carries on from where the same video was on the screen before (Home's card), playing if it was playing, with the
   // same sound; every other player (Home's card on Back) only takes the moment, and plays by the rules it has today.
@@ -321,13 +329,13 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
       // The member was watching: it carries on as their play, exactly as pressing play here would (one session, the
       // same rules). The tap that opened the post lets it keep its sound where the browser allows; otherwise muted.
       autoRef.current.engage()
-      v.muted = h.muted
+      setMutedByApp(v, h.muted)
       started = true
       const p = v.play()
       if (p && typeof p.catch === 'function')
         p.catch(() => {
           if (v.muted) return setCovering(false)
-          v.muted = true
+          setMutedByApp(v, true)
           const again = v.play()
           if (again && typeof again.catch === 'function') again.catch(() => setCovering(false))
         })
@@ -359,6 +367,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
       // A browser that fixes the level (iOS Safari): unmuting still applies.
     }
     v.muted = false
+    // Said here too, inside the tap itself, so Safari lets the other videos play with sound.
+    if (autoplayOn) chooseSound(true)
   }
   useEffect(() => {
     if (!covering) return
@@ -371,7 +381,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
   // Only deliberate playback actions engage: pressing play, turning the sound on, or moving the timeline. Touches,
   // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
   const engage = () => {
-    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
+    if (counted && ref.current) markChosen(ref.current)
+    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended && !ads.before()) completion.onPlay()
   }
   return (
     <div className={bare ? 'absolute inset-0' : bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={bare ? undefined : (e) => e.stopPropagation()} onPointerDown={bare ? undefined : (e) => e.stopPropagation()}>
@@ -430,7 +441,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             // the start of the file (metadata), never the whole video, until the member presses play.
             src={links.poster ? links.src : `${links.src}#t=0.1`}
             poster={links.poster ?? undefined}
-            controls={!bare}
+            controls={!bare && !ads.now}
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
@@ -444,12 +455,15 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
               setCovering(false)
               failed()
             }}
+            {...measured(post.id)}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={(e) => {
               syncCue(e.currentTarget)
               setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
+              if (counted) markChosen(e.currentTarget)
+              if (ads.before()) return
               completion.onPlay()
             }}
             onTimeUpdate={(e) => {
@@ -458,13 +472,17 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
                 const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : media.durationMs / 1000
                 setProgress(total > 0 ? Math.min(1, Math.max(0, v.currentTime / total)) : 0)
               }
-              if (auto.engaged()) completion.onTimeUpdate()
+              if (auto.engaged()) {
+                completion.onTimeUpdate()
+                ads.onTime(e.currentTarget)
+              }
             }}
             onPause={(e) => {
               syncCue(e.currentTarget)
               if (auto.engaged()) completion.onPause()
             }}
-            onSeeking={() => {
+            onSeeking={(e) => {
+              ads.onSeek(e.currentTarget)
               if (appSeek.current) appSeek.current = false
               else if (!auto.engaged()) engage()
               if (auto.engaged()) completion.onSeeking()
@@ -472,12 +490,15 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             onEnded={(e) => {
               syncCue(e.currentTarget)
               if (auto.engaged()) completion.onEnded()
+              ads.onEnded()
             }}
             onPlaying={() => resumeAt.current === null && setCovering(false)}
             onSeeked={() => setCovering(false)}
             onVolumeChange={(e) => {
               syncCue(e.currentTarget)
               if (auto.takeAppVolumeChange()) return
+              // The member's own: the videos after this one follow it.
+              if (autoplayOn) chooseSound(!e.currentTarget.muted)
               if (!e.currentTarget.muted) engage()
             }}
             onLoadedMetadata={(e) => {
@@ -492,6 +513,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true, bare =
             data-testid="post-video-player"
           />
         )}
+        {links && !broken && !ads.now && ads.breaks.length > 0 && <VideoAdMarks video={ref.current} breaks={ads.breaks} lengthMs={media.durationMs} chosen={auto.engaged} />}
+        {ads.now && <VideoAd key={ads.now.key} ads={ads} ad={ads.now.ad} sound={ref.current?.muted === false} />}
         {links && mutedPlay && !broken && !bare && (
           <>
             <button
@@ -559,7 +582,7 @@ export type VideoJob = {
 }
 const IDLE: VideoJob = { stage: 'idle', progress: 0, error: null, result: null, fileName: null, fileType: null, fileBytes: null }
 
-export function useVideoJob(purpose: VideoPurpose) {
+export function useVideoJob(purpose: VideoPurpose, limits?: OriginalLimits | null) {
   const api = useAppApi()
   const [job, setJob] = useState<VideoJob>(IDLE)
   const abort = useRef<AbortController | null>(null)
@@ -580,6 +603,8 @@ export function useVideoJob(purpose: VideoPurpose) {
             progress: (p) => !ctl.signal.aborted && setJob((j) => ({ ...j, progress: p })),
           },
           ctl.signal,
+          undefined,
+          { maxSeconds: limits?.maxSeconds, maxBytes: limits?.maxBytes, maxSourceBytes: limits?.maxSourceBytes },
         )
         if (ctl.signal.aborted) return null
         setJob((j) => ({ ...j, stage: 'done', progress: 1, result }))
@@ -589,7 +614,7 @@ export function useVideoJob(purpose: VideoPurpose) {
         return null
       }
     },
-    [api, purpose],
+    [api, purpose, limits?.maxSeconds, limits?.maxBytes, limits?.maxSourceBytes],
   )
   const cancel = useCallback(() => {
     abort.current?.abort()
@@ -680,7 +705,7 @@ export function VideoTestPage() {
   const api = useAppApi()
   const status = useVideoStatus()
   const [ready, setReady] = useState<VideoStatus | null | undefined>(undefined)
-  const { job, start, cancel, reset } = useVideoJob('device_test')
+  const { job, start, cancel, reset } = useVideoJob('device_test', status ?? ready)
   const inputRef = useRef<HTMLInputElement>(null)
   const [runs, setRuns] = useState<TestRun[]>([])
   const [play, setPlay] = useState<VideoLinks | null>(null)
@@ -770,7 +795,7 @@ export function VideoTestPage() {
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-lg font-extrabold text-ink-900">1. Choose a video</h2>
             <p className="text-body text-ink-700">
-              Up to five minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
+              Up to {Math.floor(originalMaxSeconds(ready.maxSeconds) / 60)} minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
               works.
             </p>
             <input

@@ -59,7 +59,21 @@ const laterHeld = (root) => [
       // Splitpost v8.3 photos in comments (20270131980000), independent from the start: older copies keep it held.
       '20270131980000 independent from the start (v8.3 photos in comments; older test copies only)',
       // Phone notifications (20270131990000), the same.
-      '20270131990000 independent from the start (phone notifications; older test copies only)'])
+      '20270131990000 independent from the start (phone notifications; older test copies only)',
+      // Test ads in the feed (20270201000000), the same.
+      '20270201000000 independent from the start (test ads; older test copies only)',
+      // Video measurement (20270202000000), the same.
+      '20270202000000 independent from the start (video measurement; older test copies only)',
+      // The pilot of longer videos (20270203000000), the same.
+      '20270203000000 independent from the start (longer videos pilot; older test copies only)',
+      // The ad campaigns (20270204000000), the same.
+      '20270204000000 independent from the start (ad campaigns; older test copies only)',
+      // The video ads (20270205000000), the same.
+      '20270205000000 independent from the start (video ads; older test copies only)',
+      // Shared posts (20270206000000), the same.
+      '20270206000000 independent from the start (shared posts; older test copies only)',
+      // The creator path and active points (20270207000000), the same.
+      '20270207000000 independent from the start (creator path; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

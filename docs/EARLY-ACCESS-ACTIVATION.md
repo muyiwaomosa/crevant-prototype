@@ -71,7 +71,7 @@ M1 and M2 follow the interim approach (`docs/LEGAL-GOVERNANCE.md`); only M7, if 
 | M8 | The first cohort is named and the invitation text approved, with the elements in `docs/LEGAL-GOVERNANCE.md`, section 4 (checklist O6, B5) | Make a list of up to 25 people, one single-use link each. | Founder | Not done |
 | M9 | Early access is identifiable separately in intelligence and reporting (founder refinement 1) | Merged (#168) and applied (20261228000000, run 46222249115). Every membership is tagged `early_access` until the founder sets a pilot start. | Engineering; founder merges | **Done** (Nov 29) |
 | M10 | Recovery: the minimum validation (answer 2) | At step 0, open Database, Backups for `brfdqkondnnzsguailcc`. Confirm a daily backup from the last 24 hours, and write down its time. | Founder | At activation |
-| M7 | Only if previews go on: counsel's answer to question 27 (`docs/PREVIEWS.md`) | Otherwise previews stay off (table f). | Founder and counsel | Not needed for registration |
+| M7 | Only if previews go on: counsel's answer to question 27 (`docs/PREVIEWS.md`), or the founder's decision to go ahead under the interim approach with Privacy Notice 1.10 and Terms 1.2 (`docs/SHARED-POSTS.md`) | Otherwise previews stay off (table f). | Founder and counsel | Not needed for registration |
 
 ## Core member experience: switches and current Production state
 

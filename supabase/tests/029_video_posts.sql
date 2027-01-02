@@ -76,7 +76,9 @@ begin
     end if;
   end loop;
   if exists (select 1 from pg_catalog.pg_namespace where nspname = 'storage') and pg_catalog.to_regclass('storage.buckets') is not null then
-    if (select count(*) from storage.buckets b where b.id = 'post-videos' and b.public is false and b.file_size_limit = 115343360) <> 1 then
+    if (select count(*) from storage.buckets b where b.id = 'post-videos' and b.public is false
+          -- 250 MiB with the pilot of longer videos (20270203000000; the database keeps everyone else at 110 MB, check 161).
+          and b.file_size_limit = case when pg_catalog.to_regclass('ops.long_video_members') is null then 115343360 else 262144000 end) <> 1 then
       bad := bad || 'the private post-videos bucket is missing or changed'::text;
     end if;
   end if;

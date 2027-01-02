@@ -83,6 +83,8 @@ const cspViolations = []
 // protocol so the page's own Content Security Policy stays in force.
 const AXE = readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8')
 async function axe(page) {
+  // Finished colours only, as in the other journeys: text caught halfway through a fade in reads as too faint. (Endless ones are never waited for.)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => null))))
   await page.evaluate(AXE)
   return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`))
 }

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -10,6 +10,8 @@ import { AuthCard, Field, Message, Spinner } from '../public/auth/AuthUi'
 import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
+import { AdTestVisit } from './v8/testAdCard'
+import { VideoMeasurement } from './videoMeasure'
 import { usePageFocus } from './pageFocus'
 import { looksLikePassword } from '../auth/credentialSafety'
 import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
@@ -37,6 +39,9 @@ import { GuideMoments } from './guideV2'
 import { OfficialProvider } from './officialContext'
 import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
+import { usePageRefreshKey } from './pageRefresh'
+import { PullToRefresh } from './pullToRefresh'
+import { AppUpdate } from './appUpdate'
 import { REGISTRATION_MESSAGES } from './registrationMessages'
 import { clearFunnelSession, recordFunnelEvent } from './registrationFunnel'
 import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
@@ -63,10 +68,8 @@ import { CreateSheet } from './quickPicks'
  * First run (SP-ACT-001 R1.10, with the founder-approved onboarding
  * correction): the confirmation link, the four welcome screens (welcome.tsx,
  * once), the name (prefilled from registration), what brings you to
- * Splitpost, your interests, what matters to you right now (optional) and,
- * for members who create and share, what they share (firstRun.tsx; the
- * questions other than name and interests need the 08 switches), then
- * Discover. No tour on the way: it stays under Help. The optional consents
+ * Splitpost (needs the 08 switches), your interests and an optional profile
+ * picture (firstRun.tsx), then Discover. No tour on the way: it stays under Help. The optional consents
  * are asked later, where they matter (progressive.tsx). /app/account (SP-UX-001 UX-16) is in this
  * area's shell once the member can use the app; before that (no pilot
  * access, setup not finished) it stands alone, so members can always reach
@@ -794,6 +797,7 @@ const HEADER_TOOLS = [
  * Send feedback lives in Help & getting started (founder decision, Dec 1).
  */
 function MemberLayout() {
+  const refreshKey = usePageRefreshKey()
   usePageFocus()
   // Your account lives under Profile: Profile keeps its capsule there (without claiming to be the page).
   const underProfile = useOnAccountPage()
@@ -862,6 +866,8 @@ function MemberLayout() {
               <ScrollRestoration />
             </>
           )}
+          {!chromeHidden && <PullToRefresh />}
+          <AppUpdate />
           <a
             href="#main"
             hidden={chromeHidden}
@@ -1022,10 +1028,16 @@ function MemberLayout() {
                 <PublishingIndicator />
                 {/* Phone notifications (push_notifications): offered once a post is up; nothing while off. */}
                 <PushMoments />
+                <AdTestVisit />
+                {/* Video measurement (video_measurement): how long videos play, in totals; nothing while off. */}
+                <VideoMeasurement />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
                 {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
                 {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}
-                <Outlet />
+                {/* A new key starts the open page over with fresh data (pull to refresh; after accepting an update). */}
+                <Fragment key={refreshKey}>
+                  <Outlet />
+                </Fragment>
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
                 {/* SP-PRODUCT-005E (guide_v2): milestone celebrations, once each, in the polite toast. Nothing while off. */}

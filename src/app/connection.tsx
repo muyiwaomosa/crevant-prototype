@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, BookOpen, CalendarCheck, Check, CircleCheck, Pause, UserPlus, Users } from 'lucide-react'
 import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
-import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
+import type { ActivePoints, ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { initialPoints, pointsReducer, postKey, type AwardTarget, type Float, type Milestone, type Pending, type PointsAction, type PointsState } from './pointsStore'
 import { PausedNote, PausedTag, PendingPill, PointsLiveRegion, SessionPill, useCountUp, useGain } from './points'
@@ -12,6 +12,7 @@ import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 import { BoostStatusPill, BoostStatusSection, toBoostView, type BoostView } from './boostStatus'
 import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loyalty'
+import { ACTIVE_NO_LIKES_LINE, ActivePointsSpoken, useActivePoints, type ActiveGain, type ActiveMode } from './activePoints'
 import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, todayFrom, type HowPointsStep } from './loyaltyCopy'
 
 /**
@@ -31,6 +32,18 @@ import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMUL
  * the earning status (app_loyalty_summary) and the recent activity (app_points_activity). Null while clique_loyalty
  * is off or any of them is missing (member Production today): the surfaces then show exactly what they did before.
  */
+/** The balance with the member's active points in it; `active` says how much, so levels and qualification leave them out. */
+export function withActivePoints(loyalty: LoyaltyAccount | null, active: ActivePoints | null): LoyaltyAccount | null {
+  if (!loyalty || !active) return loyalty
+  return {
+    ...loyalty,
+    balance: loyalty.balance + active.total,
+    lifetime: loyalty.lifetime === null ? null : loyalty.lifetime + active.total,
+    today: loyalty.today === null && active.today === 0 ? null : (loyalty.today ?? 0) + active.today,
+    active: active.total,
+  }
+}
+
 export type LoyaltyAccount = {
   balance: number
   pending: number
@@ -49,9 +62,15 @@ export type LoyaltyAccount = {
   simulatedEarningsCents: number | null
   /** The loyalty configuration's base points per qualifying post (How points work); null where not returned. */
   basePoints?: number | null
+  /** Active points already inside balance, lifetime and today (20270207000000): never toward a level or qualification. */
+  active?: number
 }
 
 type Ctx = {
+  /** Active points (20270207000000), kept up to date while the app is open; null where there are none. */
+  active?: ActivePoints | null
+  /** What just arrived, for a few seconds. */
+  gain?: ActiveGain | null
   /** Undefined while loading, null where unavailable. */
   progress: ConnectionProgress | null | undefined
   schedule: PointsScheduleItem[] | null | undefined
@@ -190,6 +209,8 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const staleBefore = useRef(0)
   const inFlight = useRef<Map<string, number>>(new Map())
   const anchors = useRef<Map<string, number>>(new Map())
+  const [activeMode, setActiveMode] = useState<ActiveMode>('off')
+  const { active, gain } = useActivePoints(api, memberId, activeMode)
   const refresh = useCallback(async () => {
     const id = ++reads.current
     last.current = Date.now()
@@ -222,6 +243,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       setLegacyRetired(legacyRewardsRetired(features))
       setReadingSessions(features.readingSessions === true)
       setRewardsConsolidated(features.rewardsConsolidated === true)
+      setActiveMode(features.activePoints === true ? 'live' : features.activePointsAvailable === true ? 'once' : 'off')
       setLoyalty(
         loyaltyOn && balance
           ? {
@@ -331,6 +353,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     // award the server makes (sim.referral_award: 10), not the legacy rule's value that app_points_schedule still reads.
     return rewardsConsolidated && s ? s.map((x) => (REFERRAL_ACTIONS.has(x.action) ? { ...x, general: CONSOLIDATED_REFERRAL_POINTS[x.action] ?? x.general, dailyLimit: null } : x)) : s
   }, [legacyRetired, rewardsConsolidated, schedule])
+  const shownLoyalty = useMemo(() => withActivePoints(loyalty, active), [loyalty, active])
   const value: Ctx = {
     progress,
     schedule: shownSchedule,
@@ -344,7 +367,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     legacyRetired,
     readingSessions,
     rewardsConsolidated,
-    loyalty,
+    loyalty: shownLoyalty,
+    active,
+    gain,
     loyaltyAwards,
     loyaltyAward,
     floats: state.floats,
@@ -359,6 +384,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     <ConnectionCtx.Provider value={value}>
       {children}
       <PointsLiveRegion spoken={state.spoken} />
+      <ActivePointsSpoken active={active} gain={gain} />
     </ConnectionCtx.Provider>
   )
 }
@@ -681,7 +707,7 @@ export function HowPointsWork({ compact = false, onNavigate }: { compact?: boole
         data-testid="points-no-engagement"
       >
         <CircleCheck className="size-5 shrink-0 text-success" aria-hidden="true" />
-        {POINTS_NO_ENGAGEMENT_LINE}
+        {ctx?.active?.earning ? ACTIVE_NO_LIKES_LINE : POINTS_NO_ENGAGEMENT_LINE}
       </p>
       <p className="m-0 text-center text-caption text-sp-muted" data-testid="points-simulated">
         {POINTS_SIMULATED_LINE}

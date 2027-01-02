@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useAuth } from '../auth/AuthProvider'
 import { getSupabase } from '../auth/client'
 import { relativeTime } from '../lib/time'
@@ -8,40 +9,82 @@ import { registrationOpenHere } from './auth/RegisterPage'
 import { REGISTRATION_CODE, rememberRegistrationCode } from '../app/registration'
 
 /**
- * Public preview of one shared post (20261204000000), the only thing a
- * visitor can read. Shows the creator's name, the text, time and topic, and a
- * way to join (through the sharer's referral link, kept for attribution) or
- * sign in and follow. Never the photo, counts, comments or other members.
+ * One shared post, for someone without an account (docs/SHARED-POSTS.md): the whole photo or video, the caption, and the
+ * creator's name, with a way to join (through the sharer's referral link, kept for attribution) or sign in. Never counts,
+ * comments or anything about another member, and looking or watching here counts for nothing.
+ *
+ * It reads post-media/public-post (20270206000000). Where that is not there yet, or doesn't answer, it reads
+ * app_public_post (20261204000000), which has the words but not the picture.
  */
 
-type Preview = {
+type Media = { kind: 'photo' | 'video'; src: string; small: string | null; ratio: number | null; description: string | null }
+export type SharedPost = {
   id: string
   body: string
   createdAt: string
   edited: boolean
-  hasPhoto: boolean
+  /** Its photo or video; 'members' when it has one this page couldn't get. */
+  media: Media | 'members' | null
   topicLabel: string | null
   username: string
   displayName: string
 }
+type State = { kind: 'loading' } | { kind: 'ok'; post: SharedPost } | { kind: 'gone' } | { kind: 'busy' }
 
 /** Where a new member is offered to follow the creator they came for. */
 export const JOIN_FOR_KEY = 'splitpost.join_for'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const REF = /^[0-9a-f]{16}$/
 
+/** Only signed links into the two private media buckets, made absolute against the project's address. */
+function mediaOf(v: unknown, base: string): SharedPost['media'] {
+  if (!v || typeof v !== 'object') return null
+  const m = v as Record<string, unknown>
+  const kind = m.kind === 'video' ? 'video' : 'photo'
+  const link = (x: unknown) => (typeof x === 'string' && x.startsWith(`/object/sign/post-${kind}s/`) ? `${base}${x}` : null)
+  const src = link(m.src)
+  if (!src) return 'members'
+  const ratio = typeof m.width === 'number' && typeof m.height === 'number' && m.width > 0 && m.height > 0 ? m.width / m.height : null
+  return { kind, src, small: link(m.small), ratio, description: typeof m.description === 'string' ? m.description : null }
+}
+
+export async function readSharedPost(client: SupabaseClient, base: string, id: string, ref: string | null): Promise<State> {
+  const { data, error } = await client.functions.invoke('post-media/public-post', { body: { id, ref } })
+  if (!error && data && typeof data === 'object' && typeof data.username === 'string') {
+    return {
+      kind: 'ok',
+      post: {
+        id, body: String(data.body ?? ''), createdAt: String(data.createdAt), edited: data.edited === true, media: mediaOf(data.media, base),
+        topicLabel: typeof data.topic === 'string' ? data.topic : null, username: data.username, displayName: String(data.displayName),
+      },
+    }
+  }
+  const answer = (error as { context?: unknown } | null)?.context
+  if (answer instanceof Response && answer.status === 404) return { kind: 'gone' }
+  if (answer instanceof Response && answer.status === 429) return { kind: 'busy' }
+  const older = await client.rpc('app_public_post', { p_post: id, p_ref: ref })
+  if (older.error) return /rate_limited/.test(older.error.message ?? '') ? { kind: 'busy' } : { kind: 'gone' }
+  const r = (Array.isArray(older.data) ? older.data[0] : null) as Record<string, unknown> | null
+  if (!r) return { kind: 'gone' }
+  return {
+    kind: 'ok',
+    post: {
+      id: String(r.id), body: String(r.body), createdAt: String(r.created_at), edited: Boolean(r.edited), media: r.has_photo ? 'members' : null,
+      topicLabel: (r.topic_label as string | null) ?? null, username: String(r.author_username), displayName: String(r.author_display_name),
+    },
+  }
+}
+
 export function PublicPostPage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const ref = REF.test(params.get('r') ?? '') ? (params.get('r') as string) : null
-  // A member's verified share (SP-GAM-003): a signed-in member opens the post
-  // in the members area, which tells the server the shared link was opened.
+  // A member's verified share (SP-GAM-003): the post's own page tells the server the shared link was opened.
   const shareToken = UUID.test(params.get('s') ?? '') ? (params.get('s') as string) : null
-  const memberPath = shareToken && UUID.test(id) ? `/app/post/${id}?s=${shareToken}` : null
-  // Joining from here lands on this post once first run is done (with the share token, so the open still counts).
-  const postPath = memberPath ?? (UUID.test(id) ? `/app/post/${id}` : undefined)
+  // Members see it in the app; signing in or joining from here lands there too (with the share token, so the open still counts).
+  const memberPath = UUID.test(id) ? `/app/post/${id}${shareToken ? `?s=${shareToken}` : ''}` : undefined
   const { status } = useAuth()
-  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ok'; post: Preview } | { kind: 'gone' } | { kind: 'busy' }>({ kind: 'loading' })
+  const [state, setState] = useState<State>({ kind: 'loading' })
 
   // A referral link is kept on this device (first link wins, as on /register),
   // so attribution survives until joining opens (BL-008).
@@ -50,81 +93,102 @@ export function PublicPostPage() {
   }, [ref])
 
   useEffect(() => {
+    // A member goes to the app: their look is not a visit here.
+    if (status === 'loading' || status === 'signed-in') return
     let live = true
     const client = getSupabase()
     if (!client || !UUID.test(id)) {
       setState({ kind: 'gone' })
       return
     }
-    client.rpc('app_public_post', { p_post: id, p_ref: ref }).then(({ data, error }) => {
-      if (!live) return
-      if (error) {
-        setState(/rate_limited/.test(error.message ?? '') ? { kind: 'busy' } : { kind: 'gone' })
-        return
-      }
-      const r = (Array.isArray(data) ? data[0] : null) as Record<string, unknown> | null
-      if (!r) return setState({ kind: 'gone' })
-      const post: Preview = {
-        id: String(r.id),
-        body: String(r.body),
-        createdAt: String(r.created_at),
-        edited: Boolean(r.edited),
-        hasPhoto: Boolean(r.has_photo),
-        topicLabel: (r.topic_label as string | null) ?? null,
-        username: String(r.author_username),
-        displayName: String(r.author_display_name),
-      }
-      try {
-        window.localStorage.setItem(JOIN_FOR_KEY, JSON.stringify({ username: post.username, displayName: post.displayName, at: Date.now() }))
-      } catch {
-        // Storage may be unavailable: the follow prompt after joining is a nicety.
-      }
-      setState({ kind: 'ok', post })
-    })
+    readSharedPost(client, `${(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/storage/v1`, id, ref).then(
+      (next) => {
+        if (!live) return
+        if (next.kind === 'ok') {
+          try {
+            window.localStorage.setItem(JOIN_FOR_KEY, JSON.stringify({ username: next.post.username, displayName: next.post.displayName, at: Date.now() }))
+          } catch {
+            // Storage may be unavailable: the follow prompt after joining is a nicety.
+          }
+        }
+        setState(next)
+      },
+      () => live && setState({ kind: 'gone' }),
+    )
     return () => {
       live = false
     }
-  }, [id, ref])
+  }, [id, ref, status])
 
   if (memberPath && status === 'signed-in') return <Navigate to={memberPath} replace />
+  return <SharedPostView state={state} ref_={ref} memberPath={memberPath} />
+}
+
+export function SharedPostView({ state, ref_, memberPath, registrationOpen }: { state: State; ref_: string | null; memberPath?: string; registrationOpen?: boolean }) {
   return (
-    <div className="min-h-screen bg-paper px-4 py-10">
-      <div className="mx-auto max-w-xl">
-        <a href="https://www.splitpost.ca/" className="mb-6 inline-block font-display text-xl font-extrabold text-brand-700">
-          Splitpost
-        </a>
-        {state.kind === 'loading' && <p className="text-ink-600">Loading the post…</p>}
-        {state.kind === 'busy' && <p className="text-ink-700">Lots of people are looking right now. Please try again in a minute.</p>}
-        {state.kind === 'gone' && (
-          <div className="rounded-3xl bg-white p-6 shadow-sm">
-            <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
-            <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
-            <JoinActions ref_={ref} next={memberPath ?? undefined} joinTo={postPath} />
-          </div>
-        )}
-        {state.kind === 'ok' && (
-          <article className="rounded-3xl bg-white p-6 shadow-sm" data-testid="public-post">
-            <header>
-              <p className="font-display text-lg font-extrabold text-ink-900">{state.post.displayName}</p>
-              <p className="text-[14px] text-ink-600">
-                @{state.post.username} · <time dateTime={state.post.createdAt}>{relativeTime(Date.parse(state.post.createdAt), Date.now())}</time>
-                {state.post.topicLabel && <> · {state.post.topicLabel}</>}
-                {state.post.edited && <> · Edited</>}
-              </p>
-            </header>
-            <p className="mt-4 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-ink-900">
-              <LinkedText text={state.post.body} />
-            </p>
-            {state.post.hasPhoto && <p className="mt-3 rounded-2xl bg-ink-100/70 px-4 py-3 text-[14px] text-ink-700">This post includes a photo or video. Members can see it on Splitpost.</p>}
-            <div className="mt-6 border-t border-ink-100 pt-5">
-              <h2 className="font-display text-[17px] font-bold text-ink-900">Follow {state.post.displayName} on Splitpost</h2>
-              <p className="mt-1 text-[14px] text-ink-700">Splitpost is a creator-first community, in a closed pilot for adults.</p>
-              <JoinActions ref_={ref} username={state.post.username} next={memberPath ?? undefined} joinTo={postPath} />
-            </div>
-          </article>
-        )}
-      </div>
+    // The address's own layout gives the header and the main landmark.
+    <div className="mx-auto max-w-xl sm:px-4 sm:py-6">
+      {state.kind === 'loading' && <p className="p-4 text-ink-600">Loading the post…</p>}
+      {state.kind === 'busy' && <p className="p-4 text-ink-700">Lots of people are looking right now. Please try again in a minute.</p>}
+      {state.kind === 'gone' && (
+        <div className="bg-white p-5">
+          <h1 className="font-display text-xl font-extrabold text-ink-900">This post isn't available</h1>
+          <p className="mt-2 text-ink-700">It may have been removed, or its creator keeps their posts for members only.</p>
+          <JoinActions ref_={ref_} next={memberPath} joinTo={memberPath} registrationOpen={registrationOpen} />
+        </div>
+      )}
+      {state.kind === 'ok' && <Shared post={state.post} ref_={ref_} memberPath={memberPath} registrationOpen={registrationOpen} />}
     </div>
+  )
+}
+
+function Shared({ post, ref_, memberPath, registrationOpen }: { post: SharedPost; ref_: string | null; memberPath?: string; registrationOpen?: boolean }) {
+  const first = post.displayName.split(/\s+/)[0] || post.displayName
+  return (
+    <>
+      <article className="bg-white" data-testid="public-post">
+        <header className="px-4 py-3">
+          <h1 className="font-display text-base font-extrabold text-ink-900">{post.displayName}</h1>
+          <p className="text-meta text-ink-600">
+            @{post.username} · <time dateTime={post.createdAt}>{relativeTime(Date.parse(post.createdAt), Date.now())}</time>
+            {post.topicLabel && <> · {post.topicLabel}</>}
+            {post.edited && <> · Edited</>}
+          </p>
+        </header>
+        {post.media !== null && post.media !== 'members' && <SharedMedia media={post.media} name={post.displayName} />}
+        {post.media === 'members' && (
+          <p className="mx-4 bg-ink-100/70 px-4 py-3 text-meta text-ink-700">This post includes a photo or video. Members can see it on Splitpost.</p>
+        )}
+        {post.body.trim() !== '' && (
+          <p className="whitespace-pre-wrap break-words px-4 pt-3 text-body leading-relaxed text-ink-900">
+            <LinkedText text={post.body} />
+          </p>
+        )}
+        <div className="h-4" />
+      </article>
+      {/* Stays in sight under a tall photo or video, then rests below the post. */}
+      <section aria-labelledby="join-from-post" className="sticky bottom-0 border-t border-ink-100 bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" data-testid="public-post-join">
+        <h2 id="join-from-post" className="font-display text-base font-bold text-ink-900">See what {first} posts next</h2>
+        <p className="mt-0.5 text-meta text-ink-700">Join Splitpost to react, comment and follow.</p>
+        <JoinActions ref_={ref_} username={post.username} next={memberPath} joinTo={memberPath} registrationOpen={registrationOpen} />
+      </section>
+    </>
+  )
+}
+
+/** The whole picture, never cropped; its space is kept while it loads. */
+function SharedMedia({ media, name }: { media: Media; name: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return <p role="status" className="mx-4 bg-ink-100/70 px-4 py-3 text-meta text-ink-700">The {media.kind} didn't load. Refresh the page to try again.</p>
+  }
+  const style = media.ratio ? { aspectRatio: String(media.ratio) } : undefined
+  const box = 'mx-auto block max-h-[70vh] w-full bg-ink-100 object-contain'
+  return media.kind === 'photo' ? (
+    <img src={media.src} alt={media.description ?? `Photo by ${name}`} style={style} className={box} onError={() => setFailed(true)} data-testid="public-post-photo" />
+  ) : (
+    <video src={media.src} poster={media.small ?? undefined} controls playsInline preload="metadata" aria-label={media.description ?? `Video by ${name}`} style={style} className={box}
+      onError={() => setFailed(true)} data-testid="public-post-video" />
   )
 }
 
@@ -154,9 +218,9 @@ export function JoinActions({
   const signIn = (
     <Link
       to={`/sign-in?next=${encodeURIComponent(next)}`}
-      className="inline-flex h-11 items-center rounded-full border border-ink-200 bg-white px-5 text-sm font-semibold text-ink-800 hover:bg-ink-50"
+      className="inline-flex h-11 shrink-0 items-center rounded-full border border-ink-200 bg-white px-5 text-sm font-semibold text-ink-800 hover:bg-ink-50"
     >
-      I'm a member: sign in{follow ? ' and follow' : ''}
+      Sign in{follow ? ' and follow' : ''}
     </Link>
   )
   if (!registrationOpen) {
@@ -178,13 +242,13 @@ export function JoinActions({
     )
   }
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="mt-3 flex gap-2">
       {ref_ ? (
-        <Link to={`/register/${ref_}${joinTo ? `?next=${encodeURIComponent(joinTo)}` : ''}`} className="inline-flex h-11 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
-          Join with this invitation
+        <Link to={`/register/${ref_}${joinTo ? `?next=${encodeURIComponent(joinTo)}` : ''}`} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
+          Join Splitpost
         </Link>
       ) : (
-        <a href="https://www.splitpost.ca/join" className="inline-flex h-11 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
+        <a href="https://www.splitpost.ca/join" className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
           Join the waitlist
         </a>
       )}

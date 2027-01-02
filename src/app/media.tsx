@@ -34,6 +34,7 @@ import { ConfirmSheet } from "./confirm";
 import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
+import { REACTION_MAX_SECONDS, originalMaxSeconds } from "./videoPrep";
 import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
 import { useFeaturesState } from "./onboarding";
 import { useDesignV3On } from "./designV2";
@@ -710,7 +711,7 @@ function PhotoComposer({
       removePhoto();
       video?.abort();
       setCover(null);
-      const task = new VideoTask(api, file, "post");
+      const task = new VideoTask(api, file, "post", undefined, undefined, reactionTo ? undefined : (videoStatus ?? undefined));
       setVideo(task);
       void task.start().catch(() => undefined);
       return;
@@ -1198,7 +1199,7 @@ function PhotoComposer({
       {universal && (
         <div className="flex items-start gap-2 rounded-[14px] bg-ink-50 px-3 py-2.5 text-caption leading-normal text-ink-600" data-testid="composer-limits">
           <ShieldCheck className="mt-px size-4 flex-none" aria-hidden="true" />
-          <span>Photos up to 25 MB, videos up to 5 minutes. Every post goes through the same checks as today before it's published.</span>
+          <span>Photos up to 25 MB, videos up to {Math.floor((reactionTo ? REACTION_MAX_SECONDS : originalMaxSeconds(videoStatus?.maxSeconds)) / 60)} minutes. Every post goes through the same checks as today before it's published.</span>
         </div>
       )}
       {!universal && <div className={clsx(!full && "flex justify-end")} data-composer-section="publish">

@@ -36,9 +36,12 @@
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
 // /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
 // 20270130700000: Staging and local only, with the sample media key), /comment-photo and /comment-links (Splitpost v8.3
-// photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos).
+// photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos), /ad-file (the founder's upload
+// of a test ad's picture or video, 20270204000000), /public-post (a shared post, for anyone with its link, 20270206000000: the
+// database decides which posts may be opened).
 import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
+import { settleUnreadBody } from '../_shared/unread-body.ts'
 
 // Which projects this function may serve, and which browser origins may call
 // it there, come only from ../_shared/policy.ts (references generated from
@@ -174,6 +177,22 @@ const deps: Deps = {
       return null
     }
   },
+  async signAdUpload(path) {
+    try {
+      // Storage's own signed upload token for exactly this new path in the ad-creatives bucket.
+      const res = await storage(`/object/upload/sign/ad-creatives/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-upsert': 'false' }, body: '{}' })
+      if (!res.ok) {
+        await res.body?.cancel()
+        return null
+      }
+      const d = (await res.json()) as { token?: unknown; url?: unknown }
+      if (typeof d.token === 'string' && /^[A-Za-z0-9_.-]{20,4096}$/.test(d.token)) return d.token
+      const m = typeof d.url === 'string' ? /[?&]token=([A-Za-z0-9_.-]{20,4096})/.exec(d.url) : null
+      return m ? m[1] : null
+    } catch {
+      return null
+    }
+  },
   async readRange(bucket, path, start, length) {
     try {
       if (bucket !== 'post-videos') return null
@@ -226,8 +245,16 @@ const deps: Deps = {
 
 Deno.serve(async (req) => {
   const headers: Record<string, string> = { ...corsHeaders(role, req.headers.get('origin')), [BUILD_HEADER]: BUILD_ID }
+  const action = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
+  // The browser sends the upload ID with the JPEG. Keep the shared origin policy intact.
+  if (action === 'video-poster' && headers['Access-Control-Allow-Headers']) {
+    headers['Access-Control-Allow-Headers'] += ', x-upload-id'
+  }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'X-Content-Type-Options': 'nosniff' } })
-  const respond = (res: Response) => {
+  // Every answer below goes through here, after its decision is made. A refusal (such as 401) never reads the body, and
+  // an answer sent over an unread body can be lost by the platform, so a small one is read and discarded first.
+  const respond = async (res: Response) => {
+    await settleUnreadBody(req)
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
     res.headers.set('X-Content-Type-Options', 'nosniff')
     return res
@@ -235,9 +262,8 @@ Deno.serve(async (req) => {
   if (!configured) {
     return respond(new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
   }
-  const action = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
   try {
-    return respond(await handle(req, action, deps))
+    return await respond(await handle(req, action, deps))
   } catch {
     log('unexpected_error')
     return respond(new Response(JSON.stringify({ error: 'unknown' }), { status: 500, headers: { 'Content-Type': 'application/json' } }))

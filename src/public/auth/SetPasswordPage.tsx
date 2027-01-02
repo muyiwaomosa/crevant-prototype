@@ -15,6 +15,18 @@ export function passwordProblem(password: string, confirm: string): string | nul
   return null
 }
 
+/**
+ * Why Supabase Auth refused a password (weak_password, with its reasons). "pwned": its exact text is on a public list of
+ * passwords leaked from other sites, however long it is; nothing to do with this member's Splitpost account.
+ */
+export function weakPasswordMessage(err: unknown): string {
+  const reasons = (err as { reasons?: unknown } | null)?.reasons
+  const has = (r: string) => Array.isArray(reasons) && reasons.includes(r)
+  if (has('pwned')) return "This password is on a public list of passwords leaked from other websites, so it's easier to guess. Please choose a different one."
+  if (has('length')) return `Choose a longer password, with at least ${MIN_PASSWORD_LENGTH} characters.`
+  return 'This password is too easy to guess. Please choose a different one.'
+}
+
 /** Choose a password after accepting an invitation or resetting it. Signed-in members only. */
 export function SetPasswordPage() {
   const { client } = useAuth()
@@ -41,7 +53,7 @@ export function SetPasswordPage() {
       navigate('/app', { replace: true, state: { passwordSet: true } })
       return
     }
-    if (err.code === 'weak_password') setError(`Choose a stronger password with at least ${MIN_PASSWORD_LENGTH} characters.`)
+    if (err.code === 'weak_password') setError(weakPasswordMessage(err))
     else if (err.code === 'same_password') setError('Choose a password different from your current one.')
     else setError('We could not save your password. Please try again.')
   }

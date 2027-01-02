@@ -25,8 +25,12 @@ import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
 import { HomeRecommendationsPanel, InvitationLinksPanel, MembershipInterestPanel, ShadowEconomyPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { FounderIntelligencePanel } from './founderIntelligence'
+import { AdCampaignsLink } from './adCampaigns'
+import { AdPreviewPanel, AdTestLink } from './adTestResults'
+import { MonetizationLabLink } from './monetizationLab'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
+import { LongVideoPilotPanel } from './longVideoPilot'
 import { useFeedbackAccess } from './feedback'
 import { simulatedDollars } from './split'
 import { NOT_MEASURED, NO_IDENTITIES, SwipeViews, fmtCount, postInsightsPath } from './postInsights'
@@ -1016,6 +1020,9 @@ export function ControlCenterPage() {
         <Link to="/app/ads" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Advertisers and campaigns
         </Link>
+        <AdTestLink />
+        <AdCampaignsLink />
+        <MonetizationLabLink />
         <Link to="/app/split" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-800">
           Rewards and reconciliation
         </Link>
@@ -1040,10 +1047,12 @@ export function ControlCenterPage() {
         <MembershipInterestPanel />
         <ShadowEconomyPanel />
         <FounderIntelligencePanel />
+        <AdPreviewPanel />
         <SwitchesPanel />
         <GoalsPanel />
         <ActivationPanel />
         <VideoReadinessPanel />
+        <LongVideoPilotPanel />
         <PrivacyRequestsPanel />
       </section>
     </div>

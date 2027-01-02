@@ -260,7 +260,7 @@ describe('the whole pipeline', () => {
   })
 })
 
-// SP-PRODUCT-007 Extended video support: originals follow the server's limit up to 15 minutes; reactions stay at 5.
+// Originals follow the server's limit up to 20 minutes; reactions stay at 5.
 describe('video duration limits', () => {
   it('keeps the existing limit until the server reports a longer one', () => {
     expect(MAX_SECONDS).toBe(300)
@@ -268,18 +268,21 @@ describe('video duration limits', () => {
     expect(originalMaxSeconds(null)).toBe(300)
     expect(originalMaxSeconds(Number.NaN)).toBe(300)
     expect(originalMaxSeconds(300)).toBe(300)
-    // Never below the existing limit, never above 15 minutes, whatever the answer says.
+    // Never below the existing limit, never above 20 minutes, whatever the answer says.
     expect(originalMaxSeconds(120)).toBe(300)
     expect(originalMaxSeconds(3600)).toBe(ORIGINAL_MAX_SECONDS_CEILING)
-    expect(ORIGINAL_MAX_SECONDS_CEILING).toBe(900)
+    expect(ORIGINAL_MAX_SECONDS_CEILING).toBe(1200)
   })
 
-  it('accepts 14:59 and 15:00 and refuses 15:01 once the server allows 15 minutes', () => {
-    const max = originalMaxSeconds(900)
-    expect(max).toBe(900)
-    expect(withinLimit(899, max)).toBe(true)
-    expect(withinLimit(900, max)).toBe(true)
-    expect(withinLimit(901, max)).toBe(false)
+  it('accepts 19:59 and 20:00 and refuses anything longer once the server allows 20 minutes', () => {
+    const max = originalMaxSeconds(1200)
+    expect(max).toBe(1200)
+    expect(withinLimit(1199, max)).toBe(true)
+    expect(withinLimit(1200, max)).toBe(true)
+    // No half-second allowance on a long limit: the server would refuse it after the whole conversion.
+    expect(withinLimit(1200.2, max)).toBe(false)
+    expect(withinLimit(1201, max)).toBe(false)
+    expect(originalMaxSeconds(900)).toBe(900)
   })
 
   it('refuses anything over 5 minutes while the server still says 300 seconds', () => {
@@ -351,10 +354,6 @@ describe('v8.3: the bitrate is chosen from the length, so every video of up to 5
     const five = planVideoBitrate({ seconds: 300, width: 1920, height: 1080, audioBps: TARGET_AUDIO_BPS, maxBytes: STORAGE_FALLBACK_BYTES })
     expect(five).toBeGreaterThan(1_000_000)
     expect(five).toBeLessThan(1_200_000)
-  })
-  it('a 15-minute original (once the server allows it) still fits 110 MB', () => {
-    const v = planVideoBitrate({ seconds: 900, width: 1920, height: 1080, audioBps: TARGET_AUDIO_BPS })
-    expect(expectedBytes(900, v, TARGET_AUDIO_BPS)).toBeLessThanOrEqual(MAX_OUTPUT_BYTES * SIZE_HEADROOM)
   })
   it('counts copied sound at its stated bitrate, unknown copied sound at 256 kbps, and no sound as nothing', () => {
     expect(plannedAudioBps({ audioCodec: 'aac', audioBitsPerSecond: 96_000 })).toBe(96_000)
@@ -459,7 +458,7 @@ describe('v8.3: what members read about video size', () => {
     expect(tooLarge).toMatch(/up to 5 minutes/)
     expect(storage).toMatch(/code VIDEO-SIZE-LIMIT/)
     // The source limit and the length limit are unchanged.
-    expect(messageFor(new AppApiError('video_source_too_large'))).toMatch(/under 2 GB/)
+    expect(messageFor(new AppApiError('video_source_too_large'))).toMatch(/under 2 GB; longer ones, under 6 GB/)
     expect(messageFor(new AppApiError('video_too_long'))).toMatch(/five minutes/)
   })
 })

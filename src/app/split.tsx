@@ -26,6 +26,8 @@ import { CreatorBreakdownPanel } from './splitByCreator'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { ClassicSplitSnapshot } from './splitSnapshot'
 import { GuideEntry, SplitFirstUseTip } from './guideV2'
+import { LivePointsCard } from './v8/livePoints'
+import { YourPath } from './v8/creatorPath'
 
 /**
  * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
@@ -57,7 +59,8 @@ export function MySplitPage() {
   // (designV3.css, .sp3-split-page: display contents, so nothing moves). Off: exactly today's page. The Champions board
   // sits outside .sp3-split-page (whose restyling is for My Split's own sections).
   return v3 ? (
-    <SplitViews champions={champions}>
+    <SplitViews champions={champions} path={features?.creatorPath === true}>
+      <LivePointsCard />
       <div className="sp3-split-page" data-testid="split-v3">
         {page}
       </div>
@@ -67,8 +70,9 @@ export function MySplitPage() {
   )
 }
 
-type SplitView = 'points' | 'champions'
+type SplitView = 'path' | 'points' | 'champions'
 const SPLIT_VIEWS: Array<[SplitView, string]> = [
+  ['path', 'Your path'],
   ['points', 'Your points'],
   ['champions', 'Champions'],
 ]
@@ -77,23 +81,29 @@ const SPLIT_VIEWS: Array<[SplitView, string]> = [
  * v8.2: My Split's two views as the v8 segmented control (WAI-ARIA tabs: arrow keys move between them). The view lives
  * in the address (?view=champions), so Back, a reload and a shared link keep it. The points view stays mounted while
  * hidden, so coming back to it loses nothing, and the tree is the same with or without the views (only the tablist and
- * the board come and go), so the page never remounts when the switches arrive.
+ * the board come and go), so the page never remounts when the switches arrive. Your path (creator_path) comes first and
+ * opens first; a link to a section of Your points (#…) still lands there.
  */
-function SplitViews({ champions, children }: { champions: boolean; children: ReactNode }) {
+function SplitViews({ champions, path, children }: { champions: boolean; path: boolean; children: ReactNode }) {
   const [params, setParams] = useSearchParams()
-  const view: SplitView = champions && params.get('view') === 'champions' ? 'champions' : 'points'
+  const { hash } = useLocation()
+  const views = SPLIT_VIEWS.filter(([id]) => (id === 'path' ? path : id === 'champions' ? champions : true))
+  const tabs = views.length > 1
+  const asked = params.get('view')
+  const first: SplitView = path && !hash && !params.has('face') && !params.has('preview') ? 'path' : 'points'
+  const view: SplitView = views.find(([id]) => id === asked)?.[0] ?? first
   const choose = (v: SplitView) => {
     if (v === view) return
     const next = new URLSearchParams(params)
-    if (v === 'champions') next.set('view', 'champions')
-    else next.delete('view')
+    if (v === views[0][0]) next.delete('view')
+    else next.set('view', v)
     setParams(next)
   }
   return (
     <>
-      {champions && (
+      {tabs && (
         <div role="tablist" aria-label="My Split" className="v8-seg sp3-split-views" data-testid="split-views">
-          {SPLIT_VIEWS.map(([id, label], i) => (
+          {views.map(([id, label], i) => (
             <button
               key={id}
               id={`split-view-tab-${id}`}
@@ -106,7 +116,7 @@ function SplitViews({ champions, children }: { champions: boolean; children: Rea
               onKeyDown={(e) => {
                 if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
                 e.preventDefault()
-                const other = SPLIT_VIEWS[(i + 1) % SPLIT_VIEWS.length][0]
+                const other = views[(i + (e.key === 'ArrowRight' ? 1 : views.length - 1)) % views.length][0]
                 choose(other)
                 document.getElementById(`split-view-tab-${other}`)?.focus()
               }}
@@ -117,10 +127,15 @@ function SplitViews({ champions, children }: { champions: boolean; children: Rea
           ))}
         </div>
       )}
+      {view === 'path' && (
+        <div id="split-view-path" role="tabpanel" aria-labelledby="split-view-tab-path" className="sp3-split-view" data-testid="split-view-path">
+          <YourPath onPoints={() => choose('points')} />
+        </div>
+      )}
       <div
         id="split-view-points"
-        role={champions ? 'tabpanel' : undefined}
-        aria-labelledby={champions ? 'split-view-tab-points' : undefined}
+        role={tabs ? 'tabpanel' : undefined}
+        aria-labelledby={tabs ? 'split-view-tab-points' : undefined}
         hidden={view !== 'points'}
         className="sp3-split-view"
         data-testid="split-view-points"

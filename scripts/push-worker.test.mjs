@@ -40,6 +40,16 @@ test('shows what came, and something even when nothing readable did', async () =
   for (const s of w.shown.slice(1)) assert.deepEqual([s.title, s.data.url], ['New on Splitpost', '/app'])
 })
 
+test('the picture of the post takes the place of the logo; anything but a signed link to our own photos or covers is ignored', async () => {
+  const w = load()
+  const base = `https://${'a'.repeat(20)}.supabase.co/storage/v1/object/sign`
+  const good = [`${base}/post-photos/m/p-feed.jpg?token=x`, `${base}/post-videos/m/p-poster.jpg?token=x`]
+  const bad = ['https://example.com/x.jpg', `${base}/avatars/x.jpg`, `http://${'a'.repeat(20)}.supabase.co/storage/v1/object/sign/post-photos/x`, 'javascript:alert(1)', 5, undefined]
+  for (const picture of [...good, ...bad]) await w.fire('push', { data: { json: () => ({ title: 'T', picture }) } })
+  assert.deepEqual(w.shown.map((s) => s.icon), [...good, ...bad.map(() => '/media/brand/app-icon-192.png')])
+  assert.ok(w.shown.every((s) => s.badge === '/media/brand/notification-badge.png'), 'the small Splitpost mark stays')
+})
+
 test('a tap goes to the open app, or opens it; never anywhere else', async () => {
   const sent = []
   const app = { url: 'https://app.splitpost.ca/app/discover', focus: async () => {}, postMessage: (m) => sent.push({ ...m }) }

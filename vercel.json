@@ -2,6 +2,21 @@
   "buildCommand": "npm run build",
   "rewrites": [
     {
+      "source": "/p/:id([0-9a-f-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(WhatsApp/.*|.*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|redditbot|Pinterestbot|SkypeUriPreview).*)"
+        },
+        {
+          "type": "host",
+          "value": "app.splitpost.ca"
+        }
+      ],
+      "destination": "/api/link-preview?id=:id"
+    },
+    {
       "source": "/((?!media/|assets/|favicon).*)",
       "destination": "/index.html"
     },

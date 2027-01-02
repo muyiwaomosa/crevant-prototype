@@ -53,6 +53,26 @@ function deps(v: Vapid): Deps {
         return 0
       }
     },
+    async sign(bucket, paths, seconds) {
+      try {
+        // Only the two media buckets, spelled out.
+        const res = await fetch(`${url}/storage/v1${bucket === 'post-videos' ? '/object/sign/post-videos' : '/object/sign/post-photos'}`, {
+          method: 'POST', headers: { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expiresIn: seconds, paths }), signal: AbortSignal.timeout(3000),
+        })
+        if (!res.ok) {
+          await res.body?.cancel()
+          return null
+        }
+        const out: Record<string, string> = {}
+        for (const r of (await res.json()) as Array<{ path?: string; signedURL?: string | null; error?: string | null }>) {
+          if (r.path && r.signedURL && !r.error) out[r.path] = `${url}/storage/v1${r.signedURL}`
+        }
+        return out
+      } catch {
+        return null
+      }
+    },
     vapid: v,
     workerKeyMatches(presented) {
       if (workerKey.length < 32 || presented.length !== workerKey.length) return false

@@ -170,10 +170,10 @@ function Card({ post, reaction, body, editing, watch, menu, plainMenu, when, vie
         <div className="v8f-acts" data-testid="post-actions">
           {like}
           {comment}
+          {reactTo && <V8HomeReact post={reactTo} identityOn={identityOn} onUse={onReactUse} />}
           {repost}
           {save}
           {share}
-          {reactTo && <V8HomeReact post={reactTo} identityOn={identityOn} onUse={onReactUse} />}
         </div>
         {frame && !written && words !== '' && (
           <Link to={`/app/post/${post.id}`} className="v8f-cap">

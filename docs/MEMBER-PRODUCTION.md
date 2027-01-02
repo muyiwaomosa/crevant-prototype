@@ -480,6 +480,140 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
   migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
 
+## Pending founder step: Member Privacy Notice 1.10-interim and Terms of Service 1.2-interim (shared posts)
+
+**Status: pending.** The founder approved the wording on January 2, 2027. Both are published, effective January 2, 2027, by the PR
+that adds this entry; the 1.9 and 1.1 texts are kept in `docs/policies/interim-1.0/archive`. Until step 2 runs, the app keeps
+offering the versions member Production requires (`docs/policies/PUBLISHING.md`, R1.9).
+
+**Order.** First the database release of 20270206000000, then post-media (`docs/SHARED-POSTS.md`), and
+`app.splitpost.ca/member-privacy` shows "Version 1.10-interim, effective January 2, 2027". Then, in the SQL Editor of member
+Production (`splitpost-members-production`), in one sitting. Community Standards, Rewards Rules and every other switch are unchanged.
+
+0. Read-only, before: expect Terms 1.1-interim, privacy 1.9-interim, and 1.5-interim to 1.9-interim for Champions. Stop if they differ.
+
+   ```sql
+   select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+1. Add 1.10-interim to the notices that disclose Community Champions (that section is unchanged), so no one who accepts
+   it drops out of Champions.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim','1.9-interim','1.10-interim'], 'Member Privacy Notice 1.10-interim keeps the Community Champions section unchanged (published January 2, 2027)');
+   ```
+
+2. Require both (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then asked to accept them before continuing.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.2-interim', '1.10-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.10-interim and Terms 1.2-interim (shared posts, pictures in notifications) published January 2, 2027');
+   ```
+
+3. Read-only, after: expect versions_match true and the six versions for Champions.
+
+   ```sql
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.2-interim","privacy":"1.10-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+          (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+4. Open shared posts to people without an account. Only posts of creators who accepted both documents open.
+
+   ```sql
+   select ops.set_public_previews('founder', true, 'Shared posts: Privacy Notice 1.10-interim and Terms 1.2-interim are required');
+   ```
+
+5. Deploy and verify push-notifications, so notifications show the post's picture.
+
+A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+
+## Pending founder step: Member Privacy Notice 1.9-interim (real businesses, Discover and videos)
+
+**Status: pending.** The founder approved the wording on December 31, 2026 and reported pesa's permission the same day; the details go on
+record in Control Center, Ad campaigns, before any of its ads can be on. The notice is published, effective December 31, 2026,
+by the PR that adds this entry; the 1.8 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.8-interim.md`. Until step 2
+runs, the app keeps offering 1.8-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
+
+**Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.9-interim, effective
+December 31, 2026". Then, in the SQL Editor of member Production (`splitpost-members-production`), in one sitting. This turns
+no ads on: no migration, switch or economic rule changes here; Terms, Community Standards and Rewards Rules are unchanged.
+
+0. Read-only, before: expect privacy 1.8-interim, and 1.5-interim to 1.8-interim for Champions. Stop if they differ.
+
+   ```sql
+   select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+1. Add 1.9-interim to the notices that disclose Community Champions (that section is unchanged), so no one who accepts
+   it drops out of Champions. The call sets the whole list; a version already listed keeps its first approval.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim','1.9-interim'], 'Member Privacy Notice 1.9-interim keeps the Community Champions section unchanged (published December 31, 2026)');
+   ```
+
+2. Require Member Privacy Notice 1.9-interim (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then
+   asked to accept it before continuing.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.9-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.9-interim (test ads for real businesses, on Discover and in videos) published December 31, 2026');
+   ```
+
+3. Read-only, after: expect privacy 1.9-interim, versions_match true, and the five versions for Champions.
+
+   ```sql
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.9-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+          (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+A follow-up PR records the run in the evidence log and in `config/member-production-policies.json`.
+
+## Founder step done: Member Privacy Notice 1.8-interim (test ads)
+
+**Status: done.** The founder ran steps 0 to 3 below on member Production on December 30, 2026 and reported
+`versions_match` true: privacy 1.8-interim is required and the other three versions are unchanged. The live app was
+answered the same required versions at 21:52 UTC. `config/member-production-policies.json` records it (evidence log
+below). The text below is kept as it was written for the run.
+
+The founder approved the wording on December 30, 2026. It is published, effective December 30, 2026,
+by PR #504 (dated December 31) and PR #506 (dated December 30, for same-day activation); the 1.7 text is kept in `archive/MEMBER-PRIVACY-NOTICE-1.7-interim.md`. Until step 2
+runs, the app keeps offering 1.7-interim, as member Production requires it (`docs/policies/PUBLISHING.md`, R1.9).
+
+**Order.** After the deploy is verified: `app.splitpost.ca/member-privacy` shows "Version 1.8-interim, effective
+December 30, 2026". Then, in the SQL Editor of member Production (`splitpost-members-production`), in one sitting. This turns
+no ads on: no migration, switch or economic rule changes here; Terms, Community Standards and Rewards Rules are unchanged.
+
+0. Read-only, before: expect privacy 1.7-interim, and 1.5-interim, 1.6-interim and 1.7-interim for Champions. Stop if
+   they differ.
+
+   ```sql
+   select public.app_required_policies(), (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+1. Add 1.8-interim to the notices that disclose Community Champions (that section is unchanged), so no one who accepts
+   it drops out of Champions. The call sets the whole list; a version already listed keeps its first approval.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim','1.7-interim','1.8-interim'], 'Member Privacy Notice 1.8-interim keeps the Community Champions section unchanged (test ads, published December 30, 2026)');
+   ```
+
+2. Require Member Privacy Notice 1.8-interim (actor, Terms, Privacy, Standards, Rewards, reason). Every member is then
+   asked to accept it before continuing.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.8-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.8-interim (test ads) published December 30, 2026');
+   ```
+
+3. Read-only, after: expect privacy 1.8-interim, versions_match true, and the four versions for Champions.
+
+   ```sql
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.8-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match,
+          (select array_agg(version order by version) from ops.champions_privacy_versions) as champions;
+   ```
+
+The run is recorded in the evidence log below and in `config/member-production-policies.json`.
+
 ## Founder step done: Member Privacy Notice 1.7-interim (phone notifications)
 
 **Status: done.** The founder ran steps 1 and 2 below on member Production on December 30, 2026 and confirmed step 3:
@@ -743,3 +877,18 @@ connection strings.
 | 2026-12-30 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim, 1.6-interim and 1.7-interim | founder, SQL Editor; read-only confirmation by the founder, as reported by the founder | | Confirmed for all three versions. The founder's report gives no event time for this step |
 | 2026-12-30 | `push_notifications` turned on, and delivery to a real phone | founder, Control Center and their own phone; as reported by the founder | | A real notification arrived. The report does not name the kind of phone, so delivery is not yet recorded for both iPhone and Android |
 | 2026-12-30 | Record: `appliedThrough` 20270131990000 (the plan, release and check runs above); the four entries of the applied migration removed from `config/rpc-ahead-of-production.json` (`app_push_state`, `app_push_save`, `app_push_device_add`, `app_push_device_remove`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-push-ledger`; the push-notifications v1 ledger entry; the policy requirements record (privacy 1.7-interim) | this PR | | |
+| 2026-12-30 | Release of 20270201000000, first try | [run 52820374306](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52820374306) | `774482e` | Stopped at the gate, before any connection: the backup box was not ticked. Nothing changed |
+| 2026-12-30 | **Release of 20270201000000** (test ads, PR #503, `ad_test` created off) | [run 52820649435](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52820649435) | `774482e` | Success. Plan: not yet applied and would push exactly 20270201000000; member checks passed (1 skipped: 159, its migration not yet applied; 19 held). Apply: exactly 20270201000000 applied; member Production checks passed (0 skipped, 19 held), 159 included (switch off) |
+| 2026-12-30 | Champions privacy versions: `ops.set_champions_privacy_versions` with 1.5-interim, 1.6-interim, 1.7-interim and 1.8-interim | founder, SQL Editor; as reported by the founder | | Run. The founder's report gives no event time for this step |
+| 2026-12-30 | Policy requirements (test ads): `ops.set_policy_requirements` with Terms 1.1-interim, Privacy 1.8-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.7-interim, the other three unchanged. Notice published by PR #504 and dated December 30 by PR #506 first | founder, SQL Editor; read-only confirmation by the founder (`versions_match` true), and `public.app_required_policies()` as answered to the live app (1.7-interim at 21:47 UTC, 1.8-interim at 21:52 UTC) | | Required. Existing members accept 1.8-interim on the in-app policy update screen |
+| 2026-12-30 | Record: `appliedThrough` 20270201000000 (the release run above); the six entries of the applied migration removed from `config/rpc-ahead-of-production.json` (`app_ad_test`, `app_ad_test_mark`, `app_ad_test_shown`, `app_ad_test_visit`, `app_founder_ad_test`, `app_founder_ad_test_save`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-ad-test-ledger`; the policy requirements record (privacy 1.8-interim). `ad_test` is the founder's to turn on in Control Center; its state is not recorded here | this PR | | |
+| 2026-12-31 | **Release of 20270202000000** (video measurement and the Monetization Lab, PR #509, `video_measurement` created off) | [run 52982828460](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52982828460) | `a686654` | Success. Plan: not yet applied and would push exactly 20270202000000; member checks passed (1 skipped: 160, its migration not yet applied; 19 held). Apply: exactly 20270202000000 applied; member Production checks passed (0 skipped, 19 held), 160 included |
+| 2026-12-31 | **Release of 20270203000000** (20 minute video pilot, PR #510, `long_videos` created off) | [run 52990471919](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52990471919) | `7b2fc5a` | Success. Plan: not yet applied and would push exactly 20270203000000; member checks passed (1 skipped: 161, its migration not yet applied; 19 held). Apply: exactly 20270203000000 applied; member Production checks passed (0 skipped, 19 held), 161 included |
+| 2026-12-31 | Check after the apply | [run 52992466704](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52992466704) | `7b2fc5a` | Passed: nothing pending; member checks passed, 0 skipped, 19 held |
+| 2026-12-31 | post-media v15 deployed by the founder with check run 52992466704 and verified | [run 52996452317](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/52996452317) | `7b2fc5a` | 456 passed, 0 failed; version 15 as observed and posted by deploy.mjs. No Staging deploy |
+| 2026-12-31 | **Release of 20270204000000 and 20270205000000** (test advertisers and campaigns, PR #512, no new switch and every ad for a real business created off; test ads in videos, PR #515, `ad_test_video` created off) | [run 53018031860](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/53018031860) | `025ac8d` | Success. Plan: not yet applied and would push exactly 20270204000000 and 20270205000000; member checks passed (2 skipped: 162 and 163, their migrations not yet applied; 19 held). Apply: exactly 20270204000000 and 20270205000000 applied; member Production checks passed (0 skipped, 19 held), 162 and 163 included |
+| 2026-12-31 | Check after the apply | [run 53020218861](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/53020218861) | `025ac8d` | Passed: nothing pending; member checks passed, 0 skipped, 19 held |
+| 2026-12-31 | post-media v16 deployed by the founder with check run 53020218861; **not verified** | [run 53022912378](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/53022912378) | `025ac8d` | Failed twice, 455 of 456 each time: one cleanup POST without a session got 504 instead of 401. Not in the ledger (`docs/function-evidence-log.md`). Replaced by v17 |
+| 2026-12-31 | Check after the apply | [run 53030427488](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/53030427488) | `88e9ef9` | Passed: nothing pending; member checks passed, 0 skipped, 19 held |
+| 2026-12-31 | post-media v17 (the unread request body fix, PR #517) deployed by the founder with check run 53030427488 and verified | [run 53033337389](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/53033337389) | `88e9ef9` | Attempts 1, 2 and 3: 456 passed, 0 failed each; version 17 as observed and posted by deploy.mjs. No Staging deploy |
+| 2026-12-31 | Record: `appliedThrough` 20270205000000 (the three release runs above); the 15 entries of the applied migrations removed from `config/rpc-ahead-of-production.json`, every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-video-ledger`; the post-media v15 and v17 ledger entries. No policy requirement changed: privacy stays 1.8-interim, and Privacy Notice 1.9 is not published. The switches are the founder's; their state is not recorded here | this PR |  |  |

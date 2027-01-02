@@ -690,6 +690,35 @@ begin
     expected := expected || array['public.app_push_state(text)', 'public.app_push_save(boolean,boolean,boolean,boolean,boolean,boolean,boolean,boolean)',
                                   'public.app_push_device_add(text,text,text,text)', 'public.app_push_device_remove(text)'];
   end if;
+  -- Test ads in the feed (20270201000000): the caller's own (members only, needs ad_test and the notice) and the founder's
+  -- totals and settings (founder only inside); tested in 999991_ad_test, checked in 159.
+  if to_regprocedure('public.app_ad_test()') is not null then
+    expected := expected || array['public.app_ad_test()', 'public.app_ad_test_shown(uuid,text,integer)', 'public.app_ad_test_mark(uuid,text)',
+                                  'public.app_ad_test_visit(uuid,integer)', 'public.app_founder_ad_test(integer)',
+                                  'public.app_founder_ad_test_save(integer,integer,integer,integer,integer,integer)'];
+  end if;
+  -- Video measurement (20270202000000): the app's report of a play (members only, needs video_measurement; keeps no member) and the
+  -- founder's totals and assumptions (founder only inside); tested in 999992_video_measurement, checked in 160.
+  if to_regprocedure('public.app_founder_video_lab(integer)') is not null then
+    expected := expected || array['public.app_video_play(uuid,uuid,boolean,bigint,bigint,integer,integer)', 'public.app_founder_video_lab(integer)',
+                                  'public.app_founder_video_lab_save(integer,integer,integer,integer,numeric,numeric,date)'];
+  end if;
+  -- Longer videos pilot (20270203000000): the founder's list (founder only inside); tested in 999993_long_video_pilot, checked in 161.
+  if to_regprocedure('public.app_founder_long_videos()') is not null then
+    expected := expected || array['public.app_founder_long_videos()', 'public.app_founder_long_video_member(text,boolean)'];
+  end if;
+  -- Ad campaigns (20270204000000): one member function (counts a shown test ad) and the founder's side; tested in 999994_ad_campaigns, checked in 162.
+  if to_regprocedure('public.app_founder_ad_campaigns(integer)') is not null then
+    expected := expected || array['public.app_ad_test_placed(uuid,text,integer,text)', 'public.app_founder_ad_campaigns(integer)', 'public.app_founder_ad_advertiser_save(uuid,text,boolean,text)', 'public.app_founder_ad_campaign_save(jsonb)', 'public.app_founder_ad_discover(boolean)'];
+  end if;
+  -- Video ads (20270205000000): where they go for the caller, what happened to one, and the founder's side; tested in 999995_video_ads, checked in 163.
+  if to_regprocedure('public.app_founder_ad_video(integer)') is not null then
+    expected := expected || array['public.app_ad_video(uuid,boolean)', 'public.app_ad_video_shown(uuid,uuid,text,integer)', 'public.app_ad_video_mark(uuid,text,integer)', 'public.app_founder_ad_video(integer)', 'public.app_founder_ad_video_save(integer,integer)'];
+  end if;
+  -- The creator path and active points (20270207000000): the caller's own totals; tested in 999997_creator_path, checked in 165.
+  if to_regclass('sim.active_points') is not null then
+    expected := expected || array['public.app_active_points()', 'public.app_my_creator_path()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
@@ -1026,8 +1055,9 @@ begin
                    or (id = 'ad-creatives' and name = 'ad-creatives' and public is true and file_size_limit = 8388608
                        and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'video/mp4']
                        and pg_catalog.to_regprocedure('ads.creative_ready(uuid)') is not null)
-                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB.
-                   or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = 115343360
+                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB
+                   -- (250 MiB with the pilot of longer videos, 20270203000000).
+                   or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = case when pg_catalog.to_regprocedure('public.app_founder_long_videos()') is null then 115343360 else 262144000 end
                        and allowed_mime_types = array['video/mp4', 'image/jpeg'] and pg_catalog.to_regclass('ops.video_device_tests') is not null)
                    -- Profile covers (20261231500000): the private profile-covers bucket, JPEG only, at most 300 KB.
                    or (id = 'profile-covers' and name = 'profile-covers' and public is false and file_size_limit = 307200

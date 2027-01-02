@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { notePolicyRefusal } from './policyRefusal'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
+import { isAdAddress, type TestAdCopy, type VideoAdCopy } from './testAds'
 import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
 import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
 import { toFounderGlance, type FounderGlance } from './founderGlanceModel'
@@ -398,7 +400,7 @@ export type CliqueLatest = { at: Record<string, string> }
 export type SupportChoice = 'not_sure' | `usd_${number}`
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
 /** The wording members see in Settings (v2: on by default, BL-006, 20261222000000). */
-export const PREVIEW_WORDING_VERSION = 'previews-v2'
+export const PREVIEW_WORDING_VERSION = 'previews-v3'
 export const SUPPORT_CHOICES: Array<{ value: SupportChoice; label: string }> = [
   { value: 'usd_3', label: '$3 a month' },
   { value: 'usd_5', label: '$5 a month' },
@@ -1228,6 +1230,18 @@ export type Features = {
   commentPhotos?: boolean
   /** Phone notifications (push_notifications, 20270131990000; created off, absent means off). pushState then says whether this member can have them. */
   pushNotifications?: boolean
+  /** Test ads in the feed (ad_test, 20270201000000; created off, absent means off). adTest then says whether this member is shown them. */
+  adTest?: boolean
+  /** Video measurement (video_measurement, 20270202000000; created off, absent means off): videoMeasure.ts reports each play. */
+  videoMeasurement?: boolean
+  /** Test ads in videos (ad_test_video, 20270205000000; created off, absent means off): v8/videoAds.tsx. */
+  adTestVideo?: boolean
+  /** Your path in My Split (creator_path, 20270207000000; created off; the server answers true for the founder while it is off). */
+  creatorPath?: boolean
+  /** Active points counting now (active_points, 20270207000000; created off; the server also needs the documents that describe it). */
+  activePoints?: boolean
+  /** The database has active points at all, so points earned before they were switched off still show. */
+  activePointsAvailable?: boolean
   /**
    * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
    * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
@@ -1656,6 +1670,165 @@ export type SwitchFeature =
   /** Splitpost v8.3 (20270131980000): one photo in a comment or reply (created off; on only after privacy notice 1.6). */
   | 'comment_photos'
   | 'push_notifications'
+  /** Test ads in the feed (20270201000000): made up ads, counted (created off; on only after privacy notice 1.8). */
+  | 'ad_test'
+  /** Watch time and delivery of videos, in totals (20270202000000; created off). */
+  | 'video_measurement'
+  | 'long_videos'
+  /** Test ads in videos (20270205000000; created off; shown only to members on privacy notice 1.9). */
+  | 'ad_test_video'
+  /** Your path in My Split (20270207000000; created off; the founder sees it while it is off). */
+  | 'creator_path'
+  /** Points for views, Clique additions, comments and coming back (20270207000000; created off; needs Rewards Rules 1.6 and Privacy Notice 1.11). */
+  | 'active_points'
+export type ActivePointsKind = 'view' | 'clique' | 'comment' | 'return'
+export const ACTIVE_POINTS_KINDS: readonly ActivePointsKind[] = ['view', 'clique', 'comment', 'return']
+/** One way to earn: what each is worth, how many count in a day, and this member's own totals. */
+export type ActivePointsLine = { each: number; aDay: number; points: number; times: number; today: number; timesToday: number }
+/** The member's own active points (app_active_points): simulated, totals only. `earning` false: nothing new counts, what was earned stays. */
+export type ActivePoints = { earning: boolean; total: number; today: number; kinds: Record<ActivePointsKind, ActivePointsLine> }
+/** The member's own path (app_my_creator_path): totals only. `regulars` is null while fewer than `few`. */
+export type CreatorPath = {
+  few: number
+  postsThisWeek: number
+  hasPosted: boolean
+  weeks: number
+  weeksGoal: number
+  regulars: number | null
+  regularsGoal: number
+  supportersGoal: number
+  followers: number
+  newFollowers: number
+  clique: number
+  waiting: number
+  waitingPost: string | null
+}
+/** One play of a video so far (videoMeasure.ts): reported again as it goes on, each time with the whole play. */
+export type VideoPlayReport = { id: string; post: string; /** A reaction's clip at this place, else the post's video. */ piece: number | null; chosen: boolean; watchedMs: number; loadedMs: number; /** Bit m: it played through minute m. */ passed: number }
+/** Totals of one video length. By the ad rules (20270205000000): 1 under 3 minutes, 2 from 3, 3 from 8, 4 from 15. Before it: from 0, 1, 5 and 10 minutes. */
+export type VideoLabBand = {
+  band: 1 | 2 | 3 | 4
+  plays: number
+  chosen: number
+  /** Seconds, all plays and chosen ones. */
+  watched: number
+  watchedChosen: number
+  /** Estimated delivery. */
+  bytes: number
+  /** Places a video ad could have gone: before the video, and at breaks in it. */
+  beforeAds: number
+  breakAds: number
+  /** The published videos of this length. */
+  videos: number
+  fileBytes: number
+  fileSeconds: number
+}
+export type VideoLabSettings = { cpmCents: number; fill: number; creator: number; watch: number; usdPerGb: number; cadPerUsd: number; rateDate: string }
+export type LongVideoPilot = { on: boolean; members: Array<{ username: string; displayName: string; videos: number; usedBytes: number }> }
+/** Test ads in videos (20270205000000): where in the video, in whole minutes, and the ads that take turns there. */
+export type VideoAdPlan = { spots: number[]; ads: VideoAdCopy[] }
+export type VideoAdSettings = { /** Ads in 1 of this many videos that can carry them. */ oneIn: number; /** At most this many during a video. */ breaks: number }
+export type VideoAdCounts = { started: number; finished: number; skipped: number; clicks: number; members: number }
+/** Founder: test ads in videos in totals, genuine members only; each place and ad from 10 members. */
+export type VideoAdReport = VideoAdCounts & {
+  on: boolean
+  settings: VideoAdSettings
+  /** Campaigns that are on and have their video. */
+  ready: number
+  since: string | null
+  shown: number
+  viewed: number
+  /** After how many seconds, on average. */
+  skippedAt: number
+  hidden: number
+  failed: number
+  /** Over 30 minutes old, and of those the ones where the member left before it played, while it played, or right after it. */
+  settled: number
+  leftBefore: number
+  leftDuring: number
+  leftAfter: number
+  /** Estimated delivery of the ads themselves. */
+  bytes: number
+  /** 0: before the video. 1: during it. */
+  bySpot: Array<VideoAdCounts & { spot: 0 | 1 }>
+  byAd: Array<VideoAdCounts & { ad: string }>
+}
+export type VideoLabReport = { on: boolean; /** Lengths and chances by the rules of 20270205000000. */ tiers?: boolean; since: string | null; bands: VideoLabBand[]; team: { plays: number; watched: number; bytes: number }; settings: VideoLabSettings }
+/** The test ads for one member: whether they are shown any (the ad free group isn't), after how many posts, and the ones they hid. */
+export type AdTestState = {
+  show: boolean
+  every: number
+  hidden: string[]
+  /** The founder's campaigns this member may be shown (20270204000000); absent on a database without them. */
+  ads?: TestAdCopy[]
+  /** Whether they also show on Discover. */
+  discover?: boolean
+}
+/** Test advertisers and campaigns (20270204000000), for the founder. */
+export type AdAdvertiser = { id: string; name: string; madeUp: boolean; permission: string | null; permissionAt: string | null }
+export type AdCampaignDraft = {
+  /** What it is counted by; null for a new one. */
+  ad: string | null
+  advertiser: string
+  headline: string
+  body: string
+  cta: string
+  url: string
+  image: string
+  imageAlt: string
+  video: string
+  enabled: boolean
+}
+export type AdCampaign = Omit<AdCampaignDraft, 'ad'> & { ad: string; madeUp: boolean; name: string; imageReady: boolean; videoReady: boolean; /** As a member gets it. */ copy: TestAdCopy }
+export type AdPlaceResult = { ad: string; place: 'home' | 'discover'; shown: number; viewed: number; clicks: number; hidden: number; members: number }
+export type AdCampaigns = {
+  discover: boolean
+  advertisers: AdAdvertiser[]
+  campaigns: AdCampaign[]
+  /** In the ad-creatives bucket. */
+  files: Array<{ path: string; type: string | null }>
+  /** Genuine members only, each ad and place from 10 members. */
+  results: AdPlaceResult[]
+}
+/** What the founder sets: how often, the ad free group, and the assumptions of the simulation (money in cents, shares in percent). */
+export type AdTestSettings = { every: number; control: number; cpmCents: number; cpcCents: number; creator: number; fanPool: number }
+export type AdTestGroup = {
+  members: number
+  visits: number
+  seconds: number
+  /** Likes, comments, reposts and saves. */
+  actions: number
+  views: number
+  day1Due: number
+  day1Back: number
+  day7Due: number
+  day7Back: number
+}
+/** Test ads in the feed, in totals (genuine members only; per ad and per group only from 10 members). */
+export type AdTestReport = {
+  on: boolean
+  since: string | null
+  /** Members who had at least one in view. */
+  members: number
+  /** Impressions: some of it came on screen. */
+  shown: number
+  /** Viewable impressions: half of it on screen for a second. */
+  viewed: number
+  clicks: number
+  passed: number
+  hidden: number
+  /** Viewable ones over 30 minutes old, and those after which nothing more happened. */
+  settled: number
+  abandoned: number
+  /** First views of posts during visits counted here: everyone's, and those of members who are shown ads. */
+  contentViews: number
+  contentViewsAds: number
+  byAd: Array<{ ad: string; shown: number; viewed: number; clicks: number; hidden: number }> | null
+  groups: { ads: AdTestGroup; control: AdTestGroup } | null
+  settings: AdTestSettings
+  everySince: string | null
+  controlSince: string | null
+}
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -2216,6 +2389,48 @@ export interface AppApi {
   savePush?(choices: Partial<PushChoices>): Promise<void>
   addPushDevice?(device: { endpoint: string; p256dh: string; auth: string }, timeZone: string | null): Promise<void>
   removePushDevice?(endpoint: string): Promise<void>
+  /**
+   * Test ads in the feed (20270201000000, awaiting its own member Production release). adTest: null when the database
+   * doesn't have them, the switch is off or this member hasn't accepted a notice that covers them; what they are shown
+   * otherwise. Recording one never throws: a count that is lost is lost, Home is not disturbed.
+   */
+  adTest?(): Promise<AdTestState | null>
+  /** `place`: only for the founder's campaigns, on a database that has them. */
+  adTestShown?(id: string, ad: string, slot: number, place?: 'home' | 'discover'): Promise<void>
+  adTestMark?(id: string, what: 'view' | 'click' | 'pass' | 'stay' | 'hide'): Promise<void>
+  /** Splitpost is open: how many seconds of this visit so far. */
+  adTestVisit?(id: string, seconds: number): Promise<void>
+  /** Founder: what happened to the test ads, in totals. Null when the database doesn't have them. */
+  founderAdTest?(days: number): Promise<AdTestReport | null>
+  founderAdTestSave?(s: AdTestSettings): Promise<void>
+  /** Founder: test advertisers and campaigns (20270204000000, awaiting its own member Production release). Null when the database doesn't have them. */
+  founderAdCampaigns?(days: number): Promise<AdCampaigns | null>
+  founderAdAdvertiserSave?(a: { id: string | null; name: string; madeUp: boolean; permission: string }): Promise<string>
+  founderAdCampaignSave?(c: AdCampaignDraft): Promise<string>
+  /** Puts a picture or video in the ad-creatives bucket through post-media/ad-file; its path there. */
+  founderAdFile?(file: File): Promise<string>
+  founderAdDiscover?(on: boolean): Promise<void>
+  /** Video measurement (20270202000000, awaiting its own member Production release). Never throws: a lost report is lost. */
+  videoPlay?(r: VideoPlayReport): Promise<void>
+  /** Founder: the Monetization Lab's totals and assumptions. Null when the database doesn't have them. */
+  founderVideoLab?(days: number): Promise<VideoLabReport | null>
+  founderVideoLabSave?(s: VideoLabSettings): Promise<void>
+  /** Active points and Your path (20270207000000, awaiting their own member Production release): null when the database doesn't have them or they are off. */
+  activePoints?(): Promise<ActivePoints | null>
+  creatorPath?(): Promise<CreatorPath | null>
+  /**
+   * Test ads in videos (20270205000000, awaiting its own member Production release). adVideo: null when the database doesn't have
+   * them; `preview` answers the founder only, and is never counted. Recording one never throws.
+   */
+  adVideo?(post: string, preview: boolean): Promise<VideoAdPlan | null>
+  adVideoShown?(id: string, post: string, ad: string, spot: number): Promise<void>
+  adVideoMark?(id: string, what: 'start' | 'view' | 'finish' | 'skip' | 'click' | 'hide' | 'went_on' | 'fail', seconds?: number): Promise<void>
+  /** Founder: null when the database doesn't have them. */
+  founderAdVideo?(days: number): Promise<VideoAdReport | null>
+  founderAdVideoSave?(s: VideoAdSettings): Promise<void>
+  /** Longer videos pilot (20270203000000), founder only: who may post up to 20 minutes; null on a database without it. */
+  founderLongVideos?(): Promise<LongVideoPilot | null>
+  founderLongVideoMember?(username: string, allowed: boolean): Promise<void>
   /**
    * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
    * repeat a post), and what the tabs can count. Null when the database doesn't have them.
@@ -2829,6 +3044,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 export class AppApiError extends Error {
   /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
   sqlstate?: string
+  /** For video_too_long and video_too_large: this member's limit, when it is longer than five minutes. */
+  videoMaxSeconds?: number
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -3023,6 +3240,10 @@ const MESSAGES: Record<string, string> = {
   not_tester: 'Only the founder and testers can run the video device test.',
   // v8.3: the app now fits every video of up to 5 minutes under the limit as it gets it ready, so this is only seen when
   // even that couldn't (never for a normal phone video). The words say what the member can do; no file sizes.
+  ad_name_taken: 'There is already an advertiser with that name.',
+  ad_address: 'A real business needs its web address. A made up one has none.',
+  ad_permission_needed: "Record the business's permission first. Its ads can't be turned on without it.",
+  ad_file_missing: "The ad's picture isn't there yet, or isn't a JPEG, PNG or WebP. Add it first.",
   video_too_large: "That video is too large to post, even after we made it smaller. Videos can be up to 5 minutes. Please trim it or choose another one.",
   // v8.3: Storage refused a file the database allowed (its project-wide upload limit is lower), even after the app made
   // it fit under 50 MB. The code lets the founder find it.
@@ -3035,7 +3256,9 @@ const MESSAGES: Record<string, string> = {
   segment_point_outside: 'A moment you chose is past the end of the original.',
   pauses_too_close: 'Leave at least a second between pauses.',
   segments_too_long: 'Your clips together can run up to 5 minutes.',
-  video_quota: "You've used your 1 GB of video. Delete an older video post to add a new one.",
+  pilot_full: 'The pilot is full: up to 10 members. Remove someone first.',
+  member_not_found: "There is no active member with that username.",
+  video_quota: "You've used all your space for videos. Delete an older video post to add a new one.",
   video_codec: "That video couldn't be used. Please choose another one.",
   video_dimensions: "That video couldn't be used. Please choose another one.",
   video_size: 'Something went wrong with that video. Please add it again.',
@@ -3043,7 +3266,7 @@ const MESSAGES: Record<string, string> = {
   not_mp4: "That video couldn't be used. Please choose another one.",
   upload_missing: "The upload didn't finish. Please add the video again.",
   video_upload_failed: "We couldn't upload your video right now. Please try again.",
-  video_source_too_large: 'That video is too large to prepare here. Please choose one under 2 GB.',
+  video_source_too_large: 'That video is too large to prepare here. Please choose a smaller one: up to 5 minutes, under 2 GB; longer ones, under 6 GB.',
   video_not_supported: "This browser can't prepare videos. Please update it, or try Chrome or Safari.",
   video_hevc: "This phone saved the video in a format (HEVC) this browser can't convert. In your camera settings choose Most Compatible (iPhone) or turn off HEVC (Android), record again, and try once more.",
   video_not_readable: "We couldn't read that video. Please choose another one.",
@@ -3058,6 +3281,9 @@ const MESSAGES: Record<string, string> = {
 
 export function messageFor(error: unknown): string {
   const code = error instanceof AppApiError ? error.code : 'unknown'
+  const minutes = error instanceof AppApiError && error.videoMaxSeconds ? Math.floor(error.videoMaxSeconds / 60) : 0
+  if (minutes > 5 && code === 'video_too_long') return `That video is longer than ${minutes} minutes. Please trim it and try again.`
+  if (minutes > 5 && code === 'video_too_large') return MESSAGES.video_too_large.replace('up to 5 minutes', `up to ${minutes} minutes`)
   return MESSAGES[code] ?? MESSAGES.unknown
 }
 
@@ -3070,6 +3296,8 @@ export function toAppError(err: PgError): AppApiError {
   const text = `${msg} ${err.details ?? ''}`
   if (err.code === '23505' && /username/.test(text)) return new AppApiError('username_taken')
   // The app functions raise their code as the whole message.
+  // A document became required while the app was open: PolicyGate asks again and shows it (policyRefusal.ts).
+  if (msg === 'policies_not_accepted') notePolicyRefusal()
   if (Object.prototype.hasOwnProperty.call(MESSAGES, msg)) return new AppApiError(msg)
   // Table rules report the constraint's name.
   if (/posts_body_valid/.test(text)) return new AppApiError('posts_body_valid')
@@ -5061,9 +5289,22 @@ export const DELETION_REGISTER_RPCS: ReadonlySet<string> = new Set([
   'app_mod_hide', 'app_mod_restore', 'app_mod_enforce', 'app_mod_lift', 'app_mod_decide_appeal',
 ])
 
+type AdCardRow = { ad: string; name: string; made_up: boolean; headline: string; body: string | null; cta: string; url: string | null; image: string; image_alt: string; image_focus: string | null }
+
 export function createSupabaseApi(client: SupabaseClient, userId: string): AppApi {
   // PTS-2: whether this database accepts a playback speed with each video part (false after its first refusal).
   let videoRatesAccepted = true
+  /** A campaign as the card shows it: the app's own pictures by their path, the rest from the public ad-creatives bucket. An address that isn't a plain one is never followed. */
+  const adCopy = (r: AdCardRow): TestAdCopy => ({
+    id: r.ad,
+    name: r.name,
+    line: r.made_up || !r.body ? r.headline : r.body,
+    button: r.cta,
+    image: r.image.startsWith('/media/') ? r.image : client.storage.from('ad-creatives').getPublicUrl(r.image).data.publicUrl,
+    alt: r.image_alt,
+    ...(r.image_focus ? { focus: r.image_focus } : {}),
+    ...(!r.made_up && r.url && isAdAddress(r.url) ? { url: r.url } : {}),
+  })
   async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(fn, args)
     if (error) throw toAppError(error)
@@ -6249,6 +6490,268 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toInsightsTotals(data)
+    },
+    async adTest() {
+      const { data, error } = await client.rpc('app_ad_test')
+      if (error) {
+        if (isMissingFunction(error, 'app_ad_test')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { available?: unknown; show?: unknown; every?: unknown; hidden?: unknown; ads?: unknown; discover?: unknown }
+      if (r.available !== true) return null
+      const every = Number(r.every)
+      return { show: r.show === true, every: every >= 3 ? every : 5, hidden: Array.isArray(r.hidden) ? r.hidden.map(String) : [],
+        ...(Array.isArray(r.ads) ? { ads: (r.ads as AdCardRow[]).map(adCopy), discover: r.discover === true } : {}) }
+    },
+    async adTestShown(id, ad, slot, place) {
+      if (place) {
+        await client.rpc('app_ad_test_placed', { p_id: id, p_ad: ad, p_slot: slot, p_place: place }).then(undefined, () => undefined)
+        return
+      }
+      await client.rpc('app_ad_test_shown', { p_id: id, p_ad: ad, p_slot: slot }).then(undefined, () => undefined)
+    },
+    async adTestMark(id, what) {
+      await client.rpc('app_ad_test_mark', { p_id: id, p_what: what }).then(undefined, () => undefined)
+    },
+    async adTestVisit(id, seconds) {
+      await client.rpc('app_ad_test_visit', { p_id: id, p_seconds: seconds }).then(undefined, () => undefined)
+    },
+    async activePoints() {
+      const { data, error } = await client.rpc('app_active_points')
+      if (error) {
+        if (isMissingFunction(error, 'app_active_points')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { available?: boolean; earning?: boolean; total?: unknown; today?: unknown; kinds?: Record<string, Record<string, unknown>> }
+      if (r.available !== true) return null
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const line = (k: ActivePointsKind): ActivePointsLine => {
+        const x = r.kinds?.[k] ?? {}
+        return { each: n(x.each), aDay: n(x.a_day), points: n(x.points), times: n(x.times), today: n(x.today), timesToday: n(x.times_today) }
+      }
+      return { earning: r.earning === true, total: n(r.total), today: n(r.today), kinds: { view: line('view'), clique: line('clique'), comment: line('comment'), return: line('return') } }
+    },
+    async creatorPath() {
+      const { data, error } = await client.rpc('app_my_creator_path')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_creator_path') || error.message === 'not_available') return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      if (r.available !== true) return null
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      return {
+        few: n(r.few), postsThisWeek: n(r.posts_this_week), hasPosted: r.has_posted === true, weeks: n(r.weeks), weeksGoal: n(r.weeks_goal),
+        regulars: r.regulars === null || r.regulars === undefined ? null : n(r.regulars), regularsGoal: n(r.regulars_goal), supportersGoal: n(r.supporters_goal),
+        followers: n(r.followers), newFollowers: n(r.new_followers), clique: n(r.clique), waiting: n(r.waiting),
+        waitingPost: typeof r.waiting_post === 'string' ? r.waiting_post : null,
+      }
+    },
+    async adVideo(post, preview) {
+      const { data, error } = await client.rpc('app_ad_video', { p_post: post, p_preview: preview })
+      if (error) {
+        if (isMissingFunction(error, 'app_ad_video')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { spots?: unknown; ads?: Array<AdCardRow & { video: string }> }
+      return {
+        spots: Array.isArray(r.spots) ? r.spots.map(Number) : [],
+        ads: (r.ads ?? []).map((a) => ({ ...adCopy(a), video: client.storage.from('ad-creatives').getPublicUrl(a.video).data.publicUrl })),
+      }
+    },
+    async adVideoShown(id, post, ad, spot) {
+      await client.rpc('app_ad_video_shown', { p_id: id, p_post: post, p_ad: ad, p_spot: spot }).then(undefined, () => undefined)
+    },
+    async adVideoMark(id, what, seconds) {
+      await client.rpc('app_ad_video_mark', { p_id: id, p_what: what, p_seconds: seconds ?? null }).then(undefined, () => undefined)
+    },
+    async founderAdVideo(days) {
+      const { data, error } = await client.rpc('app_founder_ad_video', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ad_video')) return null
+        throw toAppError(error)
+      }
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const counts = (x: Rec) => ({ started: n(x.started), finished: n(x.finished), skipped: n(x.skipped), clicks: n(x.clicks), members: n(x.members) })
+      const s = (r.settings ?? {}) as Rec
+      return {
+        ...counts(r),
+        on: r.on === true,
+        settings: { oneIn: n(s.one_in), breaks: n(s.breaks) },
+        ready: n(r.ready),
+        since: typeof r.since === 'string' ? r.since : null,
+        shown: n(r.shown),
+        viewed: n(r.viewed),
+        skippedAt: n(r.skipped_s),
+        hidden: n(r.hidden),
+        failed: n(r.failed),
+        settled: n(r.settled),
+        leftBefore: n(r.left_before),
+        leftDuring: n(r.left_during),
+        leftAfter: n(r.left_after),
+        bytes: n(r.bytes),
+        bySpot: ((r.by_spot ?? []) as Rec[]).map((x) => ({ ...counts(x), spot: n(x.spot) === 0 ? (0 as const) : (1 as const) })),
+        byAd: ((r.by_ad ?? []) as Rec[]).map((x) => ({ ...counts(x), ad: String(x.ad) })),
+      }
+    },
+    async founderAdVideoSave(s) {
+      const { error } = await client.rpc('app_founder_ad_video_save', { p_one_in: s.oneIn, p_breaks: s.breaks })
+      if (error) throw toAppError(error)
+    },
+    async videoPlay(r) {
+      await client
+        .rpc('app_video_play', { p_id: r.id, p_post: r.post, p_chosen: r.chosen, p_watched_ms: r.watchedMs, p_loaded_ms: r.loadedMs, p_passed: r.passed, p_piece: r.piece })
+        .then(undefined, () => undefined)
+    },
+    async founderLongVideos() {
+      const { data, error } = await client.rpc('app_founder_long_videos')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_long_videos')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as { on?: unknown; members?: Array<Record<string, unknown>> }
+      return {
+        on: r.on === true,
+        members: (r.members ?? []).map((m) => ({ username: String(m.username ?? ''), displayName: String(m.display_name ?? ''), videos: Number(m.videos ?? 0), usedBytes: Number(m.used_bytes ?? 0) })),
+      }
+    },
+    async founderLongVideoMember(username, allowed) {
+      const { error } = await client.rpc('app_founder_long_video_member', { p_username: username, p_allowed: allowed })
+      if (error) throw toAppError(error)
+    },
+    async founderVideoLabSave(s) {
+      const { error } = await client.rpc('app_founder_video_lab_save', {
+        p_cpm_cents: s.cpmCents,
+        p_fill: s.fill,
+        p_creator: s.creator,
+        p_watch: s.watch,
+        p_usd_per_gb: s.usdPerGb,
+        p_cad_per_usd: s.cadPerUsd,
+        p_rate_date: s.rateDate,
+      })
+      if (error) throw toAppError(error)
+    },
+    async founderVideoLab(days) {
+      const { data, error } = await client.rpc('app_founder_video_lab', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_video_lab')) return null
+        throw toAppError(error)
+      }
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const team = (r.team ?? {}) as Rec
+      const s = (r.settings ?? {}) as Rec
+      return {
+        on: r.on === true,
+        ...(r.tiers === true ? { tiers: true } : {}),
+        since: typeof r.since === 'string' ? r.since : null,
+        bands: ((r.bands ?? []) as Rec[]).map((b) => ({
+          band: n(b.band) as VideoLabBand['band'],
+          plays: n(b.plays),
+          chosen: n(b.chosen),
+          watched: n(b.watched),
+          watchedChosen: n(b.watched_chosen),
+          bytes: n(b.bytes),
+          beforeAds: n(b.before_ads),
+          breakAds: n(b.break_ads),
+          videos: n(b.videos),
+          fileBytes: n(b.file_bytes),
+          fileSeconds: n(b.file_seconds),
+        })),
+        team: { plays: n(team.plays), watched: n(team.watched), bytes: n(team.bytes) },
+        settings: { cpmCents: n(s.cpm_cents), fill: n(s.fill), creator: n(s.creator), watch: n(s.watch), usdPerGb: n(s.usd_per_gb), cadPerUsd: n(s.cad_per_usd), rateDate: String(s.rate_date ?? '') },
+      }
+    },
+    async founderAdCampaigns(days) {
+      const { data, error } = await client.rpc('app_founder_ad_campaigns', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ad_campaigns')) return null
+        throw toAppError(error)
+      }
+      type Row = Record<string, unknown>
+      const r = (data ?? {}) as { discover?: unknown; advertisers?: Row[]; campaigns?: Array<AdCardRow & Row>; files?: Row[]; results?: Row[] }
+      const text = (v: unknown) => (typeof v === 'string' ? v : '')
+      return {
+        discover: r.discover === true,
+        advertisers: (r.advertisers ?? []).map((a) => ({ id: String(a.id), name: String(a.name), madeUp: a.made_up === true, permission: (a.permission as string | null) ?? null, permissionAt: (a.permission_at as string | null) ?? null })),
+        campaigns: (r.campaigns ?? []).map((c) => ({
+          ad: c.ad, advertiser: String(c.advertiser), name: c.name, madeUp: c.made_up, headline: c.headline, body: text(c.body), cta: c.cta, url: text(c.url),
+          image: c.image, imageAlt: c.image_alt, video: text(c.video), enabled: c.enabled === true, imageReady: c.image_ready === true, videoReady: c.video_ready === true, copy: adCopy(c),
+        })),
+        files: (r.files ?? []).map((f) => ({ path: String(f.path), type: (f.type as string | null) ?? null })),
+        results: (r.results ?? []).map((x) => ({ ad: String(x.ad), place: x.place === 'discover' ? ('discover' as const) : ('home' as const), shown: Number(x.shown), viewed: Number(x.viewed), clicks: Number(x.clicks), hidden: Number(x.hidden), members: Number(x.members) })),
+      }
+    },
+    founderAdAdvertiserSave: (a) => rpc<string>('app_founder_ad_advertiser_save', { p_id: a.id, p_name: a.name, p_made_up: a.madeUp, p_permission: a.permission }),
+    async founderAdFile(file) {
+      const { data, error } = await client.functions.invoke('post-media/ad-file', { body: { type: file.type } })
+      if (error) throw await functionError(error)
+      const { path, token } = (data ?? {}) as { path?: string; token?: string }
+      if (!path || !token) throw new AppApiError('storage_unavailable')
+      const up = await client.storage.from('ad-creatives').uploadToSignedUrl(path, token, file, { contentType: file.type, cacheControl: '31536000' })
+      if (up.error) throw new AppApiError('storage_unavailable')
+      return path
+    },
+    founderAdCampaignSave: (c) =>
+      rpc<string>('app_founder_ad_campaign_save', {
+        p: { ad: c.ad, advertiser: c.advertiser, headline: c.headline, body: c.body, cta: c.cta, url: c.url, image: c.image, image_alt: c.imageAlt, video: c.video, enabled: c.enabled },
+      }),
+    founderAdDiscover: (on) => rpc<void>('app_founder_ad_discover', { p_on: on }),
+    async founderAdTestSave(s) {
+      const { error } = await client.rpc('app_founder_ad_test_save', {
+        p_every: s.every,
+        p_control: s.control,
+        p_cpm_cents: s.cpmCents,
+        p_cpc_cents: s.cpcCents,
+        p_creator: s.creator,
+        p_fan_pool: s.fanPool,
+      })
+      if (error) throw toAppError(error)
+    },
+    async founderAdTest(days) {
+      const { data, error } = await client.rpc('app_founder_ad_test', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_ad_test')) return null
+        throw toAppError(error)
+      }
+      type Rec = Record<string, unknown>
+      const r = (data ?? {}) as Rec
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+      const groups = r.groups as { ads?: Rec; control?: Rec } | null | undefined
+      const set = (r.settings ?? {}) as Rec
+      const group = (g: Rec): AdTestGroup => ({
+        members: n(g.members),
+        visits: n(g.visits),
+        seconds: n(g.seconds),
+        actions: n(g.actions),
+        views: n(g.views),
+        day1Due: n(g.day1_due),
+        day1Back: n(g.day1_back),
+        day7Due: n(g.day7_due),
+        day7Back: n(g.day7_back),
+      })
+      return {
+        on: r.on === true,
+        since: typeof r.since === 'string' ? r.since : null,
+        members: n(r.members),
+        shown: n(r.shown),
+        viewed: n(r.viewed),
+        clicks: n(r.clicks),
+        passed: n(r.passed),
+        hidden: n(r.hidden),
+        settled: n(r.settled),
+        abandoned: n(r.abandoned),
+        contentViews: n(r.content_views),
+        contentViewsAds: n(r.content_views_ads),
+        byAd: Array.isArray(r.by_ad) ? (r.by_ad as Rec[]).map((a) => ({ ad: String(a.ad), shown: n(a.shown), viewed: n(a.viewed), clicks: n(a.clicks), hidden: n(a.hidden) })) : null,
+        groups: groups?.ads && groups.control ? { ads: group(groups.ads), control: group(groups.control) } : null,
+        settings: { every: n(set.every), control: n(set.control), cpmCents: n(set.cpm_cents), cpcCents: n(set.cpc_cents), creator: n(set.creator), fanPool: n(set.fan_pool) },
+        everySince: typeof r.every_since === 'string' ? r.every_since : null,
+        controlSince: typeof r.control_since === 'string' ? r.control_since : null,
+      }
     },
     async pushState(endpoint) {
       const { data, error } = await client.rpc('app_push_state', { p_endpoint: endpoint })
@@ -7551,7 +8054,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true, commentPhotos: r.comment_photos === true, pushNotifications: r.push_notifications === true, adTest: r.ad_test === true, videoMeasurement: r.video_measurement === true, adTestVideo: r.ad_test_video === true, creatorPath: r.creator_path === true, activePoints: r.active_points === true, activePointsAvailable: 'active_points' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

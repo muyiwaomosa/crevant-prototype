@@ -11,6 +11,7 @@ import { relativeTime } from '../lib/time'
 import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi, useMaybeAppApi } from './AppApiContext'
 import { cacheKeyOf, forgetPostLists, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
+import { loadStarted } from './pageRefresh'
 import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
@@ -1936,6 +1937,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
   const reload = useCallback(async () => {
     const k = keyRef.current
     const ticket = ++latest.current
+    const ended = loadStarted()
     try {
       const d = await run()
       if (ticket !== latest.current) return
@@ -1946,6 +1948,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
       if (ticket !== latest.current) return
       setError(e)
     } finally {
+      ended()
       if (ticket === latest.current) setLoading(false)
     }
   }, [run, scope])

@@ -1,16 +1,17 @@
-> **Interim Early Access Policy v1.7. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.10. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.7-interim | Effective date: December 30, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.10-interim | Effective date: January 2, 2027 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.7
+## What changed in version 1.10
 
-* **Phone notifications (off unless you turn them on):** Splitpost can send notifications to your phone or computer. To do that we keep your browser's notification address, and your browser's maker delivers the message (sections 2, 3, 5, 6, 7, 8 and 10).
+* **Shared posts:** when one of your posts is shared outside Splitpost with a link, people without an account can now see that post, including its photo or video. You can turn this off (sections 3, 5 and 8).
+* **Pictures in notifications:** on phones that support it, a notification about a post can show its picture (sections 3 and 5).
 
-The changes made in versions 1.1 to 1.6 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1 to 1.9 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -36,6 +37,12 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Notifications on your devices (only if you turn them on):** for each device, the address your browser gives us for notifications and the two keys used to encrypt them, and when it was added and last used. Also what you chose to hear about, quiet hours, whether names and words show, your time zone (for example "America/Toronto"), and up to what time we've already told you. We don't keep a copy of the notifications.
 
+**Test ads (only while the test runs):** for each test ad that comes on your screen: which one it was, whether it was on Home or on Discover and its place there, when it appeared, and whether you had it in view, tapped it (including a tap that opens a business's website), scrolled on past it, carried on another way or hid it. For each visit to Splitpost: when it started and ended and how many seconds it was open on your screen, but not what you looked at. Also whether you were picked, by chance, for the group that is shown test ads or the group that isn't.
+
+**Test ads in videos (only while that test runs):** the same as above for each test ad shown before or during a video, with where in the video it came, whether you let it finish or skipped it and after how many seconds, and whether you went on with the video afterwards. It records how long the video is, but not which video it was.
+
+**Watching videos, in totals (nothing that points to you):** for each time a video plays in the app: how long it played, how much of it was loaded, whether it was chosen or started by itself, how far it got in whole minutes, how long the video is, the day, whether it was a reaction, and whether the author or the Splitpost team was watching. We keep no name, no account, no post and no time of day with it, so we can't tell which plays were yours.
+
 **Viewing signals for Clique points:** when you open a post, our server starts a viewing session. The app reports the stretches of time the post was visible while you were active, and the server checks them against the real time that passed. We keep the session, those time stretches, whether the view qualified (once per post), and a reason code when a report is refused. We note when very many posts qualify in a short time; that note is never a reason for a hold on its own. We don't record what you were looking at beyond which post, and we don't use your camera, microphone or location.
 
 **Clique points:** each award or the reason none was given, your weekly progress and Boost with each creator in your Clique, your earning slots, any review hold with its reason and outcome, and signals our integrity checks raised.
@@ -52,6 +59,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Privacy requests and moderation:** your requests and their steps; reports, notices, enforcement and appeals involving you.
 
+**Opens of shared links:** when someone without an account opens a shared post, we add one to that day's count for the post and for the link it came through. We don't record who it was. We also keep your choice about shared posts, if you change it, and when.
+
 **Registration steps:** to find out where joining goes wrong, we record the stages of joining: an invitation or referral link was opened, the sign-up form was submitted, a sign-up was refused (with a short reason code, for example registration paused, no places left, the link's daily limit reached or a required confirmation missing), a confirmation email was sent or sent again, your email was confirmed, a confirmation link expired, your membership was claimed (or refused, with a reason code), and your first steps in the app (finishing setup, first visit to Discover, first follow, first Clique creator, first points). Before your account exists, these stages are linked only by a random session identifier created for that sign-up. Once it exists, the later stages are linked to your account. We don't store your email address, IP address or any device identifier in these records.
 
 **Technical information:** our providers keep short-lived technical logs of requests, which include network addresses and device information.
@@ -63,6 +72,8 @@ We never collect payment details. We don't sell personal information.
 * To run Splitpost: your account and profile, Home, Discover, Following, Clique, posts, comments, sharing and notices.
 * **To tell you when you're mentioned** in Notifications, and **to suggest people while you type @.** Suggestions show up to 8 members you can see, with people you're connected to first: people in your own Clique, then people you follow, then your followers. Other members you can see appear once you start typing their name. The order never shows whether someone keeps you in their Clique. Suggestions only read your connections; nothing is recorded. Mentions earn no points and aren't used for Discover, Home, points or ads.
 * **To send notifications to your devices, if you turn them on:** reactions, comments, replies and mentions as they happen; likes, reposts, new followers and, if you choose, new posts from people you follow in one summary a day. We use your time zone for quiet hours and for the summary. Notifications never say who keeps you in their Clique, and they aren't used for ads, points or Discover.
+* **To show a picture with a notification:** a small copy of the post's picture, through a private link that stops working after about 4 and a half hours.
+* **To show a shared post** to someone who opens its link, with a way to join. The link can carry the referral code of the member who shared it, so they are credited if the person joins. Opening a link earns no points.
 * **To award Clique points and Boost** under the Rewards Rules, using the viewing signals only to decide whether a view qualified. They are not used for ads, Discover, Home, creator insights or anything else.
 * **To keep rewards fair:** to detect automation, duplicated content and coordinated farming. A suspicious award can be held for review by a person at Splitpost; no automatic decision is made about you, and you can appeal.
 * **To suggest posts in Discover ("For you").** Discover can use the interests, areas of life, aspirations and priorities you chose, the subjects creators say they post about, and perspectives you picked. Priorities weigh more; they never exclude anything. A sensitive area is used only while your consent to it is active. If a creator allowed it, a summary of their own public posts can help suggest them to people with matching interests. Each suggestion says why it was shown. Discover never uses your likes, views, opens, shares, follower counts, points, rewards or ads. Your choices are private to you and never used for ads.
@@ -71,12 +82,30 @@ We never collect payment details. We don't sell personal information.
 * To recognize contributions: Connection Points, simulated earnings, goals and referral eligibility.
 * To keep Splitpost safe: moderation, blocking, preventing fake accounts, self-referrals and abuse, and security.
 * To measure early access, in totals and trends. Splitpost staff see viewing signals only as totals (for example qualified views by format), never as a list of what you viewed. How members engage with sample creators (section 5) is measured separately from how they engage with genuine creators, so seeded content never inflates the figures we use to judge Splitpost.
+* **To learn how ads would do on Splitpost, and whether they put people off,** using what we record about test ads and visits (section 2). We compare it, in totals, with how many posts are viewed, liked, commented on, reposted and saved, and how many members come back, for members who are shown test ads and members who aren't. For test ads in videos we also compare how many people keep watching after an ad, by video length. We also work out what real ads might bring in, what sending videos costs us and what would be left for creators and for Splitpost. Those amounts are simulated: no advertiser pays and nobody is paid. None of this decides what you see in Home or Discover, except that a test ad you hide isn't shown to you again.
 * To see where joining goes wrong and fix it, using the registration steps (section 2), in totals by day and by link.
 * To contact you about your account, early access and changes to these documents.
 
 ## 4. Advertising
 
-**Advertising is switched off during early access.** No ads are shown and no information is used to target ads. Your viewing signals, points, preferences, focus areas and creator profile are never used for ads. We will publish a new version of this notice before advertising is turned on.
+**Real advertising is switched off during early access.** No advertiser's ads are shown and no information is used to target ads. Your viewing signals, points, preferences, focus areas and creator profile are never used to choose an ad.
+
+**We may show test ads,** on Home and on Discover. Splitpost makes them and always labels them "Test ad". Some are for businesses that don't exist: nothing is for sale, and tapping one tells you so. Nothing about you chooses which test ads you see. Whether you see any depends on the test: some members may be picked, by chance alone, to see none. Seeing, tapping or hiding a test ad never earns or costs points.
+
+**Test ads for real businesses.** Some test ads show a real business. They are independent tests: the business doesn't pay for them, and it hasn't sponsored or endorsed Splitpost unless the ad says so. We show one only with the business's permission.
+* Tapping the button opens the business's website in a new tab. Splitpost stays open where you were.
+* The link is the same for everyone. It carries no name, account, referral code or anything else about you, and we ask your browser not to say which page you came from.
+* Like any website you visit, the business's site can see your internet address (IP address) and details of your browser and device, and may use cookies. Its own privacy notice applies there, not this one.
+* We count that you tapped. We don't know what you do on the business's website, and it doesn't tell us.
+* There are no trackers, pixels or advertising tools from other companies in Splitpost.
+
+**Test ads in videos.** The same labelled test ads may also come before and during videos. The rules:
+* only in videos of 3 minutes or more that you chose to open, never in videos that start by themselves on Home, in reactions or in your own videos;
+* one before the video. In videos of 8 minutes or more there may also be one part way through, and in videos of 15 minutes or more there may be two;
+* you can skip each one after 5 seconds, and the video then carries on from where it was;
+* watching, skipping or tapping one never earns or costs points, and never changes the points for watching the video.
+
+We will publish a new version of this notice before real advertising is turned on.
 
 ## 5. Who can see what
 
@@ -90,19 +119,25 @@ We never collect payment details. We don't sell personal information.
 * **Creator profile:** what you post about and why you share are private until you choose to show them. Your background, description and how your posts help people stay private. Anything shown is labelled as self-described.
 * **The official Splitpost account** is run by Splitpost. New members who finish setup follow it automatically (we tell you on screen) and see its welcome post and announcements. You can unfollow it at any time; announcements then stop. It never earns or gives points.
 * **Sample creators** are fictional creator accounts run by Splitpost during early access, clearly labelled as Splitpost-managed on their profile and posts. No real person is behind them. Splitpost prepares and schedules their posts. Interacting with one works as with any creator: if you follow one, it appears in your Following list and in its Followers list, and your comments are seen by the members who can see the post. Because Splitpost runs these accounts, Splitpost staff see what any creator would see about its audience, such as its followers, comments and insights in groups. Reading their posts earns points under the Rewards Rules. You can unfollow, mute or block them at any time.
-* **Public previews are off.** People without an account can't see your posts, even through a shared link.
+* **Shared posts:** anyone can share a link to your post, and anyone who has the link can open it, with or without an account.
+  * They see that one post: its photo or video, your words, its topic, when it was posted, and your name and username.
+  * They don't see comments, likes, view counts, your other posts, your Clique or anything about other members.
+  * In a chat or on another social app, the link can show the post's picture, your name and the first words. That app gets a copy, and may keep it under its own terms.
+  * Posts you delete, and posts hidden or under review, stop opening straight away, and so does every link if you turn this off. The picture shown beside a link can take a minute, and a photo or video someone already has open works for up to an hour. We can't take back what someone has already seen, saved or copied, or a picture an app has kept.
+  * This is on unless you turn it off: Settings, Privacy, sharing and ads.
 * Photos (in posts and comments), videos, profile pictures and cover images are stored privately and shown only through short-lived links.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
-* **Notifications on your devices** can show a member's name and the first words of a comment on your lock screen, where anyone who can see your device can read them. Turn off "Show names and words" in Settings, Notifications, and they only say "New on Splitpost". What you write in a comment, reply or mention can appear this way on the device of the member it's for.
+* **Notifications on your devices** can show a member's name and the first words of a comment on your lock screen, where anyone who can see your device can read them. When names and words show, a notification can also show the picture of the post it's about. Turn off "Show names and words" in Settings, Notifications, and they only say "New on Splitpost", with no picture. What you write in a comment, reply or mention can appear this way on the device of the member it's for.
+* **What happened with test ads, on Home, on Discover and in videos, and your visits,** are seen by Splitpost staff only as totals. Numbers for each test ad, and for each group, are shown only once at least 10 members are in them. The creator of a video isn't told who saw, skipped or tapped a test ad in it. The businesses in test ads receive nothing from us about you, and other members see nothing.
 
 ## 6. Service providers and where your information is processed
 
 | Provider | What it does | Where |
 |---|---|---|
 | Supabase | Database, sign-in, file storage, server functions | Database and files: Canada (Central). Server functions: the Supabase region closest to you when the function runs, which may be outside Canada (for example the United States or Europe) |
-| Vercel | Hosts the app and delivers it to your device | The app's files are delivered from Vercel's global network, from the location nearest you. The project's configured processing region is Washington, D.C., United States. Vercel may also process request information, such as logs, in other locations under its own terms |
+| Vercel | Hosts the app and delivers it to your device. It also prepares the title and picture that chat apps show beside a shared link | The app's files are delivered from Vercel's global network, from the location nearest you. The project's configured processing region is Washington, D.C., United States. Vercel may also process request information, such as logs, in other locations under its own terms |
 | Resend | Sends account emails (for example, email confirmation) | United States |
 | Your browser's maker: Google (Chrome and most Android browsers), Apple (Safari, iPhone and iPad), Mozilla (Firefox) or Microsoft (Edge) | Delivers notifications to your device, only if you turn them on. It receives your browser's notification address and the message in encrypted form, which it can't read, and can see when one is sent | The United States and other countries, under its own terms |
 
@@ -110,7 +145,7 @@ No other provider receives the information in this notice. Information processed
 
 ## 7. How we protect it
 
-Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles, Discover settings, mention records, and notification addresses and choices are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Notifications are encrypted so that only your browser can read them. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
+Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles, Discover settings, mention records, notification addresses and choices, and test ad and visit records are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Notifications are encrypted so that only your browser can read them. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
 
 If a breach of security safeguards involving your information creates a real risk of significant harm to you, we will tell you and report it as the law requires, and we keep a record of every breach.
 
@@ -123,6 +158,8 @@ If a breach of security safeguards involving your information creates a real ris
 * **Official account:** unfollow it.
 * **Mentions:** to stop someone mentioning you, block them. After that they can't mention you, and their earlier mentions of you stop appearing in your Notifications. Muting a conversation stops mentions in its comments from appearing. To remove a mention you made, edit your post or comment; this deletes the record. Deleting the post or comment deletes the record too, unless the post or comment has been reported: then we keep the record with the report for as long as we keep the report (section 10). Your copy of your data includes mentions you made and mentions of you.
 * **Notifications on your devices:** off until you turn them on. Choose what you hear about, or turn them off, at any time in Settings, Notifications, or in your device's own settings. Signing out turns them off on that device; signing out of all devices turns them off everywhere.
+* **Shared posts:** turn them off or on at any time in Settings, Privacy, sharing and ads. Off, only members can open links to your posts.
+* **Test ads:** tap Hide on a test ad and you won't see that one again. That counts for Home, Discover and videos. Hide each of them and you'll see none.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
 * **Community Champions:** turn it on or off at any time in Community Champions (from My Split).
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
@@ -142,7 +179,11 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Account, profile, follows, Clique, likes, saves, blocks | While your account exists |
 | Posts, comments, photos (including photos in comments) and videos | Until you delete them or your account (files removed shortly after). If a comment was reported, the copy kept with the report includes its photo, for as long as the report is kept |
 | Mention records (who mentioned whom, where and when) | While the post or comment and both members' accounts exist. Removed when the text is edited so the mention is gone, when the post or comment is deleted, and when either member deletes their account. If the post or comment was reported, the record is kept with the report as evidence until the report's details are erased (90 days after it is resolved, unless a legal or safety hold applies). |
+| Daily counts of shared link opens | Kept to measure early access; deleted with the account of the post's creator. They hold nothing that points to the person who opened the link |
+| Your choice about shared posts | Until you change it or delete your account |
 | Notification addresses and keys; your notification choices and time zone | The address and keys: until you turn notifications off on that device, sign out of it, your browser's maker tells us the address no longer works, or you delete your account. We keep at most 10 devices. Your choices and time zone: until you delete your account |
+| Test ads you were shown, on Home, on Discover and in videos, and what you did, your visits while the test ran, and your group in the test | While your account exists; deleted with your account |
+| How long videos were watched, in totals | Kept to measure early access. It holds nothing that points to you, so it can't be found or deleted for one account |
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
@@ -178,6 +219,12 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.6-interim (December 27, 2026):** photos in comments.
 
 **Version 1.7-interim (December 30, 2026):** phone notifications: the notification address, choices and time zone we keep if you turn them on, and the browser makers that deliver them (sections 2, 3, 5, 6, 7, 8 and 10).
+
+**Version 1.8-interim (December 30, 2026):** test ads: made up ads on Home, what we record about them and about visits while the test runs, the comparison with members who are shown none, and how long we keep it (sections 2, 3, 4, 5, 7, 8 and 10).
+
+**Version 1.9-interim (December 31, 2026):** test ads for real businesses, with links to their websites; test ads on Discover, and before and during videos of 3 minutes or more; what we record about them, and how long videos are watched and what sending them costs, in totals (sections 2, 3, 4, 5, 8 and 10).
+
+**Version 1.10-interim (January 2, 2027):** people without an account can open a post through a shared link, with a picture beside the link in chat apps, unless its creator turned that off; and pictures in phone notifications (sections 2, 3, 5, 6, 8 and 10).
 
 ## 12. Contact
 

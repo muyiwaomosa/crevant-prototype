@@ -11,6 +11,8 @@
 //   3. The server records the version shown (in_app, reaccept-v1) beside the
 //      earlier registration record; points are unchanged.
 //   4. The step doesn't come back, and the member's access and earning resume.
+//   5. A version that becomes required while the app is already open: the next
+//      refusal brings the step up over the app, and accepting goes on in place.
 //
 // The required version is the one this app publishes (read from the policy
 // file it bundles), so the journey runs on any published version.
@@ -53,6 +55,8 @@ const CURRENT = {
 }
 // An earlier Rewards Rules version the fixture member accepted at registration.
 const EARLIER = CURRENT.rewards === '1.0-previous' ? '1.0-earlier' : '1.0-previous'
+// An earlier version whose text the app keeps (src/public/policies/served.ts), never accepted by the fixture member.
+const KEPT = '1.4-interim'
 const requireVersions = (rewards, reason) =>
   sql(`select ops.set_policy_requirements('policy-journey', '${CURRENT.terms}', '${CURRENT.privacy}', '${CURRENT.standards}', '${rewards}', '${reason}')`)
 
@@ -160,6 +164,23 @@ async function signIn(page, email) {
     await signIn(page2, email)
     await page2.getByRole('heading', { name: 'Home' }).waitFor()
     check('signing in again goes straight to Home', (await page2.getByTestId('policy-update').count()) === 0)
+
+    // 5. Another version becomes required while the app is open (one the app keeps a copy of).
+    // Home has finished loading first: a request still on its way would bring the update up before the click below.
+    await page2.waitForLoadState('networkidle')
+    requireVersions(KEPT, 'policy journey: a version required while the app is open')
+    await page2.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discover' }).click()
+    const layer = page2.getByRole('dialog', { name: 'Updated Splitpost policies' })
+    await layer.waitFor()
+    check('with the app open, the next refusal brings up the update', (await layer.innerText()).includes(`Rewards Rules, version ${KEPT}`), (await layer.innerText()).slice(0, 200))
+    const v2 = await axe(page2)
+    check('the update over the open app has no WCAG 2.2 AA violations', v2.length === 0, v2.join(', '))
+    await layer.getByLabel(/I have read and agree to the updated Rewards Rules/).check()
+    await layer.getByRole('button', { name: 'Accept and continue' }).click()
+    await layer.waitFor({ state: 'detached' })
+    check('accepting it goes on where the member was, without signing in again', new URL(page2.url()).pathname === '/app/discover', page2.url())
+    await page2.getByText('Please accept the updated Splitpost terms and policies to continue.').waitFor({ state: 'detached' })
+    check('and the server recorded that version', sql(`select count(*) from ops.policy_acceptances where user_id = '${m}' and document = 'rewards' and version = '${KEPT}' and source = 'in_app'`) === '1')
     await ctx2.close()
     const feed2 = await rpc(token, 'app_feed', { p_before: null, p_limit: 5 })
     check('after acceptance, member functions work again', feed2.status === 200, String(feed2.status))

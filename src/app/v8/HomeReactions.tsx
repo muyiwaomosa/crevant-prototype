@@ -247,14 +247,15 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
 
 const noun = (p: Post) => (p.media?.kind === 'photo' ? 'photo reaction' : 'reaction')
 
-/** The names in the line under a post: "Lena reacted", "Lena and Marcus reacted", "Lena, Marcus and 3 others reacted". */
+/** The names in the line under a post: "Lena reacted", "Lena and Marcus reacted", "Lena and 4 others reacted". */
 export function facesLine(names: readonly string[], total: number): Array<{ name?: string; text?: string }> {
-  const shown = names.slice(0, 2)
+  // Short enough to be read whole on a small phone.
+  const shown = names.slice(0, total > 2 ? 1 : 2)
   const others = Math.max(0, total - shown.length)
   if (shown.length === 0) return [{ text: total === 1 ? '1 reaction' : `${total} reactions` }]
   const rest = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'} reacted` : ' reacted'
   if (shown.length === 1) return [{ name: shown[0] }, { text: rest }]
-  return [{ name: shown[0] }, { text: others > 0 ? ', ' : ' and ' }, { name: shown[1] }, { text: rest }]
+  return [{ name: shown[0] }, { text: ' and ' }, { name: shown[1] }, { text: rest }]
 }
 
 /** The faces shown before the line. */
@@ -262,7 +263,8 @@ const FACES = 3
 
 /**
  * On a post with reactions (`count`, from the cards' batched reaction read): the faces of whoever reacted and how many,
- * "2 reactions", on the cover's foot (founder, Dec 28); who they are is in the link's name. A face opens that person's reaction; the line opens the first, and
+ * "Lena and Marcus reacted", with Watch beside it, in a row of its own under the picture (founder, Jan 1, 2027: on the video
+ * people scrolled past it). A face opens that person's reaction; the line opens the first, and
  * from there the rest are a swipe away. The reactions are read once the row is near the screen (app_post_takes).
  *
  * The row registers itself (v8/homeFold.tsx), so reactions to this post that are also in Home's feed fold into it
@@ -312,8 +314,13 @@ export function V8ReactionFaces({ post, count }: { post: Post; count: number }) 
         </ul>
       )}
       <Link to={list[0] ? `/app/post/${list[0].id}` : takesPath(post.id)} className="v8f-rx-line" aria-label={`${said}. ${total === 1 ? 'See the reaction' : 'See the reactions'}`} data-testid="v8-reaction-line">
-        <V8Icon name="play" size={12} />
-        {total} {total === 1 ? 'reaction' : 'reactions'}
+        <span className="v8f-rx-who">
+          {line.map((l, i) => (l.name ? <b key={i}>{l.name}</b> : <span key={i}>{l.text}</span>))}
+        </span>
+        <span className="v8f-rx-go">
+          <V8Icon name="play" size={11} />
+          Watch
+        </span>
       </Link>
     </div>
   )

@@ -26,6 +26,12 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270206000000', name: 'shared_posts', file: 'supabase/migrations/20270206000000_shared_posts.sql', rollback: 'scripts/db/staging-rollback-shared-posts.sql', phrase: 'REMOVE SHARED POSTS' },
+  { version: '20270205000000', name: 'video_ads', file: 'supabase/migrations/20270205000000_video_ads.sql', rollback: 'scripts/db/staging-rollback-video-ads.sql', phrase: 'REMOVE VIDEO ADS' },
+  { version: '20270204000000', name: 'ad_campaigns', file: 'supabase/migrations/20270204000000_ad_campaigns.sql', rollback: 'scripts/db/staging-rollback-ad-campaigns.sql', phrase: 'REMOVE AD CAMPAIGNS' },
+  { version: '20270203000000', name: 'long_video_pilot', file: 'supabase/migrations/20270203000000_long_video_pilot.sql', rollback: 'scripts/db/staging-rollback-long-video-pilot.sql', phrase: 'REMOVE LONG VIDEO PILOT' },
+  { version: '20270202000000', name: 'video_measurement', file: 'supabase/migrations/20270202000000_video_measurement.sql', rollback: 'scripts/db/staging-rollback-video-measurement.sql', phrase: 'REMOVE VIDEO MEASUREMENT' },
+  { version: '20270201000000', name: 'ad_test', file: 'supabase/migrations/20270201000000_ad_test.sql', rollback: 'scripts/db/staging-rollback-ad-test.sql', phrase: 'REMOVE TEST ADS' },
   { version: '20270131990000', name: 'push_notifications', file: 'supabase/migrations/20270131990000_push_notifications.sql', rollback: 'scripts/db/staging-rollback-push-notifications.sql', phrase: 'REMOVE PUSH NOTIFICATIONS' },
   { version: '20270131980000', name: 'v83_comment_photos', file: 'supabase/migrations/20270131980000_v83_comment_photos.sql', rollback: 'scripts/db/staging-rollback-v83-comment-photos.sql', phrase: 'REMOVE V83 COMMENT PHOTOS' },
   { version: '20270131970000', name: 'v83_video_only_reactions', file: 'supabase/migrations/20270131970000_v83_video_only_reactions.sql', rollback: 'scripts/db/staging-rollback-v83-video-only-reactions.sql', phrase: 'REMOVE V8.3 VIDEO-ONLY REACTIONS 20270131970000' },

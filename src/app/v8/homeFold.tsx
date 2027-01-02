@@ -151,6 +151,12 @@ export function useRegisterRail(originalId: string): void {
   useEffect(() => register?.(originalId), [register, originalId])
 }
 
+/** Every post folded away on Home (none elsewhere). */
+export function useFoldedIds(): ReadonlySet<string> {
+  return useContext(FoldContext)?.foldedIds ?? NONE
+}
+const NONE: ReadonlySet<string> = new Set()
+
 /** The reactions folded into this original's strip (feed order); none off Home. */
 export function useFoldedInto(originalId: string): readonly Post[] {
   return useContext(FoldContext)?.foldedInto(originalId) ?? EMPTY
