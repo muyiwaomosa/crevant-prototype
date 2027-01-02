@@ -26,7 +26,11 @@ While the app is open the total is read every 12 seconds (45 once it has been st
 
 **Nothing counts until all of these hold:** the switch is on, members must accept Rewards Rules 1.6 **and** Privacy Notice 1.11 or later, and rewards aren't paused. Turning it on early is harmless.
 
-**Never together with `live_points`.** That held engine also gives creators points for views, so creators would be counted twice.
+**Counting a view twice: not on member Production today.** Checked by the founder in Supabase on January 2, 2027: the engine in use is `loyalty-eb2-a` (4 points and bonuses), and migration 20270130000000 is absent. That engine pays the viewer only, so a creator's point for a view is the only one the creator gets. The `live_points` switch is on there, but the engine it belongs to (20270129300000 and 20270130000000, `supabase/members-held-migrations.txt`) is held back, and nothing that awards points reads the switch.
+
+A creator would be paid twice for one view only if all three hold: 20270129300000 or 20270130000000 is applied to the database, `live_points` is on, and active points are counting. It would happen for a qualified view of a new post by someone who has the creator in their Clique. So before releasing either migration to member Production, decide how the two fit together and change the Rewards Rules with it. Staging has both migrations: keep `live_points` off there while trying active points.
+
+A supporter can earn for the view (4, and any bonus) and for coming back (2) in one visit. That is intended, and Rewards Rules 1.6 says so.
 
 ## Turning it on (founder, member Production, in this order)
 

@@ -778,7 +778,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   active_points: {
     title: 'Active points',
-    body: "Creators earn 1 point for each person who sees a post of theirs for the first time. Members earn 10 for adding a creator to their Clique, 2 for a real comment on a Clique creator's post, and 2 for coming back on another day to something new from them, each with a daily limit. Points update while the app is open. They are simulated, have no cash value and count toward no settlement, qualification or Champions place. Nothing counts until this is on and members must accept Rewards Rules 1.6 and Privacy Notice 1.11. Don't switch on together with Live points: creators would be counted twice. Off: nothing new counts; points already earned stay.",
+    body: "Creators earn 1 point for each person who sees a post of theirs for the first time. Members earn 10 for adding a creator to their Clique, 2 for a real comment on a Clique creator's post, and 2 for coming back on another day to something new from them, each with a daily limit. Points update while the app is open. They are simulated, have no cash value and count toward no settlement, qualification or Champions place. Nothing counts until this is on and members must accept Rewards Rules 1.6 and Privacy Notice 1.11. If the live points engine is ever installed here, creators would be counted twice while both run (docs/CREATOR-PATH.md). Off: nothing new counts; points already earned stay.",
   },
   long_videos: {
     title: 'Longer videos',
