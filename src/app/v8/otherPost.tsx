@@ -132,13 +132,13 @@ export function V8PostDetail(p: V8PostParts) {
         <footer className="v8f-acts" data-testid="post-actions">
           {p.like}
           {p.comments}
-          {p.share}
-          {p.views}
           {p.canReact && (
             <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
               <ReactLabel />
             </button>
           )}
+          {p.share}
+          {p.views}
         </footer>
         {look === 'cover' && full}
       </div>
@@ -187,13 +187,13 @@ export function V8ReactionDetail(p: V8ReactionParts) {
       <footer className="v8f-acts" data-testid="post-actions">
         {p.like}
         {p.comments}
-        {p.share}
-        {p.views}
         {p.canReact && (
           <button type="button" className="v8f-react" onClick={p.onReact} data-testid="v8-react">
             <ReactLabel />
           </button>
         )}
+        {p.share}
+        {p.views}
       </footer>
       <div className="v8f-after">
         {p.tags}

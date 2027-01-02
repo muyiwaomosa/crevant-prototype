@@ -2,7 +2,7 @@
  * Posts, "The cover" (design_v3; founder approved, Dec 28, 2026): cover.tsx, HomeCard.tsx, HomeReactionCard.tsx,
  * HomeReactions.tsx V8ReactionFaces, otherPost.tsx. The picture is the post; who, the caption and who reacted sit on it
  * in white, each on a shade that grows with its text: 60% or more of #080c1a wherever there is text, so white reads
- * (4.5:1) even on a white photo. --v8f-b and --v8f-bt: React, in the standard blue, and the text on it.
+ * (4.5:1) even on a white photo. --v8f-b and --v8f-bt: the standard blue, and the text on it.
  */
 :root[data-design-v3] .v8f-post {
   --v8f-g: 16px;
@@ -347,14 +347,14 @@
   font-weight: 700;
 }
 
-/* Like, comment, repost, save, share, then React in the standard blue. */
+/* Like, comment, React, repost, save, share. */
 :root[data-design-v3] .v8f-acts {
   display: flex;
   align-items: center;
   min-height: 44px;
   padding: 8px 12px 0 6px;
 }
-:root[data-design-v3] .v8f-acts > :is(button, a):not(.v8f-react),
+:root[data-design-v3] .v8f-acts > :is(button, a),
 :root[data-design-v3] .v8f-acts > span button,
 :root[data-design-v3] .v8f-acts [data-testid='share-action'] {
   min-width: 40px;
@@ -372,59 +372,35 @@
   color: var(--v8-ink);
   font: 600 15px/1 var(--v8-font-body);
 }
-/* A small phone: the row keeps its size; React loses its icon and keeps a slim piece of the split. */
+/* A small phone: the row keeps its size. */
 @media (max-width: 399.98px) {
-  :root[data-design-v3] .v8o-post .v8f-react {
-    padding: 0 30px 0 12px;
-    background: linear-gradient(105deg, var(--v8f-b) calc(100% - 23px), transparent calc(100% - 22.5px) calc(100% - 19.5px), #f6b888 calc(100% - 19px));
-  }
-  :root[data-design-v3] .v8o-post .v8f-react > svg {
-    display: none;
-  }
   :root[data-design-v3] .v8o-post .v8f-acts {
     padding: 8px 8px 6px 2px;
   }
-  :root[data-design-v3] .v8o-post .v8f-acts > :not(.v8f-react),
+  :root[data-design-v3] .v8o-post .v8f-acts > *,
   :root[data-design-v3] .v8o-post .v8f-acts > span button {
     min-width: 34px;
     padding: 0 5px;
   }
 }
-@media (max-width: 379.98px) {
-  :root[data-design-v3] .v8f-post .v8f-react {
-    padding: 0 30px 0 12px;
-    background: linear-gradient(105deg, var(--v8f-b) calc(100% - 23px), transparent calc(100% - 22.5px) calc(100% - 19.5px), #f6b888 calc(100% - 19px));
-  }
-  :root[data-design-v3] .v8f-post .v8f-react > svg {
-    display: none;
-  }
-}
 :root[data-design-v3] .v8f-acts [aria-pressed='true'] {
   color: var(--color-danger, #c8321b);
 }
-:root[data-design-v3] .v8f-acts > :not(.v8f-react) svg {
+:root[data-design-v3] .v8f-acts > * svg {
   width: 22px;
   height: 22px;
 }
-/* React: straight edged like the photo above it, its mark across a slanted split in the logo's peach (founder, Jan 1, 2027). */
+/* React: one of the icons, the same size and colour as the rest. */
 :root[data-design-v3] .v8f-react {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
   min-height: 44px;
-  margin-left: auto;
-  padding: 0 11px 0 14px;
   border: 0;
-  border-radius: 0;
-  background: linear-gradient(105deg, var(--v8f-b) calc(100% - 46px), transparent calc(100% - 45.5px) calc(100% - 42.5px), #f6b888 calc(100% - 42px));
-  color: var(--v8f-bt);
-  font: 700 15px/1 var(--v8-font-body);
+  background: none;
   text-decoration: none;
   cursor: pointer;
-}
-:root[data-design-v3] .v8f-react > svg {
-  color: #16296b;
 }
 :root[data-design-v3] .v8f-cap {
   display: block;

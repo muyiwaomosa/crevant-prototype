@@ -77,7 +77,7 @@ export function reducedMotion(): boolean {
 }
 
 /** Small inline icons in the prototype's stroke style (decorative). */
-export function V8Icon({ name, size = 18, stroke = 2 }: { name: 'react' | 'fire' | 'chev' | 'plus' | 'play' | 'heart' | 'quote'; size?: number; stroke?: number }) {
+export function V8Icon({ name, size = 18, stroke = 2 }: { name: 'react' | 'film' | 'fire' | 'chev' | 'plus' | 'play' | 'heart' | 'quote'; size?: number; stroke?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: stroke, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, focusable: false }
   switch (name) {
     case 'react':
@@ -85,6 +85,14 @@ export function V8Icon({ name, size = 18, stroke = 2 }: { name: 'react' | 'fire'
         <svg {...common}>
           <rect x="4" y="4" width="16" height="16" rx="5" />
           <path d="M4 14.5c5.5 0 6.5-5 16-5" />
+        </svg>
+      )
+    // React under a post: a camera with a smile in it, as a reaction is a video of you (founder, Jan 2, 2027).
+    case 'film':
+      return (
+        <svg {...common}>
+          <rect x="1.5" y="5" width="14.5" height="14" rx="3" />
+          <path d="m16 10.5 6.5-3.5v10L16 13.5M6.7 10v.3M10.8 10v.3M6 13.6c1.5 1.7 4 1.7 5.5 0" />
         </svg>
       )
     case 'fire':

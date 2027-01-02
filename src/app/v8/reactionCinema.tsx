@@ -128,12 +128,12 @@ export function V8ReactionCinema(p: V8ReactionParts & { pieces: TakePiece[] | nu
           <footer className="v8f-acts cine-acts" data-testid="post-actions">
             {p.like}
             {p.comments}
-            {p.share}
             {(p.canReact || canAnswer) && (
               <button type="button" className="v8f-react" onClick={p.canReact ? p.onReact : answer.open} aria-label={p.canReact ? undefined : `React to ${original.author.displayName}’s ${noun}`} data-testid="v8-react">
                 <ReactLabel />
               </button>
             )}
+            {p.share}
           </footer>
         </div>
       </div>

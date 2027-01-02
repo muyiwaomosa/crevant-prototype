@@ -96,7 +96,7 @@
   padding: 0;
 }
 
-/* The post page: the first icon and React end where the photo does. */
+/* The post page: the row starts and ends where the photo does. */
 @media (max-width: 399.98px) {
   :root[data-design-v3] .v8o-post.v8f-post[data-look='mix'] .v8f-acts {
     padding: 8px var(--v8f-g) 6px 6px;

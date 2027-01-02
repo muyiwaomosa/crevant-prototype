@@ -222,8 +222,6 @@ describe('v8 Home styles', () => {
     const behind = [...stops('.v8f-head').slice(0, 2), ...stops('.v8f-foot').slice(0, 2), ...stops(".v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot").slice(2, 4)]
     expect(behind).toHaveLength(6)
     for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
-    // React's mark on its peach half.
-    expect(contrastRatio('#16296b', '#f6b888')).toBeGreaterThanOrEqual(4.5)
     for (const blue of ['#2b54c4', '#16296b']) {
       expect(at(feedCss, ".v8f-cover[data-fit='words']")).toContain(blue)
       expect(contrastRatio('#ffffff', blue)).toBeGreaterThanOrEqual(4.5)
@@ -417,7 +415,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       expect(react.getAttribute('aria-label')).toBe(`React to ${p.author.displayName}’s ${p.media ? 'photo' : 'post'}`)
       expect(within(c).getByTestId('post-caption').textContent).toBe(p.body)
       expect(within(c).getByTestId('post-caption').closest('a')!.getAttribute('href')).toBe(`/app/post/${p.id}`)
-      // The React pill is in the author's own colour, the same everywhere they show.
+      // The author's own colour is the same everywhere they show.
       expect(c.closest<HTMLElement>('[data-testid="post-flat"]')!.style.getPropertyValue('--pt')).toBe(personColour(p.author.id).tint)
     }
     // A picture post reads author, picture, caption, actions.

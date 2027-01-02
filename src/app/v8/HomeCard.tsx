@@ -126,10 +126,10 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
         <div className="v8f-acts" data-testid="post-actions">
           {like}
           {comment}
+          {takeAllowed && <V8HomeReact post={post} identityOn={identityOn} onUse={onReactUse} />}
           {repost}
           {save}
           {share}
-          {takeAllowed && <V8HomeReact post={post} identityOn={identityOn} onUse={onReactUse} />}
         </div>
         {below}
       </article>
@@ -137,12 +137,12 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
   )
 }
 
-/** What a React button shows: the word on the standard blue, its mark across a slanted split (founder, Jan 1, 2027). */
+/** What a React button shows: an icon like the others in the row (founder, Jan 2, 2027); screen readers hear its name. */
 export function ReactLabel() {
   return (
     <>
-      <span className="v8f-react-t">React</span>
-      <V8Icon name="react" size={19} />
+      <span className="sr-only">React</span>
+      <V8Icon name="film" size={22} />
     </>
   )
 }
