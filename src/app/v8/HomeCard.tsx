@@ -121,9 +121,8 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
               {words !== '' && <CoverCaption>{words}</CoverCaption>}
             </Link>
           )}
-        >
-          {takes > 0 && <V8ReactionFaces post={post} count={takes} />}
-        </V8Cover>
+          reactions={takes > 0 && <V8ReactionFaces post={post} count={takes} />}
+        />
         <div className="v8f-acts" data-testid="post-actions">
           {like}
           {comment}
@@ -138,19 +137,24 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
   )
 }
 
-/** The React pill, in the standard blue: the same way in as before (the reaction chooser with take_v2, else the reaction screen). */
+/** What a React button shows: the word on the standard blue, its mark across a slanted split (founder, Jan 1, 2027). */
+export function ReactLabel() {
+  return (
+    <>
+      <span className="v8f-react-t">React</span>
+      <V8Icon name="react" size={19} />
+    </>
+  )
+}
+
+/** React: the same way in as before (the reaction chooser with take_v2, else the reaction screen). */
 export function V8HomeReact({ post, identityOn, onUse }: { post: Pick<Post, 'id' | 'author' | 'media'>; identityOn: boolean; onUse?: () => void }) {
   const f = useFeaturesState()
   const videos = useVideoStatus()?.enabled === true
   const openReaction = useOpenReaction()
   const testId = identityOn ? 'react-icon' : 'add-take'
   const label = `React to ${post.author.displayName}’s ${originalNoun(post.media)}`
-  const inner = (
-    <>
-      <V8Icon name="react" size={18} />
-      React
-    </>
-  )
+  const inner = <ReactLabel />
   if (f?.takeV2 !== true)
     return (
       <Link to={takePath(post.id)} onClick={onUse} className="v8f-react" aria-label={label} data-testid={testId}>

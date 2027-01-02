@@ -298,9 +298,53 @@
   font: 650 14.5px/1 var(--v8-font-body);
   text-decoration: none;
 }
-/* Under a reaction post's frame, on the page's own ground. */
-:root[data-design-v3] .v8f-rxpost .v8f-rx {
-  margin: 6px 12px 0 8px;
+:root[data-design-v3] .v8f-rx-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8f-rx-who b {
+  font-weight: 750;
+}
+:root[data-design-v3] .v8f-rx-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+/* A row of its own under the picture or a reaction post's frame (founder, Jan 1, 2027): who reacted, and Watch. */
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx {
+  margin: 0 12px;
+  padding-left: 2px;
+  background: color-mix(in srgb, var(--v8f-b) 9%, var(--v8-bg));
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8f-post.v8f-rxpost .v8f-rx {
+  margin-top: 8px;
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-face > [data-avatar] {
+  width: 30px !important;
+  height: 30px !important;
+  box-shadow: 0 0 0 2px var(--v8f-b);
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-faces > li + li {
+  margin-left: -28px;
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-line {
+  flex: 1;
+  margin-left: -6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px 0 0;
+  border-radius: 0;
+  font: 500 14px/1.3 var(--v8-font-body);
+}
+:root[data-design-v3] .v8f-post:is([data-look='mix'], .v8f-rxpost) .v8f-rx-go {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--v8f-b);
+  font-weight: 700;
 }
 
 /* Like, comment, repost, save, share, then React in the standard blue. */
@@ -328,10 +372,11 @@
   color: var(--v8-ink);
   font: 600 15px/1 var(--v8-font-body);
 }
-/* A small phone: the row keeps its size and React loses its icon. */
+/* A small phone: the row keeps its size; React loses its icon and keeps a slim piece of the split. */
 @media (max-width: 399.98px) {
-  :root[data-design-v3] .v8f-post .v8f-react {
-    padding: 0 14px;
+  :root[data-design-v3] .v8o-post .v8f-react {
+    padding: 0 30px 0 12px;
+    background: linear-gradient(105deg, var(--v8f-b) calc(100% - 23px), transparent calc(100% - 22.5px) calc(100% - 19.5px), #f6b888 calc(100% - 19px));
   }
   :root[data-design-v3] .v8o-post .v8f-react > svg {
     display: none;
@@ -346,6 +391,10 @@
   }
 }
 @media (max-width: 379.98px) {
+  :root[data-design-v3] .v8f-post .v8f-react {
+    padding: 0 30px 0 12px;
+    background: linear-gradient(105deg, var(--v8f-b) calc(100% - 23px), transparent calc(100% - 22.5px) calc(100% - 19.5px), #f6b888 calc(100% - 19px));
+  }
   :root[data-design-v3] .v8f-post .v8f-react > svg {
     display: none;
   }
@@ -357,21 +406,25 @@
   width: 22px;
   height: 22px;
 }
+/* React: straight edged like the photo above it, its mark across a slanted split in the logo's peach (founder, Jan 1, 2027). */
 :root[data-design-v3] .v8f-react {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 24px;
   min-height: 44px;
   margin-left: auto;
-  padding: 0 16px;
+  padding: 0 11px 0 14px;
   border: 0;
-  border-radius: 22px;
-  background: var(--v8f-b);
+  border-radius: 0;
+  background: linear-gradient(105deg, var(--v8f-b) calc(100% - 46px), transparent calc(100% - 45.5px) calc(100% - 42.5px), #f6b888 calc(100% - 42px));
   color: var(--v8f-bt);
   font: 700 15px/1 var(--v8-font-body);
   text-decoration: none;
   cursor: pointer;
+}
+:root[data-design-v3] .v8f-react > svg {
+  color: #16296b;
 }
 :root[data-design-v3] .v8f-cap {
   display: block;

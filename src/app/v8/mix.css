@@ -1,6 +1,6 @@
 /*
- * Posts, "the mix" (design_v3; founder, Dec 28, 2026; postLook.ts): who posted above a clean photo, who reacted on it, the
- * caption and the actions under it. On top of feed.css, which is "the cover" on its own: every rule here needs
+ * Posts, "the mix" (design_v3; founder, Dec 28, 2026; postLook.ts): who posted above a clean photo, then who reacted,
+ * the caption and the actions under it. On top of feed.css, which is "the cover" on its own: every rule here needs
  * data-look='mix', so with the other look on nothing in this file matches.
  */
 /* Straight edges, and one margin (founder, Dec 28, 2026): who, the photo, the caption and the first icon share a line. */
@@ -55,16 +55,9 @@
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] [data-testid='post-video-sound-cue'] {
   top: 12px;
 }
-/* The shade is only as tall as the row of faces on it. */
+/* Nothing is written on a picture: who reacted and the caption have their own places under it. */
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] > .v8f-foot {
-  padding-top: 40px;
-}
-:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill']:not([data-kind='video']) > .v8f-foot {
-  padding-bottom: 8px;
-  background: linear-gradient(0deg, rgb(8 12 26 / 0.7), rgb(8 12 26 / 0.6) calc(100% - 44px), rgb(8 12 26 / 0.24) calc(100% - 20px), rgb(8 12 26 / 0));
-}
-:root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot {
-  background: linear-gradient(0deg, rgb(8 12 26 / 0), rgb(8 12 26 / 0.3) 44px, rgb(8 12 26 / 0.64) 70px, rgb(8 12 26 / 0.6) calc(100% - 44px), rgb(8 12 26 / 0.24) calc(100% - 20px), rgb(8 12 26 / 0));
+  display: none;
 }
 /* Words alone: still a cover, with who posted above it. */
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='words'] {

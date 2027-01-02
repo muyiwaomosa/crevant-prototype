@@ -22,7 +22,7 @@ import { PostReactionsRail } from './postReactions'
 import { useV8StatusOverMedia } from './otherShared'
 import { personStyle } from './person'
 import { ReactionGlow, thumbFromTake } from './reactionThumb'
-import { V8Icon } from './homeShared'
+import { ReactLabel } from './HomeCard'
 import './cinema.css'
 
 /**
@@ -131,8 +131,7 @@ export function V8ReactionCinema(p: V8ReactionParts & { pieces: TakePiece[] | nu
             {p.share}
             {(p.canReact || canAnswer) && (
               <button type="button" className="v8f-react" onClick={p.canReact ? p.onReact : answer.open} aria-label={p.canReact ? undefined : `React to ${original.author.displayName}’s ${noun}`} data-testid="v8-react">
-                <V8Icon name="react" size={18} />
-                React
+                <ReactLabel />
               </button>
             )}
           </footer>

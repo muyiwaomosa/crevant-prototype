@@ -182,7 +182,7 @@ describe('v8 Home wording helpers', () => {
     expect(line(['Noor'], 1)).toBe('Noor reacted')
     expect(line(['Noor'], 2)).toBe('Noor and 1 other reacted')
     expect(line(['Noor', 'Lena'], 2)).toBe('Noor and Lena reacted')
-    expect(line(['Noor', 'Lena', 'Marcus'], 5)).toBe('Noor, Lena and 3 others reacted')
+    expect(line(['Noor', 'Lena', 'Marcus'], 5)).toBe('Noor and 4 others reacted')
     // Who they are is not known yet (or not readable): the count alone.
     expect(line([], 1)).toBe('1 reaction')
     expect(line([], 4)).toBe('4 reactions')
@@ -222,6 +222,8 @@ describe('v8 Home styles', () => {
     const behind = [...stops('.v8f-head').slice(0, 2), ...stops('.v8f-foot').slice(0, 2), ...stops(".v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot").slice(2, 4)]
     expect(behind).toHaveLength(6)
     for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
+    // React's mark on its peach half.
+    expect(contrastRatio('#16296b', '#f6b888')).toBeGreaterThanOrEqual(4.5)
     for (const blue of ['#2b54c4', '#16296b']) {
       expect(at(feedCss, ".v8f-cover[data-fit='words']")).toContain(blue)
       expect(contrastRatio('#ffffff', blue)).toBeGreaterThanOrEqual(4.5)
@@ -393,7 +395,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(screen.queryByTestId('v8-react')).toBeNull()
     // Existing reactions are still there to read.
     const faces = await within(photo).findByTestId('v8-reaction-faces')
-    await waitFor(() => expect(faces.textContent).toContain('2 reactions'))
+    await waitFor(() => expect(faces.textContent).toContain('Lena and Marcus reacted'))
   })
 
   it('a card: who posted, the picture and the caption on it, then Like, Comment, Share and React; no block of colour behind it', async () => {
@@ -464,7 +466,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
     const faces = await within(photo).findByTestId('v8-reaction-faces')
     const line = within(faces).getByTestId('v8-reaction-line')
-    await waitFor(() => expect(line.textContent).toBe('2 reactions'))
+    await waitFor(() => expect(line.textContent).toBe('Lena and Marcus reactedWatch'))
     expect(line.getAttribute('aria-label')).toBe('Lena and Marcus reacted. See the reactions')
     expect(line.getAttribute('href')).toBe('/app/post/t-1')
     const people = within(faces).getAllByTestId('v8-reaction-face')
@@ -625,7 +627,7 @@ describe.each(['light', 'dark'] as const)('reaction posts on Home, %s skin: the 
       ['Lena Example’s photo reaction', `/app/post/${R1.id}`],
       ['Marcus Example’s reaction', `/app/post/${R2.id}`],
     ])
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Lena and Marcus reactedWatch')
   })
 
   it('a reaction whose original is not in the feed stays as a corner frame: who reacted, to whom, both pages linked, its own actions, and React answering the original', async () => {
@@ -871,7 +873,7 @@ describe.each(['cover', 'mix'] as const)('the post look: %s', (look) => {
   beforeEach(() => window.localStorage.setItem(POST_LOOK_KEY, look))
   afterEach(() => window.localStorage.removeItem(POST_LOOK_KEY))
 
-  it(look === 'mix' ? 'who posted is above the photo, only who reacted is on it, and the caption is under it' : 'who posted, the caption and who reacted are all on the photo', async () => {
+  it(look === 'mix' ? 'who posted is above the photo, and who reacted, then the caption, are under it: nothing is on it' : 'who posted, the caption and who reacted are all on the photo', async () => {
     renderApp(makeApi())
     await loaded()
     await waitFor(() => expect(screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)?.dataset.variant).toBe('v8'))
@@ -879,7 +881,11 @@ describe.each(['cover', 'mix'] as const)('the post look: %s', (look) => {
     expect(photo.closest<HTMLElement>('[data-testid="post-flat"]')!.dataset.look).toBe(look)
     const faces = await within(photo).findByTestId('v8-reaction-faces')
     const cover = within(photo).getByTestId('v8-cover')
-    expect(cover.contains(faces)).toBe(true)
+    expect(cover.contains(faces)).toBe(look === 'cover')
+    if (look === 'mix') {
+      const order = [cover, faces, within(photo).getByTestId('post-permalink'), within(photo).getByTestId('post-actions')]
+      for (let i = 1; i < order.length; i++) expect(!!(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING), String(i)).toBe(true)
+    }
     expect(cover.contains(within(photo).getByTestId('v8-card-chip'))).toBe(look === 'cover')
     expect(cover.contains(within(photo).getByTestId('post-permalink'))).toBe(look === 'cover')
     expect(within(photo).getAllByTestId('post-permalink')).toHaveLength(1)
@@ -909,17 +915,15 @@ describe('which post look shows', () => {
     expect(postLook()).toBe(DEFAULT_POST_LOOK)
     expect(window.localStorage.getItem(POST_LOOK_KEY)).toBeNull()
   })
-  it('the mix’s styles match nothing in the other look, and white text on its shade is readable over a white photo', () => {
+  it('the mix’s styles match nothing in the other look, and nothing of its own darkens a photo', () => {
     const mix = readFileSync(join(__dirname, 'mix.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const [, sel] of mix.matchAll(/([^{}]+)\{/g)) if (!sel.trim().startsWith('@media')) expect(sel).toContain("[data-look='mix']")
     // Straight edges in the mix; the cover keeps its round ones.
     expect(mix).toMatch(/\.v8f-cover \{\s*--v8f-edge: 0px;/)
     expect(mix).toMatch(/\.v8rt\[data-size='home'\] \{\s*--r: 0px;\s*--q: 0px;/)
     expect(readFileSync(join(__dirname, 'feed.css'), 'utf8')).toMatch(/\.v8f-cover \{\s*--v8f-edge: 32px;/)
-    const over = (a: number) => `#${[8, 12, 26].map((c) => Math.round(c * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('')}`
-    const behind = [...mix.matchAll(/rgb\(8 12 26 \/ (0\.[67]\d*)\)/g)].map((m) => Number(m[1]))
-    expect(behind).toHaveLength(4)
-    for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
+    expect(mix).not.toMatch(/gradient/)
+    expect(mix).toMatch(/\.v8f-cover\[data-fit='fill'\] > \.v8f-foot \{\s*display: none;/)
   })
 
   it('straight edges across the members’ area: the shared sizes are square; round is only for people, buttons and labels', () => {

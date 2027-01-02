@@ -392,7 +392,7 @@
   color: #ff6b4a;
 }
 :root[data-design-v3] .cine .v8f-react {
-  background: #ffffff;
+  background: linear-gradient(105deg, #ffffff calc(100% - 46px), transparent calc(100% - 45.5px) calc(100% - 42.5px), #f6b888 calc(100% - 42px));
   color: #2447a6;
 }
 :root[data-design-v3] .cine-more {

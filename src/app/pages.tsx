@@ -1,4 +1,4 @@
-import { setVideoSound, videoSoundOn } from './videoAutoplay'
+import { chooseSound, setVideoSound, videoSoundOn } from './videoAutoplay'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -2642,6 +2642,7 @@ function VideoSoundSetting() {
             checked={on}
             onChange={(e) => {
               setVideoSound(e.target.checked)
+              chooseSound(null)
               setOn(e.target.checked)
             }}
             className="h-6 w-11 shrink-0 accent-brand-600"
